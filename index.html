@@ -2539,7 +2539,8 @@ function renderAppPlan(){
       <td class="tr" style="font-weight:600">${fmtD(tot,2)}</td>
       <td class="tr">${fmtD(cpa2,2)}</td>
       <td><input type="date" value="${r.dateApplied||''}" style="font-size:11px;border:1px solid var(--g200);border-radius:4px;padding:2px 4px;color:var(--g700)" onchange="editAppDate(${r.id},this.value)"></td>
-      <td class="tc"><button class="btn btn-r btn-s" onclick="deleteApp(${r.id})">✕</button></td>
+      <td class="tc" style="white-space:nowrap"><button class="btn btn-s ${r.keep?'btn-p':'btn-o'}" style="${r.keep?'':'opacity:.45'}" title="${r.keep?'Kept: sending a chem program to this field will leave this line alone. Click to unpin.':'Pin to keep this line when a chem program is sent to this field'}" onclick="toggleKeep(${r.id})">📌</button>
+        <button class="btn btn-r btn-s" onclick="deleteApp(${r.id})">✕</button></td>
     </tr>`;
   };
 
@@ -2882,6 +2883,11 @@ function editAppF(id,field,val){
   const plan=S.appPlans[key]||[];
   const r=plan.find(x=>x.id===id);
   if(r){r[field]=val;save();renderAppPlan();}
+}
+// 📌 Keep: a line sending a chem program won't remove
+function toggleKeep(id){
+  const r=(S.appPlans[getPlanKey(activeFieldId)]||[]).find(x=>x.id===id);
+  if(r){r.keep=!r.keep;save();renderAppPlan();}
 }
 function deleteApp(id){
   if(!confirm('Remove this row?'))return;
@@ -6225,12 +6231,13 @@ function renderInputsPage(){
   if(!tbr||!cont)return;
   if(!window._inputsTab) window._inputsTab='registry';
   const cur=window._inputsTab;
-  const tabs=[['registry','Registry'],['programs','Programs'],['scenarios','Compare scenarios'],['summary','Purchase Summary'],['inventory','Inventory']];
+  const tabs=[['registry','Registry'],['programs','Programs'],['scenarios','Compare scenarios'],['buy','Buy list'],['summary','Purchase Summary'],['inventory','Inventory']];
   if((S.inputPlans||[]).length||cur==='plans') tabs.push(['plans','Old plan builder']);
   tbr.innerHTML=tabs.map(([k,l])=>`<button class="btn ${cur===k?'btn-p':'btn-o'}" onclick="window._inputsTab='${k}';renderInputsPage()">${l}</button>`).join('');
   if(cur==='registry') renderInputsRegistry(cont);
   else if(cur==='programs') renderInputsPrograms(cont);
   else if(cur==='scenarios') renderInputsScenarios(cont);
+  else if(cur==='buy') renderInputsBuy(cont);
   else if(cur==='plans') renderInputsPlans(cont);
   else if(cur==='summary') renderInputsSummary(cont);
   else if(cur==='inventory') renderInputsInventory(cont);
@@ -7237,7 +7244,7 @@ function renderInputsPrograms(cont){
   cont.innerHTML=head+`
     <div class="alert alert-info" style="margin-bottom:12px;font-size:12px">
       Build a chemical program for each enterprise and try as many versions as you like. Prices come from the <b>net price</b> of each product's ✓ quote in the Registry.
-      Programs are a sandbox for ${chemEsc(yr)}. <b>Nothing here changes your field application plans</b> until a later step where you pick one and send it to the fields.
+      Programs are a sandbox for ${chemEsc(yr)}. <b>Nothing here changes your field application plans</b> until you put programs in a scenario on <b>Compare scenarios</b> and click <b>Send to fields</b>.
     </div>
     ${entBlocks}
     <div class="card" id="cp-check-card">${cpCheckHtml(false)}</div>`;
@@ -7285,7 +7292,8 @@ function cpEditorHtml(prog){
     </div>`;}).join('');
   const actList=Object.entries(t.actives).sort((a,b)=>b[1]-a[1]).map(([n,lb])=>`${chemEsc(n)} ${lb.toFixed(3)} ${cpGroupBadge(chemGroup(n))}`).join(' · ');
   return `
-    <div style="margin-bottom:10px"><button class="btn btn-o" onclick="window._cpCur='';renderInputsPage()">← All programs</button></div>
+    <div style="margin-bottom:10px;display:flex;gap:8px"><button class="btn btn-o" onclick="window._cpCur='';renderInputsPage()">← All programs</button>
+      <button class="btn btn-o" onclick="cpPrint()">🖨 Print program</button></div>
     <div class="card">
       <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">
         <div><label class="fl">Program name</label><input class="fi" value="${chemEsc(prog.name)}" style="width:240px" onchange="cpSetProg('name',this.value)"></div>
@@ -7721,7 +7729,10 @@ function renderInputsScenarios(cont){
           <input type="checkbox" ${(sc.programIds||[]).includes(p.id)?'checked':''} onchange="csToggle('${sc.id}','${p.id}',this.checked)"> ${chemEsc(p.name)}</label>`).join('')}</div>`;}).join('');
     return `<th style="min-width:190px;vertical-align:top;${calc[i].chem-calc[i].rebT===best&&scs.length>1?'background:#f0fdf4':''}">
       <input class="fi" value="${chemEsc(sc.name)}" style="width:150px;font-weight:600" onchange="csSet('${sc.id}','name',this.value)">
-      <div style="margin-top:2px"><button class="btn btn-o btn-s" onclick="csCopy('${sc.id}')">Copy</button> <button class="btn btn-r btn-s" onclick="csDelete('${sc.id}')">✕</button></div>
+      <div style="margin-top:2px;display:flex;gap:4px;flex-wrap:wrap"><button class="btn btn-p btn-s" title="Put this scenario's programs into the field application plans" onclick="csSendModal('${sc.id}')">Send to fields</button>
+        <button class="btn btn-o btn-s" title="Print its programs and buy list" onclick="csPrint('${sc.id}')">🖨</button>
+        <button class="btn btn-o btn-s" onclick="csCopy('${sc.id}')">Copy</button> <button class="btn btn-r btn-s" onclick="csDelete('${sc.id}')">✕</button></div>
+      ${sc.sentAt?`<div style="font-size:10px;font-weight:400;text-transform:none;letter-spacing:0;color:var(--gm)">Sent to fields ${chemEsc(sc.sentAt)}</div>`:''}
       ${boxes}</th>`;}).join('');
   const diff=(v,b,good)=>{const d=v-b;if(Math.abs(d)<.5)return'';const ok=good==='low'?d<0:d>0;
     return `<div style="font-size:10px;color:${ok?'var(--gm)':'#b45309'}">${d>0?'+':'−'}${cpMoney(Math.abs(d),0)} vs current</div>`;};
@@ -7769,10 +7780,14 @@ function renderInputsScenarios(cont){
     if(n.noQuote)out.push(`<span style="color:#b45309">${n.noQuote} field${n.noQuote===1?' has':'s have'} products with no quote ($0)</span>`);
     return out.join('<br>')||'<span style="color:var(--g400)">—</span>';};
   body+=sec('Check')+`<tr><td>Notes</td>${calc.map((c,i)=>`<td style="font-size:11px;vertical-align:top">${i?noteCell(c):'<span style="color:var(--g400)">Uses your field plans as they are</span>'}</td>`).join('')}</tr>`;
-  cont.innerHTML=`
+  const msg=window._regMsg; window._regMsg='';
+  const u=S.chemLastSend, undo=u&&String(u.year)===String(S.settings?.year||'')?`<div class="alert alert-warn" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px">
+      <span>Last sent to field plans: <b>${chemEsc(u.scenario)}</b>, ${new Date(u.at).toLocaleString()} (${Object.keys(u.plans).length} fields)</span>
+      <button class="btn btn-o btn-s" onclick="csUndoSend()">Undo that send</button></div>`:'';
+  cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}${undo}
     <div class="alert alert-info" style="margin-bottom:12px;font-size:12px">
       A scenario is a set of programs. Check the programs to include. Each field in a checked program gets that program's chem cost <b>in place of</b> its current chem lines; fields in no program keep their current plan.
-      Yields don't change between scenarios. Nothing here changes your field plans.
+      Yields don't change between scenarios. Nothing changes your field plans until you click <b>Send to fields</b> on a scenario.
     </div>
     <div class="card">
       <div class="ch"><div><div class="ct">Compare scenarios — ${chemEsc(S.settings?.year||'')}</div><div class="cs">Lowest net chem $ is shaded green</div></div>
@@ -7799,6 +7814,257 @@ function csDelete(id){const o=csFind(id);if(!o||!confirm(`Delete "${o.name}"? It
 function csSet(id,k,v){const o=csFind(id);if(!o)return;o[k]=v;csSave();}
 function csToggle(id,pid,on){const o=csFind(id);if(!o)return;
   o.programIds=(o.programIds||[]).filter(x=>x!==pid);if(on)o.programIds.push(pid);csSave();}
+
+/* ════════════════════════════════════════════════════
+   SEND TO FIELD PLANS — a scenario's programs replace the planned chem lines on their fields.
+   Never touched: lines marked ✓ applied, lines pinned 📌 keep, and every non-chem line.
+   A field with no application plan yet is skipped (its costs come from the crop budget).
+   The plans as they were are saved in S.chemLastSend so the send can be undone.
+════════════════════════════════════════════════════ */
+const CS_GL_DEFAULT={'CHEM HERB':'457','GLYPHOSATE':'456','CHEM FUNG':'456','CHEM INSECT':'456','ADJUVANT':'457','WATER CONDITIONER':'460'};
+function csGl(cat){
+  const n={};(S.fields||[]).forEach(f=>getFieldPlan(f.id).forEach(r=>{if(r.category===cat&&r.glCode)n[r.glCode]=(n[r.glCode]||0)+1;}));
+  const best=Object.entries(n).sort((a,b)=>b[1]-a[1])[0];
+  return best?best[0]:(CS_GL_DEFAULT[cat]||'');
+}
+// A program line as an Application Plan row, priced so its $/ac matches the program.
+function csLineToRow(l,f,progName,id){
+  const pr=cpPriceLine(l), q=pr.q, base=CHEM_RU_BASE[pr.form][pr.ru];
+  let purchUnit, uom, cost=0, vendor='', cat=/fung/i.test(l.pass||'')?'CHEM FUNG':'CHEM HERB';
+  if(q){
+    vendor=q.vendor||''; cost=Math.round(chemNet(q).net*10000)/10000; uom=String(q.unit||'GAL').toUpperCase();
+    const amt=chemUnitAmount(q.unit,pr.form); purchUnit=amt?amt/base:(+q.purchUnit||1);
+    if(isChemType(q.type)||q.type==='WATER CONDITIONER')cat=q.type;
+  } else {uom=pr.form==='dry'?'LB':'GAL';purchUnit=1/base;}
+  return {id,category:cat,vendor,product:l.product,glCode:csGl(cat),rate:+l.rate||0,purchUnit:Math.round(purchUnit*1e6)/1e6,
+    costPerUnit:cost,uom,appliedAcres:+f.acres||0,dateApplied:'',isActual:false,notes:`Program: ${progName}`,pass:l.pass||'',fromProgram:progName};
+}
+function csSendPlan(sc){
+  const progs=(S.chemPrograms||[]).filter(p=>(sc.programIds||[]).includes(p.id));
+  const out=[];
+  (S.fields||[]).forEach(f=>{
+    const ps=progs.filter(p=>cpProgFields(p).some(x=>String(x.id)===String(f.id)));
+    if(!ps.length)return;
+    const plan=getFieldPlan(f.id), acres=+f.acres||0;
+    if(!plan.length){out.push({f,noPlan:true,progs:ps});return;}
+    const isChem=r=>CS_CHEM_CATS.includes(r.category);
+    const remove=plan.filter(r=>isChem(r)&&!r.isActual&&!r.keep), stay=plan.filter(r=>isChem(r)&&(r.isActual||r.keep));
+    const used=new Set(), add=[], skipped=[];
+    ps.forEach(p=>cpFieldLines(p,f.id).forEach(l=>{
+      if(!String(l.product||'').trim()||!(+l.rate>0))return;
+      // already there as an applied or pinned line in the same pass → don't add it twice
+      const dup=stay.find(r=>!used.has(r)&&chemNorm(csStrip2nd(r.product))===chemNorm(l.product)&&(r.pass||'')===(l.pass||''));
+      if(dup){used.add(dup);skipped.push({l,r:dup});return;}
+      add.push({l,prog:p.name,cpa:cpPriceLine(l).cpa,noQuote:!cpQuote(l)});
+    }));
+    const tot=rows=>rows.reduce((s,r)=>s+calcRowTotal(r,f.acres),0);
+    const oldCpa=acres?tot(plan.filter(isChem))/acres:0;
+    const newCpa=acres?(tot(stay)/acres+add.reduce((s,a)=>s+a.cpa,0)):0;
+    out.push({f,progs:ps,remove,stay,add,skipped,oldCpa,newCpa});
+  });
+  return out;
+}
+function csSendModal(id){
+  const sc=csFind(id); if(!sc)return;
+  const plan=csSendPlan(sc), go=plan.filter(x=>!x.noPlan), skip=plan.filter(x=>x.noPlan);
+  if(!plan.length){alert('This scenario has no programs on any field.');return;}
+  const nm=a=>a.map(x=>chemEsc(x)).join(', ');
+  const rows=go.map(x=>`<tr>
+    <td style="vertical-align:top"><b>${chemEsc(x.f.name)}</b><div style="font-size:10px;color:var(--g400)">${cpAc(x.f.acres)} ac · ${nm(x.progs.map(p=>p.name))}</div></td>
+    <td style="font-size:11px;vertical-align:top">
+      ${x.remove.length?`<div><span style="color:#b91c1c">Removes ${x.remove.length}:</span> ${nm(x.remove.map(r=>r.product))}</div>`:''}
+      <div><span style="color:var(--gm)">Adds ${x.add.length}:</span> ${nm(x.add.map(a=>`${a.l.product} ${cpNum(a.l.rate)} ${cpPriceLine(a.l).ru}`))}</div>
+      ${x.stay.length?`<div style="color:var(--g400)">Leaves: ${x.stay.map(r=>`${chemEsc(r.product)} ${r.isActual?'(applied)':'(📌)'}`).join(', ')}</div>`:''}
+      ${x.skipped.length?`<div style="color:var(--g400)">Not added again (already there): ${nm(x.skipped.map(s=>s.l.product))}</div>`:''}
+    </td>
+    <td class="tr" style="white-space:nowrap;vertical-align:top">${cpMoney(x.oldCpa)} → <b>${cpMoney(x.newCpa)}</b>/ac</td></tr>`).join('');
+  const noQ=go.reduce((s,x)=>s+x.add.filter(a=>a.noQuote).length,0);
+  openModal(`
+    <div style="font-size:12px;margin-bottom:8px">Planned chem lines on these fields are replaced with the scenario's program lines.
+      <b>Applied ✓ lines, pinned 📌 lines, and fertilizer, seed and other lines are left alone.</b> You can undo this afterward.</div>
+    ${skip.length?`<div class="alert alert-warn" style="font-size:12px">Skipped, no application plan yet: ${nm(skip.map(x=>x.f.name))}. Start a plan for these fields first.</div>`:''}
+    ${noQ?`<div class="alert alert-warn" style="font-size:12px">${noQ} line${noQ===1?'':'s'} have no quote and will go in at $0.</div>`:''}
+    <div class="table-scroll" style="max-height:52vh;overflow:auto"><table><thead><tr><th>Field</th><th>Changes</th><th class="tr">Chem $/ac</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button class="btn btn-p" onclick="csSendApply('${id}')" ${go.length?'':'disabled'}>Send to ${go.length} field plan${go.length===1?'':'s'}</button>
+      <button class="btn btn-o" onclick="closeModal()">Cancel</button></div>`,
+    `Send “${chemEsc(sc.name)}” to field plans`,true);
+}
+function csSendApply(id){
+  const sc=csFind(id); if(!sc)return;
+  const plan=csSendPlan(sc).filter(x=>!x.noPlan); if(!plan.length)return;
+  const backup={};
+  plan.forEach(x=>{const k=getPlanKey(x.f.id);backup[k]=JSON.parse(JSON.stringify(S.appPlans[k]||[]));});
+  S.chemLastSend={at:new Date().toISOString(),year:String(S.settings?.year||''),scenario:sc.name,scenarioId:sc.id,prevSentAt:sc.sentAt||'',plans:backup};
+  let lines=0;
+  plan.forEach(x=>{
+    const k=getPlanKey(x.f.id), gone=new Set(x.remove);
+    const rows=(S.appPlans[k]||[]).filter(r=>!gone.has(r));
+    let next=rows.reduce((m,r)=>Math.max(m,+r.id||0),0);
+    x.add.forEach(a=>{rows.push(csLineToRow(a.l,x.f,a.prog,++next));lines++;});
+    S.appPlans[k]=rows;
+  });
+  sc.sentAt=new Date().toLocaleDateString('en-CA');
+  cpMsg(`Sent “${chemEsc(sc.name)}” to ${plan.length} field plan${plan.length===1?'':'s'} (${lines} lines). Field costs and profit now use it.`);
+  closeModal(); save(); renderInputsPage();
+}
+function csUndoSend(){
+  const u=S.chemLastSend; if(!u)return;
+  if(!confirm(`Undo sending “${u.scenario}”? The ${Object.keys(u.plans).length} field plans go back to how they were on ${new Date(u.at).toLocaleString()}. Any edits made to those fields since then are lost.`))return;
+  Object.entries(u.plans).forEach(([k,rows])=>{S.appPlans[k]=rows;});
+  const sc=u.scenarioId?csFind(u.scenarioId):null; if(sc)sc.sentAt=u.prevSentAt||'';
+  delete S.chemLastSend;
+  cpMsg('Field plans restored.'); save(); renderInputsPage();
+}
+
+/* ════════════════════════════════════════════════════
+   BUY LIST — what to buy, by vendor, in whole containers, after what's on hand.
+   Source: this year's planned (not yet applied) chem lines, or a scenario before it's sent.
+════════════════════════════════════════════════════ */
+// Product quantity in its priced unit for every field. sc=null → field plans.
+function buyNeeds(sc){
+  const need=new Map();
+  const add=(name,vendor,unit,qty,q)=>{
+    if(!(qty>0))return;
+    const k=chemNorm(name)+'|'+chemNorm(vendor)+'|'+String(unit||'').toUpperCase();
+    const e=need.get(k)||{name,vendor:vendor||'',unit:String(unit||'').toUpperCase(),qty:0,q:q||null};
+    e.qty+=qty; if(!e.q&&q)e.q=q; need.set(k,e);
+  };
+  const fromPlan=f=>getFieldPlan(f.id).forEach(r=>{
+    if(!CS_CHEM_CATS.includes(r.category)||r.isActual)return;
+    const name=csStrip2nd(r.product), qs=cpQuotes(name);
+    add(name,r.vendor,r.uom||'GAL',calcRowUnits(r,f.acres),qs.find(x=>chemNorm(x.vendor)===chemNorm(r.vendor))||null);
+  });
+  (S.fields||[]).forEach(f=>{
+    const ps=sc?(S.chemPrograms||[]).filter(p=>(sc.programIds||[]).includes(p.id)&&cpProgFields(p).some(x=>String(x.id)===String(f.id))):[];
+    if(!ps.length){fromPlan(f);return;}
+    ps.forEach(p=>cpFieldLines(p,f.id).forEach(l=>{
+      if(!String(l.product||'').trim())return;
+      const pr=cpPriceLine(l), q=pr.q, ac=+f.acres||0;
+      if(q){const amt=chemUnitAmount(q.unit,pr.form);
+        add(l.product,q.vendor,q.unit,amt?pr.base*ac/amt:(+l.rate||0)/(+q.purchUnit||1)*ac,q);}
+      else add(l.product,'',pr.form==='dry'?'LB':'GAL',pr.base*ac,null);
+    }));
+  });
+  return [...need.values()];
+}
+function buyList(sc){
+  const onHand={};(S.inventory||[]).forEach(i=>{onHand[chemNorm(i.product)+'|'+String(i.unit||'').toUpperCase()]=+i.qty||0;});
+  const rows=buyNeeds(sc).sort((a,b)=>a.vendor.localeCompare(b.vendor)||a.name.localeCompare(b.name)).map(n=>{
+    const hk=chemNorm(n.name)+'|'+n.unit, have=Math.min(onHand[hk]||0,n.qty);
+    if(onHand[hk])onHand[hk]-=have;                       // same product from two vendors: count on-hand once
+    const toBuy=Math.max(0,n.qty-have), q=n.q;
+    let cont=0, contTxt='';
+    if(q&&+q.container>0){
+      const cu=String(q.containerUnit||q.unit||'').toUpperCase(), form=cpForm(n.name,q);
+      const a=chemUnitAmount(cu,form), b=chemUnitAmount(n.unit,form);
+      cont=cu===n.unit?+q.container:(a&&b?+q.container*a/b:0);
+      contTxt=`${+q.container} ${cu.toLowerCase()}`;
+    }
+    const containers=cont&&toBuy>0?Math.ceil(toBuy/cont-1e-9):0;
+    const buyQty=cont?containers*cont:toBuy, net=q?chemNet(q).net:0;
+    return {...n,have,toBuy,cont,contTxt,containers,buyQty,net,cost:buyQty*net};
+  });
+  return rows;
+}
+function renderInputsBuy(cont){
+  const scs=S.chemScenarios||[], src=window._buySrc||'';
+  const sc=src?scs.find(s=>s.id===src):null;
+  const rows=buyList(sc), byV={};
+  rows.forEach(r=>{(byV[r.vendor||'(no vendor / no quote)']=byV[r.vendor||'(no vendor / no quote)']||[]).push(r);});
+  const q2=n=>(Math.round(n*100)/100).toLocaleString('en-US');
+  let total=0;
+  const blocks=Object.entries(byV).map(([v,rs])=>{
+    const sub=rs.reduce((s,r)=>s+r.cost,0); total+=sub;
+    return `<tr><td colspan="8" style="background:var(--g50);font-weight:600">${chemEsc(v)}</td><td class="tr" style="background:var(--g50);font-weight:600">${cpMoney(sub,0)}</td></tr>`+
+      rs.map(r=>`<tr style="${r.toBuy<=0?'color:var(--g400)':''}">
+        <td>${chemEsc(r.name)}</td>
+        <td class="tr">${q2(r.qty)} ${r.unit.toLowerCase()}</td>
+        <td class="tr">${r.have?q2(r.have)+' '+r.unit.toLowerCase():'—'}</td>
+        <td class="tr"><b>${r.toBuy>0?q2(r.toBuy)+' '+r.unit.toLowerCase():'covered'}</b></td>
+        <td>${r.contTxt||`<span style="font-size:11px;color:#b45309">${r.q?'add container size':'no quote'}</span>`}</td>
+        <td class="tr">${r.containers?`<b>${r.containers}</b>`:'—'}</td>
+        <td class="tr">${r.toBuy>0?q2(r.buyQty)+' '+r.unit.toLowerCase():''}</td>
+        <td class="tr">${r.net?cpMoney(r.net)+'/'+r.unit.toLowerCase():''}</td>
+        <td class="tr">${r.cost?cpMoney(r.cost,0):''}</td></tr>`).join('');}).join('');
+  const msg=window._regMsg; window._regMsg='';
+  cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
+    <div class="card">
+      <div class="ch"><div><div class="ct">Buy list — ${chemEsc(S.settings?.year||'')}</div>
+        <div class="cs">Herbicide, fungicide, insecticide and adjuvants, after what's on hand (Inventory tab), rounded up to whole containers</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <select class="fi" style="width:240px" onchange="window._buySrc=this.value;renderInputsPage()">
+            <option value="">Field plans (planned lines, not yet applied)</option>
+            ${scs.map(s=>`<option value="${s.id}" ${s.id===src?'selected':''}>Scenario: ${chemEsc(s.name)}</option>`).join('')}</select>
+          <button class="btn btn-o" onclick="buyPrint()">🖨 Print</button></div></div>
+      ${sc?`<div class="alert alert-info" style="font-size:11px;margin-bottom:8px">Showing what <b>${chemEsc(sc.name)}</b> would need. Fields not in its programs use their current plans.</div>`:''}
+      <div class="table-scroll"><table>
+        <thead><tr><th>Product</th><th class="tr">Need</th><th class="tr">On hand</th><th class="tr">To buy</th><th>Container</th><th class="tr">Containers</th><th class="tr">Buy qty</th><th class="tr">Net price</th><th class="tr">Est. $</th></tr></thead>
+        <tbody>${blocks||'<tr><td colspan="9" style="text-align:center;color:var(--g400);padding:20px">Nothing planned.</td></tr>'}
+          ${blocks?`<tr style="font-weight:700"><td colspan="8">Total</td><td class="tr">${cpMoney(total,0)}</td></tr>`:''}</tbody></table></div>
+      <div style="font-size:11px;color:var(--g400);margin-top:8px">On hand is entered on the Inventory tab. Container sizes come from each product's quote in the Registry.</div>
+    </div>`;
+}
+
+/* ── Printing ── */
+function chemPrintWin(title,html){
+  const w=window.open('','_blank');if(!w){alert('Allow pop-ups to print.');return;}
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${chemEsc(title)}</title><style>
+    body{font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#111;margin:24px}h1{font-size:16px;margin:0 0 2px}h2{font-size:12px;margin:12px 0 4px;border-bottom:1px solid #999}
+    table{border-collapse:collapse;width:100%;margin-bottom:4px}td,th{padding:3px 6px;border-bottom:1px solid #e5e5e5;text-align:left;vertical-align:top}th{font-size:10px;color:#555}
+    .tr{text-align:right}.muted{color:#666}.tot td{font-weight:bold;border-top:1px solid #333}.sec td{font-weight:bold;background:#f2f2f2}
+    .page{page-break-after:always}.page:last-child{page-break-after:auto}.sum{display:flex;gap:24px;margin:6px 0 4px}.sum b{font-size:13px}
+    @media print{body{margin:10mm}}</style></head><body>${html}<script>setTimeout(()=>window.print(),300)<\/script></body></html>`);
+  w.document.close();
+}
+function cpPrintHtml(p){
+  const t=cpTotals(p), fields=cpProgFields(p), yr=S.settings?.year||'';
+  const q2=n=>(Math.round(n*100)/100).toLocaleString('en-US');
+  const passes=(p.passes||[]).filter(ps=>(ps.lines||[]).some(l=>String(l.product||'').trim())).map(ps=>{
+    let sub=0;
+    const rows=ps.lines.filter(l=>String(l.product||'').trim()).map(l=>{const pr=cpPriceLine(l);sub+=pr.cpa;
+      return `<tr><td>${chemEsc(l.product)}</td><td class="tr"><b>${cpNum(l.rate)} ${pr.ru}</b></td><td>${chemEsc(pr.q?.vendor||'')}</td>
+        <td>${pr.ai.map(a=>`${chemEsc(a.name)} ${a.lb.toFixed(3)} lb ${chemEsc(a.group||'')}`).join('<br>')}</td><td class="tr">${cpMoney(pr.cpa)}</td></tr>`;}).join('');
+    return `<h2>${chemEsc(ps.name)} — ${cpMoney(sub)}/ac</h2><table><thead><tr><th>Product</th><th class="tr">Rate / ac</th><th>Vendor</th><th>Active / ac</th><th class="tr">$/ac</th></tr></thead><tbody>${rows}</tbody></table>`;}).join('');
+  // product totals across the program's fields (field exceptions included)
+  const need=new Map();
+  fields.forEach(f=>cpFieldLines(p,f.id).forEach(l=>{if(!String(l.product||'').trim())return;const pr=cpPriceLine(l),q=pr.q;
+    const amt=q?chemUnitAmount(q.unit,pr.form):null, unit=q&&amt?String(q.unit).toUpperCase():(pr.form==='dry'?'LB':'GAL');
+    const qty=amt?pr.base*(+f.acres||0)/amt:pr.base*(+f.acres||0);
+    const k=chemNorm(l.product)+'|'+unit; const e=need.get(k)||{name:l.product,unit,qty:0,q};e.qty+=qty;need.set(k,e);}));
+  const needRows=[...need.values()].map(n=>{let c='';if(n.q&&+n.q.container>0&&String(n.q.containerUnit||n.q.unit).toUpperCase()===n.unit)c=`${Math.ceil(n.qty/+n.q.container-1e-9)} × ${+n.q.container} ${n.unit.toLowerCase()}`;
+    return `<tr><td>${chemEsc(n.name)}</td><td class="tr">${q2(n.qty)} ${n.unit.toLowerCase()}</td><td>${c}</td></tr>`;}).join('');
+  const exc=(p.exceptions||[]).map(x=>{const fs=(x.fieldIds||[]).map(id=>(S.fields||[]).find(f=>String(f.id)===String(id))?.name).filter(Boolean).join(', ');
+    const what=x.kind==='remove'?`Leave out ${x.target}`:x.kind==='swap'?`${x.product} ${cpNum(x.rate)} ${x.ru} instead of ${x.target}`:`Add ${x.product} ${cpNum(x.rate)} ${x.ru} (${x.pass})`;
+    return `<tr><td>${chemEsc(fs)}</td><td>${chemEsc(what)}</td></tr>`;}).join('');
+  return `<div class="page"><h1>${chemEsc(p.name)}</h1>
+    <div class="muted">${chemEsc(cpEnt(p.ent).name)} · ${chemEsc(yr)} crop year${p.notes?' · '+chemEsc(p.notes):''} · printed ${new Date().toLocaleDateString()}</div>
+    <div class="sum"><div>Cost<br><b>${cpMoney(t.baseCpa)}/ac</b></div><div>Spray passes<br><b>${t.passes}</b></div><div>Acres<br><b>${cpAc(t.acres)}</b></div><div>Total<br><b>${cpMoney(t.total,0)}</b></div><div>Sites of action<br><b>${chemEsc(t.groups.join(' ')||'—')}</b></div></div>
+    <div class="muted">Fields: ${fields.map(f=>`${chemEsc(f.name)} (${cpAc(f.acres)})`).join(', ')||'none'}</div>
+    ${passes}
+    ${exc?`<h2>Field exceptions</h2><table><tbody>${exc}</tbody></table>`:''}
+    <h2>Product needed for these fields</h2><table><thead><tr><th>Product</th><th class="tr">Total</th><th>Containers</th></tr></thead><tbody>${needRows}</tbody></table></div>`;
+}
+function cpPrint(id){const p=(S.chemPrograms||[]).find(x=>x.id===(id||window._cpCur));if(p)chemPrintWin(p.name,cpPrintHtml(p));}
+function csPrint(id){
+  const sc=csFind(id);if(!sc)return;
+  const ps=(S.chemPrograms||[]).filter(p=>(sc.programIds||[]).includes(p.id));
+  chemPrintWin(sc.name,ps.map(cpPrintHtml).join('')+`<div class="page"><h1>${chemEsc(sc.name)} — buy list</h1>${buyPrintTable(sc)}</div>`);
+}
+function buyPrintTable(sc){
+  const rows=buyList(sc), q2=n=>(Math.round(n*100)/100).toLocaleString('en-US'); let total=0, cur=null, html='';
+  rows.forEach(r=>{const v=r.vendor||'(no vendor / no quote)';
+    if(v!==cur){cur=v;const sub=rows.filter(x=>(x.vendor||'(no vendor / no quote)')===v).reduce((s,x)=>s+x.cost,0);total+=sub;
+      html+=`<tr class="sec"><td colspan="5">${chemEsc(v)}</td><td class="tr">${cpMoney(sub,0)}</td></tr>`;}
+    html+=`<tr><td>${chemEsc(r.name)}</td><td class="tr">${q2(r.qty)} ${r.unit.toLowerCase()}</td><td class="tr">${r.have?q2(r.have):''}</td>
+      <td class="tr"><b>${r.toBuy>0?q2(r.toBuy)+' '+r.unit.toLowerCase():'covered'}</b></td><td>${r.containers?`${r.containers} × ${chemEsc(r.contTxt)}`:''}</td><td class="tr">${r.cost?cpMoney(r.cost,0):''}</td></tr>`;});
+  return `<table><thead><tr><th>Product</th><th class="tr">Need</th><th class="tr">On hand</th><th class="tr">To buy</th><th>Containers</th><th class="tr">Est. $</th></tr></thead>
+    <tbody>${html}<tr class="tot"><td colspan="5">Total</td><td class="tr">${cpMoney(total,0)}</td></tr></tbody></table>`;
+}
+function buyPrint(){
+  const sc=window._buySrc?csFind(window._buySrc):null;
+  chemPrintWin('Buy list',`<h1>Chemical buy list — ${chemEsc(S.settings?.year||'')}</h1><div class="muted">${sc?'Scenario: '+chemEsc(sc.name):'From field plans (planned lines)'} · printed ${new Date().toLocaleDateString()}</div>${buyPrintTable(sc)}`);
+}
 
 /* ────────────────────────────────────────────────────
    PURCHASE SUMMARY
