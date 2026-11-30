@@ -1995,7 +1995,14 @@ function getNonGmoPremium(){return +S.settings.nongmoPremium||0;}
 function getRenwickPremium(){const v=S.settings.renwickPremium;return v==null||v===''?0.70:(+v||0);}
 // Final $/bu on a contract: price + basis + premium. Renwick contracts with no premium of their own get the Renwick setting.
 function contractPremium(c){return (+c.premium||0)!==0?+c.premium:(c.crop==='soy-renwick'?getRenwickPremium():0);}
-function contractFinalPrice(c){return (+c.price)+(+c.basis||0)+contractPremium(c);}
+// Basis still open (HTA rolled or not yet set): value it at today's local basis from Mark to Market.
+function openBasisEstimate(c){
+  const m=S.mtm||{};
+  const k={'corn':'cornBasis','soy-commercial':'soyCommBasis','soy-nongmo':'soyNgmoBasis','soy-renwick':'soyRenwickBasis'}[c.crop];
+  return k?(+m[k]||0):0;
+}
+function contractBasis(c){return c.basisOpen?openBasisEstimate(c):(+c.basis||0);}
+function contractFinalPrice(c){return (+c.price)+contractBasis(c)+contractPremium(c);}
 
 // getMtmEffectivePrice: returns MTM futures+basis for a crop type.
 // For soy-nongmo the Non-GMO premium is INCLUDED here so every downstream
@@ -3302,6 +3309,179 @@ function contractDeliverySummary(cs){
   };
 }
 
+/* ── HTA ROLLS & OPEN BASIS ──
+   Each contract carries the futures month it's priced against (c.futMonth, e.g. 'Mar27';
+   blank = the crop year's new-crop month, Dec for corn / Nov for beans).
+   Rolling an HTA buys back the old month and sells the new one: the futures price moves by
+   the spread (new − old, positive in a carry market) minus the elevator's roll fee. Each roll
+   is kept in c.rolls so you can see where the price came from and undo it.
+   c.basisOpen = basis not set yet; the contract is valued at today's Mark-to-Market basis
+   until you set the real basis at delivery. */
+const sgn2=v=>(v<0?'−':'+')+Math.abs(+v||0).toFixed(2);
+const sgn4=v=>(v<0?'−':'+')+Math.abs(+v||0).toFixed(4).replace(/0{1,2}$/,''); // spreads trade in quarter cents: +0.145, +0.1225
+function cropFutKind(c){return c.crop==='corn'?'corn':'soy';}
+function newCropFutMonth(kind,yr){return MON_ABBR[FUT_CYCLES[kind].newCrop]+String(yr||S.activeYear||'').slice(-2);}
+function contractFutMonth(c){return c.futMonth||newCropFutMonth(cropFutKind(c),c.year);}
+function parseFutMonth(s){
+  const m=/^\s*([A-Za-z]{3})\s*'?(\d{2})\s*$/.exec(s||''); if(!m) return null;
+  const mi=MON_ABBR.indexOf(m[1][0].toUpperCase()+m[1].slice(1).toLowerCase());
+  return mi>0?{m:mi,y:2000+(+m[2]),short:MON_ABBR[mi]+m[2]}:null;
+}
+function futMonthsAfter(kind,from,n){
+  const cyc=FUT_CYCLES[kind], p=parseFutMonth(from); if(!p) return [];
+  let m=p.m,y=p.y; const out=[];
+  for(let i=0;i<n;i++){const nx=cyc.months.find(x=>x>m); if(nx) m=nx; else {m=cyc.months[0]; y++;} out.push(MON_ABBR[m]+String(y).slice(-2));}
+  return out;
+}
+function futTicker(kind,short){const p=parseFutMonth(short),cyc=FUT_CYCLES[kind];return p?`${cyc.root}${FUT_CODES[p.m]}${String(p.y).slice(-2)}.CBT`:null;}
+function contractRollAdj(c){return (c.rolls||[]).reduce((a,r)=>a+(+r.spread||0)-(+r.fee||0),0);}
+const ROLLABLE_TYPES=['HTA','Hedge'];
+function contractRowHtml(c,done){
+  const mo=contractFutMonth(c), rolls=c.rolls||[];
+  const esc=s=>String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  const rollTip=rolls.map(r=>`${r.date}: ${r.from} → ${r.to}, ${fmt(r.bu)} bu, spread ${sgn4(r.spread)}, fee ${(+r.fee||0).toFixed(3)} → futures ${(+r.priceBefore).toFixed(4)} → ${(+r.priceBefore+(+r.spread)-(+r.fee||0)).toFixed(4)}`).join('\n');
+  const rollTag=rolls.length?` · <span style="color:#2563eb;cursor:help" title="${esc(rollTip)}">⟳ ${rolls[0].from}→${mo} ${sgn4(contractRollAdj(c))}</span>`:'';
+  const est=openBasisEstimate(c);
+  const basisCell=c.basisOpen
+    ?`<span class="ie" onclick="editBasis(${c.id},this)" title="Basis not set — valued at today's Mark-to-Market basis. Click to set it."><span class="b ba">open</span></span><div style="font-size:10px;color:var(--g400)">est ${sgn2(est)}</div>`
+    :`<span class="ie" onclick="editBasis(${c.id},this)">${c.basis||0}</span>`;
+  const finalPrice=contractFinalPrice(c);
+  const canRoll=ROLLABLE_TYPES.includes(c.type)&&!done;
+  return`<tr style="${done?'opacity:.6':''}">
+      ${contractStatusCell(c)}
+      <td><span class="ie" onclick="editC(${c.id},'date','${c.date}',this)">${c.date}</span></td>
+      <td><select class="fi" style="font-size:11px;padding:2px 4px;width:auto" onchange="editCF(${c.id},'type',this.value)">${['Cash Sale','Forward Contract','HTA','Hedge','Basis Contract','Options'].map(t=>`<option ${c.type===t?'selected':''}>${t}</option>`).join('')}</select></td>
+      <td><span class="ie" onclick="editC(${c.id},'elevator','${(c.elevator||'').replace(/'/g,"&#39;")}')">${c.elevator||'—'}</span></td>
+      <td class="tr"><span class="ie" onclick="editC(${c.id},'bu',${c.bu},this)">${fmt(c.bu)}</span></td>
+      <td class="tr" style="white-space:nowrap"><span class="ie" onclick="editC(${c.id},'price',${c.price},this)">${fmtD(c.price,Math.abs(c.price*100-Math.round(c.price*100))>1e-6?4:2)}</span>
+        <div style="font-size:10px;color:var(--g400)"><span class="ie" onclick="editFutMonth(${c.id},this)" title="Futures month this price is against — click to change">${mo}</span>${rollTag}</div></td>
+      <td class="tr" style="white-space:nowrap">${basisCell}</td>
+      <td class="tr"><span class="ie" onclick="editC(${c.id},'premium',${c.premium||0},this)">${(+c.premium||0)!==0?c.premium:(c.crop==='soy-renwick'?`<span style="color:var(--g400)" title="Renwick premium from Settings — enter a premium here to override">${getRenwickPremium().toFixed(2)}*</span>`:0)}</span></td>
+      <td class="tr" style="font-weight:600;white-space:nowrap">${fmtD(finalPrice,2)}${c.basisOpen?`<div style="font-size:10px;font-weight:400;color:var(--g400)" title="Estimated — basis still open">est.</div>`:''}</td>
+      <td><select class="fi" style="font-size:11px;padding:2px 4px;width:auto" onchange="editCF(${c.id},'year',this.value)">${['2025','2026','2027'].map(y=>`<option ${c.year===y?'selected':''}>${y}</option>`).join('')}</select></td>
+      <td><span class="ie" onclick="editC(${c.id},'notes','${(c.notes||'').replace(/'/g,"&#39;")}')">${c.notes||'—'}</span></td>
+      <td class="tc" style="white-space:nowrap">${canRoll?`<button class="btn btn-o btn-s" onclick="openRollModal(${c.id})" title="Roll to a later futures month">⟳ Roll</button> `:''}<button class="btn btn-r btn-s" onclick="deleteC(${c.id})">✕</button></td></tr>`;
+}
+// "⏳ 2 contracts · 20,000 bu with basis open" line in each contract card header
+function openBasisSummary(cs){
+  const ob=cs.filter(c=>c.basisOpen&&contractStatus(c).key!=='done');
+  if(!ob.length) return '';
+  const bu=ob.reduce((a,c)=>a+(+c.bu||0),0);
+  return`<div class="cs" style="color:#b45309;margin-top:3px">⏳ <strong>${ob.length}</strong> contract${ob.length>1?'s':''} · <strong>${fmt(bu)} bu</strong> with basis open — valued at today's ${sgn2(openBasisEstimate(ob[0]))} basis until you set it</div>`;
+}
+function editBasis(id,el){
+  const c=S.contracts.find(x=>x.id===id); if(!c) return;
+  iePop(el,"Basis (e.g. -0.35) — or type 'open'",c.basisOpen?'open':(c.basis||0),(nv)=>{
+    const v=String(nv).trim().toLowerCase();
+    if(v===''||v==='open'){c.basisOpen=true;}
+    else{const n=parseFloat(v); if(isNaN(n)){alert('Enter a number like -0.35, or "open".');return;}
+      c.basis=n; if(c.basisOpen){c.basisOpen=false; c.basisSetDate=new Date().toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'});}}
+    save();renderMarketing();
+  });
+}
+function editFutMonth(id,el){
+  const c=S.contracts.find(x=>x.id===id); if(!c) return;
+  iePop(el,'Futures month (e.g. Mar27)',contractFutMonth(c),(nv)=>{
+    const p=parseFutMonth(nv); if(!p){alert('Use a month and 2-digit year, like Dec26 or Mar27.');return;}
+    c.futMonth=p.short; save(); renderMarketing();
+  });
+}
+function openRollModal(id){
+  const c=S.contracts.find(x=>x.id===id); if(!c) return;
+  const kind=cropFutKind(c), from=contractFutMonth(c), opts=futMonthsAfter(kind,from,6);
+  const last=(c.rolls||[]).slice(-1)[0];
+  const fee=S.settings&&S.settings.htaRollFee!=null?S.settings.htaRollFee:'';
+  const today=new Date().toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'});
+  openModal(`<div class="cs" style="margin-bottom:10px">${c.elevator||'—'} · ${fmt(c.bu)} bu · <strong>${from}</strong> futures at ${(+c.price).toFixed(4)} · basis ${c.basisOpen?'open':sgn2(c.basis)}</div>
+    <div class="fr fr3">
+      <div class="fg"><label class="fl">Roll date</label><input class="fi" id="rl-date" style="width:100%" value="${today}"></div>
+      <div class="fg"><label class="fl">From</label><input class="fi" style="width:100%" value="${from}" disabled></div>
+      <div class="fg"><label class="fl">Roll to</label><select class="fi" id="rl-to" style="width:100%" onchange="document.getElementById('rl-quote').textContent='';updateRollPreview(${id})">${opts.map(o=>`<option>${o}</option>`).join('')}</select></div>
+    </div><div class="fr fr3">
+      <div class="fg"><label class="fl">Bushels to roll</label><input class="fi" id="rl-bu" type="number" style="width:100%" value="${c.bu}" max="${c.bu}" oninput="updateRollPreview(${id})"></div>
+      <div class="fg"><label class="fl">Spread (new − old) $/bu</label><input class="fi" id="rl-spread" type="number" step="0.0025" placeholder="0.12" style="width:100%" oninput="updateRollPreview(${id})">
+        <button class="btn btn-o btn-s" style="margin-top:4px" onclick="fetchRollSpread(${id})">📈 Get spread</button> <span id="rl-quote" style="font-size:10px;color:var(--g400)"></span></div>
+      <div class="fg"><label class="fl">Roll fee $/bu</label><input class="fi" id="rl-fee" type="number" step="0.005" placeholder="0.02" value="${fee}" style="width:100%" oninput="updateRollPreview(${id})"></div>
+    </div>
+    <div class="fg"><label class="fl">Basis after roll</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px;margin:4px 0"><input type="radio" name="rl-bmode" value="open" checked onchange="updateRollPreview(${id})"> Leave basis open — set it at delivery</label>
+      <label style="display:flex;align-items:center;gap:6px;font-size:13px"><input type="radio" name="rl-bmode" value="set" onchange="updateRollPreview(${id})"> Set basis now (vs. new month): <input class="fi" id="rl-basis" type="number" step="0.01" placeholder="-0.30" style="width:90px" oninput="document.querySelector('input[name=rl-bmode][value=set]').checked=true;updateRollPreview(${id})"></label>
+    </div>
+    <div class="fg"><label class="fl">Delivery period (optional)</label><input class="fi" id="rl-del" style="width:100%" value="${(c.delivery||'').replace(/"/g,'&quot;')}" placeholder="e.g. Feb–Mar 2027"></div>
+    <div id="rl-preview" style="margin:10px 0;padding:8px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;font-size:12px"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btn-p" onclick="saveRoll(${id})">Save roll</button>
+      ${last?`<button class="btn btn-o" onclick="undoLastRoll(${id})">↶ Undo last roll (${last.from}→${last.to})</button>`:''}
+    </div>`,'⟳ Roll HTA to a later month');
+  updateRollPreview(id);
+}
+function _rollInputs(){
+  const g=id=>document.getElementById(id);
+  const mode=(document.querySelector('input[name=rl-bmode]:checked')||{}).value||'open';
+  return{date:g('rl-date').value.trim(),to:g('rl-to').value,bu:parseInt(g('rl-bu').value)||0,
+    spread:parseFloat(g('rl-spread').value),fee:parseFloat(g('rl-fee').value)||0,
+    mode,basis:parseFloat(g('rl-basis').value),del:g('rl-del').value.trim()};
+}
+function updateRollPreview(id){
+  const c=S.contracts.find(x=>x.id===id), el=document.getElementById('rl-preview'); if(!c||!el) return;
+  const r=_rollInputs();
+  if(isNaN(r.spread)){el.innerHTML=`Enter the spread (${r.to} minus ${contractFutMonth(c)}) or click <strong>Get spread</strong>.`;return;}
+  const newF=(+c.price)+r.spread-r.fee;
+  const basis=r.mode==='set'&&!isNaN(r.basis)?r.basis:openBasisEstimate(c);
+  const fin=newF+basis+contractPremium(c);
+  const part=r.bu>0&&r.bu<c.bu?`<br>Splits off <strong>${fmt(r.bu)} bu</strong> as its own rolled contract; ${fmt(c.bu-r.bu)} bu stay on ${contractFutMonth(c)}.`:'';
+  const bad=r.bu<=0||r.bu>c.bu?`<br><span style="color:#dc2626">Bushels must be between 1 and ${fmt(c.bu)}.</span>`:'';
+  el.innerHTML=`New futures: ${(+c.price).toFixed(4)} ${sgn4(r.spread)} spread − ${r.fee.toFixed(3)} fee = <strong>${newF.toFixed(4)} ${r.to}</strong><br>
+    Final $/bu: <strong>${fmtD(fin,2)}</strong>${r.mode==='set'&&!isNaN(r.basis)?'':` <span style="color:var(--g400)">(est. with today's ${sgn2(basis)} basis)</span>`}${part}${bad}`;
+}
+async function fetchRollSpread(id){
+  const c=S.contracts.find(x=>x.id===id); if(!c) return;
+  const kind=cropFutKind(c), from=contractFutMonth(c), to=document.getElementById('rl-to').value;
+  const a=futTicker(kind,from), b=futTicker(kind,to), q=document.getElementById('rl-quote');
+  q.textContent='Fetching…';
+  let quotes={};
+  try{quotes=await fetchQuotesViaRelay([a,b]);}catch(e){quotes={};}
+  for(const s of [a,b]) if(!quotes[s]){const x=await fetchQuoteViaProxies(s); if(x) quotes[s]=x;}
+  const pa=quotes[a]?normalizeFutures(quotes[a].price,kind):null, pb=quotes[b]?normalizeFutures(quotes[b].price,kind):null;
+  if(pa==null||pb==null){q.textContent=`Couldn't get ${pa==null?from:to} — type the spread from your elevator.`;return;}
+  document.getElementById('rl-spread').value=(pb-pa).toFixed(4);
+  q.textContent=`${from} ${pa.toFixed(4)} · ${to} ${pb.toFixed(4)} — use your elevator's number if it differs`;
+  updateRollPreview(id);
+}
+function saveRoll(id){
+  const c=S.contracts.find(x=>x.id===id); if(!c) return;
+  const r=_rollInputs();
+  if(r.bu<=0||r.bu>c.bu){alert(`Bushels to roll must be between 1 and ${fmt(c.bu)}.`);return;}
+  if(isNaN(r.spread)){alert('Enter the spread between the two months (new minus old).');return;}
+  if(r.mode==='set'&&isNaN(r.basis)){alert('Enter the basis, or choose "Leave basis open".');return;}
+  let t=c;
+  if(r.bu<c.bu){ // partial roll: split the rolled bushels into their own contract
+    t=JSON.parse(JSON.stringify(c));
+    t.id=nid(S.contracts); t.bu=r.bu; t.completed=false; t.completedDate=''; t.splitFrom=c.id;
+    c.bu-=r.bu;
+    S.contracts.splice(S.contracts.indexOf(c)+1,0,t);
+  }
+  const before=+t.price;
+  t.rolls=[...(t.rolls||[]),{date:r.date,from:contractFutMonth(t),to:r.to,bu:r.bu,spread:r.spread,fee:r.fee,
+    priceBefore:before,futMonthBefore:t.futMonth||'',basisOpenBefore:!!t.basisOpen,basisBefore:+t.basis||0,deliveryBefore:t.delivery||''}];
+  t.price=Math.round((before+r.spread-r.fee)*10000)/10000;
+  t.futMonth=r.to;
+  if(r.mode==='open') t.basisOpen=true; else {t.basisOpen=false; t.basis=r.basis;}
+  if(r.del) t.delivery=r.del;
+  if(S.settings) S.settings.htaRollFee=r.fee;
+  save(); closeModal(); renderMarketing();
+}
+function undoLastRoll(id){
+  const c=S.contracts.find(x=>x.id===id); if(!c||!(c.rolls||[]).length) return;
+  const r=c.rolls[c.rolls.length-1];
+  if(!confirm(`Undo the ${r.from} → ${r.to} roll? Futures go back to ${(+r.priceBefore).toFixed(4)} ${r.from}.${c.splitFrom&&c.rolls.length===1?' (Split-off bushels stay as their own contract — edit or delete it if needed.)':''}`)) return;
+  c.rolls.pop();
+  c.price=+r.priceBefore; c.futMonth=r.futMonthBefore||''; c.basisOpen=!!r.basisOpenBefore; c.basis=+r.basisBefore||0; c.delivery=r.deliveryBefore||'';
+  if(!c.rolls.length) delete c.rolls;
+  if(!c.futMonth) delete c.futMonth;
+  save(); closeModal(); renderMarketing();
+}
+
 function renderContractTable(crop,totBu,aph){
   const cs=S.contracts.filter(c=>c.crop===crop&&_sameYear(c));
   const bu=cs.reduce((a,c)=>a+(+c.bu),0);
@@ -3312,25 +3492,12 @@ function renderContractTable(crop,totBu,aph){
   cs.forEach(c=>{
     const done=contractStatus(c).key==='done';
     if(done&&mktHideDone) return;
-    const finalPrice=contractFinalPrice(c);
-    rows+=`<tr style="${done?'opacity:.6':''}">
-      ${contractStatusCell(c)}
-      <td><span class="ie" onclick="editC(${c.id},'date','${c.date}',this)">${c.date}</span></td>
-      <td><select class="fi" style="font-size:11px;padding:2px 4px;width:auto" onchange="editCF(${c.id},'type',this.value)">${['Cash Sale','Forward Contract','HTA','Hedge','Basis Contract','Options'].map(t=>`<option ${c.type===t?'selected':''}>${t}</option>`).join('')}</select></td>
-      <td><span class="ie" onclick="editC(${c.id},'elevator','${(c.elevator||'').replace(/'/g,"&#39;")}')">${c.elevator||'—'}</span></td>
-      <td class="tr"><span class="ie" onclick="editC(${c.id},'bu',${c.bu},this)">${fmt(c.bu)}</span></td>
-      <td class="tr"><span class="ie" onclick="editC(${c.id},'price',${c.price},this)">${fmtD(c.price,2)}</span></td>
-      <td class="tr"><span class="ie" onclick="editC(${c.id},'basis',${c.basis||0},this)">${c.basis||0}</span></td>
-      <td class="tr"><span class="ie" onclick="editC(${c.id},'premium',${c.premium||0},this)">${(+c.premium||0)!==0?c.premium:(c.crop==='soy-renwick'?`<span style="color:var(--g400)" title="Renwick premium from Settings — enter a premium here to override">${getRenwickPremium().toFixed(2)}*</span>`:0)}</span></td>
-      <td class="tr" style="font-weight:600">${fmtD(finalPrice,2)}</td>
-      <td><select class="fi" style="font-size:11px;padding:2px 4px;width:auto" onchange="editCF(${c.id},'year',this.value)">${['2025','2026','2027'].map(y=>`<option ${c.year===y?'selected':''}>${y}</option>`).join('')}</select></td>
-      <td><span class="ie" onclick="editC(${c.id},'notes','${(c.notes||'').replace(/'/g,"&#39;")}')">${c.notes||'—'}</span></td>
-      <td class="tc"><button class="btn btn-r btn-s" onclick="deleteC(${c.id})">✕</button></td></tr>`;
+    rows+=contractRowHtml(c,done);
   });
   document.getElementById(`mkt-${crop}-view`).innerHTML=`<div class="card"><div class="ch" style="flex-wrap:wrap"><div><div class="ct">${crop==='corn'?'Corn':'Soybean'} Contracts</div>
     <div class="cs">${fmt(bu)} bu · avg final ${fmtD(avg,2)} · ${pct(bu,totBu)}% of est. production</div>
-    ${dsum.txt?`<div class="cs" style="color:var(--g700);margin-top:3px">🚚 ${dsum.txt}</div>`:''}</div>${dsum.btn}</div>
-    <div class="table-scroll"><table><thead><tr><th>Status</th><th>Date</th><th>Type</th><th>Elevator</th><th class="tr">Bushels</th><th class="tr">Futures</th><th class="tr">Basis</th><th class="tr">Premium</th><th class="tr">Final $/bu</th><th>Yr</th><th>Notes</th><th></th></tr></thead>
+    ${dsum.txt?`<div class="cs" style="color:var(--g700);margin-top:3px">🚚 ${dsum.txt}</div>`:''}${openBasisSummary(cs)}</div>${dsum.btn}</div>
+    <div class="table-scroll"><table><thead><tr><th>Status</th><th>Date</th><th>Type</th><th>Elevator</th><th class="tr">Bushels</th><th class="tr">Futures / Mo.</th><th class="tr">Basis</th><th class="tr">Premium</th><th class="tr">Final $/bu</th><th>Yr</th><th>Notes</th><th></th></tr></thead>
     <tbody>${rows||`<tr><td colspan="12" style="text-align:center;padding:14px;color:var(--g400)">${cs.length?'All contracts delivered — click "Show delivered" to see them':'No contracts logged yet'}</td></tr>`}</tbody>
     <tfoot><tr class="tot"><td colspan="4">Totals (all contracts)</td><td class="tr">${fmt(bu)} bu</td><td colspan="3"></td><td class="tr">${fmtD(avg,2)} avg</td><td colspan="3" style="color:var(--gm)">Revenue: ${fmtD(rev,0)}</td></tr></tfoot>
     </table></div></div>`;
@@ -3349,26 +3516,13 @@ function renderSoyContractTable(sCommSt,sNgmoSt,sRenwickSt,commTotBu,ngmoTotBu,r
     cs.forEach(c=>{
       const done=contractStatus(c).key==='done';
       if(done&&mktHideDone) return;
-      const finalPrice=contractFinalPrice(c);
-      rows+=`<tr style="${done?'opacity:.6':''}">
-        ${contractStatusCell(c)}
-        <td><span class="ie" onclick="editC(${c.id},'date','${c.date}',this)">${c.date}</span></td>
-        <td><select class="fi" style="font-size:11px;padding:2px 4px;width:auto" onchange="editCF(${c.id},'type',this.value)">${['Cash Sale','Forward Contract','HTA','Hedge','Basis Contract','Options'].map(t=>`<option ${c.type===t?'selected':''}>${t}</option>`).join('')}</select></td>
-        <td><span class="ie" onclick="editC(${c.id},'elevator','${(c.elevator||'').replace(/'/g,"&#39;")}')">${c.elevator||'—'}</span></td>
-        <td class="tr"><span class="ie" onclick="editC(${c.id},'bu',${c.bu},this)">${fmt(c.bu)}</span></td>
-        <td class="tr"><span class="ie" onclick="editC(${c.id},'price',${c.price},this)">${fmtD(c.price,2)}</span></td>
-        <td class="tr"><span class="ie" onclick="editC(${c.id},'basis',${c.basis||0},this)">${c.basis||0}</span></td>
-        <td class="tr"><span class="ie" onclick="editC(${c.id},'premium',${c.premium||0},this)">${(+c.premium||0)!==0?c.premium:(c.crop==='soy-renwick'?`<span style="color:var(--g400)" title="Renwick premium from Settings — enter a premium here to override">${getRenwickPremium().toFixed(2)}*</span>`:0)}</span></td>
-        <td class="tr" style="font-weight:600">${fmtD(finalPrice,2)}</td>
-        <td><select class="fi" style="font-size:11px;padding:2px 4px;width:auto" onchange="editCF(${c.id},'year',this.value)">${['2025','2026','2027'].map(y=>`<option ${c.year===y?'selected':''}>${y}</option>`).join('')}</select></td>
-        <td><span class="ie" onclick="editC(${c.id},'notes','${(c.notes||'').replace(/'/g,"&#39;")}')">${c.notes||'—'}</span></td>
-        <td class="tc"><button class="btn btn-r btn-s" onclick="deleteC(${c.id})">✕</button></td></tr>`;
+      rows+=contractRowHtml(c,done);
     });
     html+=`<div class="card" style="margin-bottom:12px">
       <div class="ch" style="flex-wrap:wrap"><div><div class="ct">${label}</div>
       <div class="cs">${fmt(st.bu)} bu sold · avg ${fmtD(st.avg,2)} · ${pct(st.bu,totBu)}% of ${fmt(totBu,0)} bu est.</div>
-      ${dsum.txt?`<div class="cs" style="color:var(--g700);margin-top:3px">🚚 ${dsum.txt}</div>`:''}</div>${dsum.btn}</div>
-      <div class="table-scroll"><table><thead><tr><th>Status</th><th>Date</th><th>Type</th><th>Elevator</th><th class="tr">Bushels</th><th class="tr">Futures</th><th class="tr">Basis</th><th class="tr">Premium</th><th class="tr">Final $/bu</th><th>Yr</th><th>Notes</th><th></th></tr></thead>
+      ${dsum.txt?`<div class="cs" style="color:var(--g700);margin-top:3px">🚚 ${dsum.txt}</div>`:''}${openBasisSummary(cs)}</div>${dsum.btn}</div>
+      <div class="table-scroll"><table><thead><tr><th>Status</th><th>Date</th><th>Type</th><th>Elevator</th><th class="tr">Bushels</th><th class="tr">Futures / Mo.</th><th class="tr">Basis</th><th class="tr">Premium</th><th class="tr">Final $/bu</th><th>Yr</th><th>Notes</th><th></th></tr></thead>
       <tbody>${rows||`<tr><td colspan="12" style="text-align:center;padding:14px;color:var(--g400)">${cs.length?'All contracts delivered — click "Show delivered" to see them':`No contracts logged for ${label}`}</td></tr>`}</tbody>
       ${st.bu>0?`<tfoot><tr class="tot"><td colspan="4">Totals (all contracts)</td><td class="tr">${fmt(st.bu)} bu</td><td colspan="3"></td><td class="tr">${fmtD(st.avg,2)} avg</td><td colspan="3" style="color:var(--gm)">Revenue: ${fmtD(st.rev,0)}</td></tr></tfoot>`:''}
       </table></div></div>`;
@@ -3993,9 +4147,11 @@ function openAddContractModal(){
     </div><div class="fr fr4">
     <div class="fg"><label class="fl">Bushels</label><input class="fi" id="nc-bu" type="number" style="width:100%"></div>
     <div class="fg"><label class="fl">Futures Price</label><input class="fi" id="nc-price" type="number" step="0.01" style="width:100%"></div>
-    <div class="fg"><label class="fl">Basis</label><input class="fi" id="nc-basis" type="number" step="0.01" placeholder="-0.23" style="width:100%"></div>
+    <div class="fg"><label class="fl">Basis</label><input class="fi" id="nc-basis" type="number" step="0.01" placeholder="-0.23" style="width:100%">
+      <label style="display:flex;align-items:center;gap:4px;font-size:11px;margin-top:3px;color:var(--g700)"><input type="checkbox" id="nc-bopen" onchange="document.getElementById('nc-basis').disabled=this.checked"> Basis open (HTA)</label></div>
     <div class="fg"><label class="fl">Premium</label><input class="fi" id="nc-prem" type="number" step="0.01" placeholder="0" style="width:100%"></div>
-    </div><div class="fr fr3">
+    </div><div class="fr fr4">
+    <div class="fg"><label class="fl">Futures Month</label><input class="fi" id="nc-fmo" style="width:100%" placeholder="Dec26" title="Futures month the price is against — blank = new-crop (Dec corn / Nov beans)"></div>
     <div class="fg"><label class="fl">Elevator</label><input class="fi" id="nc-elev" style="width:100%"></div>
     <div class="fg"><label class="fl">Delivery</label><input class="fi" id="nc-del" style="width:100%"></div>
     <div class="fg"><label class="fl">Crop Year</label><select class="fi" id="nc-yr" style="width:100%">${[...new Set(['2025','2026','2027',String(S.activeYear)])].sort().map(y=>`<option ${String(S.activeYear)===y?'selected':''}>${y}</option>`).join('')}</select></div>
@@ -4005,7 +4161,10 @@ function openAddContractModal(){
 function saveNewContract(){
   const bu=parseInt(document.getElementById('nc-bu').value)||0;const price=parseFloat(document.getElementById('nc-price').value)||0;
   if(!bu||!price){alert('Enter bushels and price.');return;}
-  S.contracts.push({id:nid(S.contracts),crop:document.getElementById('nc-crop').value,date:document.getElementById('nc-date').value,type:document.getElementById('nc-type').value,elevator:document.getElementById('nc-elev').value,bu,price,basis:parseFloat(document.getElementById('nc-basis').value)||0,premium:parseFloat(document.getElementById('nc-prem').value)||0,delivery:document.getElementById('nc-del').value,year:document.getElementById('nc-yr').value,notes:document.getElementById('nc-notes').value});
+  const fmoRaw=document.getElementById('nc-fmo').value.trim(), fmo=parseFutMonth(fmoRaw);
+  if(fmoRaw&&!fmo){alert('Futures month should look like Dec26 or Mar27 (or leave it blank).');return;}
+  const bopen=document.getElementById('nc-bopen').checked;
+  S.contracts.push({id:nid(S.contracts),...(fmo?{futMonth:fmo.short}:{}),...(bopen?{basisOpen:true}:{}),crop:document.getElementById('nc-crop').value,date:document.getElementById('nc-date').value,type:document.getElementById('nc-type').value,elevator:document.getElementById('nc-elev').value,bu,price,basis:parseFloat(document.getElementById('nc-basis').value)||0,premium:parseFloat(document.getElementById('nc-prem').value)||0,delivery:document.getElementById('nc-del').value,year:document.getElementById('nc-yr').value,notes:document.getElementById('nc-notes').value});
   save();closeModal();renderMarketing();
 }
 
