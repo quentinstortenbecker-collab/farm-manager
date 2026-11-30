@@ -302,6 +302,21 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 .wx-table td.soil-cold span{background:#d6e6fb;padding:0 5px;border-radius:2px}
 .wx-legend .sb{display:inline-block;width:16px;height:13px;background:#d6e6fb;border:1px solid #9cbcec;vertical-align:-1px;margin:0 6px 0 18px}
 .wx-soilnow{font-size:12px;color:var(--g700);margin:0 0 6px;line-height:1.45}
+/* Current conditions from your station — small dashboard at the top of the Weather page */
+.wxs-box{background:#fff;border:1px solid var(--g200);border-radius:var(--r);padding:7px 10px;margin-bottom:10px}
+.wxs-head{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px}
+.wxs-head>div{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wxs-head .btn{flex-shrink:0}
+.wxs-head .t{font-size:12px;font-weight:600}
+.wxs-head .s{font-size:11px;color:var(--g400)}
+.wxs-head .btn{padding:2px 7px;font-size:11px}
+.wxs-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.wxs-tile{background:var(--g50);border:1px solid var(--g200);border-radius:6px;padding:4px 8px;min-width:0}
+.wxs-tile .l{font-size:9px;color:var(--g400);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wxs-tile .v{font-size:15px;font-weight:600;line-height:1.2}
+.wxs-tile .v small{font-size:10px;font-weight:500;color:var(--g700)}
+.wxs-tile .n{font-size:10px;color:var(--g700);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:640px){.wxs-tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.wxs-tile{padding:4px 6px}.wxs-tile .v{font-size:14px}}
 .wx-soilnow b{color:#2b2b2b}
 .wx-foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:11px;color:var(--g700);margin-top:10px}
 .wx-acc table td,.wx-acc table th{text-align:center}
@@ -6284,23 +6299,37 @@ function ctMonthlyTotals(weatherLog){
 }
 
 async function ctFetchWeather(){
-  // Open-Meteo — Forest City, IA — past 14 days of actuals (backup if no DTN paste yet)
-  const lat=43.26,lon=-93.63;
+  // Past 14 days of actuals: your Howlett WeatherLink station for every complete day it has;
+  // Open-Meteo's estimate at the farm location for the rest (backup if no DTN paste yet).
+  const lat=WX.lat,lon=WX.lon;
   const today=new Date();
   const end=today.toISOString().slice(0,10);
   const startD=new Date(today); startD.setDate(startD.getDate()-14);
   const start=startD.toISOString().slice(0,10);
   const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=America%2FChicago&start_date=${start}&end_date=${end}`;
+  let rows=[];
   try{
     const r=await fetch(url);
     const d=await r.json();
-    return d.daily.time.map((dt,i)=>({
+    rows=d.daily.time.map((dt,i)=>({
       date:dt,
       hi:Math.round(d.daily.temperature_2m_max[i]),
       lo:Math.round(d.daily.temperature_2m_min[i]),
-      rain:parseFloat((d.daily.precipitation_sum[i]||0).toFixed(2))
+      rain:parseFloat((d.daily.precipitation_sum[i]||0).toFixed(2)),
+      src:'openmeteo'
     }));
-  }catch(e){return[];}
+  }catch(e){rows=[];}
+  try{
+    const dates=rows.length?rows.map(r=>r.date):[...Array(14)].map((_,i)=>{const x=new Date(today);x.setDate(x.getDate()-14+i);return x.toISOString().slice(0,10);});
+    const mine=await wxsDaily(dates);
+    const byDate={}; rows.forEach(r=>byDate[r.date]=r);
+    for(const dt in mine){
+      const m=mine[dt];
+      byDate[dt]={date:dt,hi:Math.round(m.hi),lo:Math.round(m.lo),rain:parseFloat((m.p||0).toFixed(2)),src:'station'};
+    }
+    rows=Object.values(byDate).sort((a,b)=>a.date.localeCompare(b.date));
+  }catch(e){console.warn('Station data unavailable for Crop Tracker:',e);}
+  return rows;
 }
 
 async function ctFetchForecast(){
@@ -6330,7 +6359,9 @@ async function ctFetchForecast(){
 function ctMergeWeather(existing,fetched){
   const map={};
   existing.forEach(r=>map[r.date]=r);
-  fetched.forEach(r=>{if(!map[r.date])map[r.date]=r;}); // don't overwrite manual/DTN entries
+  // Don't overwrite manual/DTN entries — but your station's reading replaces an earlier
+  // Open-Meteo estimate for the same day.
+  fetched.forEach(r=>{const e=map[r.date];if(!e||(r.src==='station'&&e.src==='openmeteo'))map[r.date]=r;});
   return Object.values(map).sort((a,b)=>a.date.localeCompare(b.date));
 }
 
@@ -11210,9 +11241,10 @@ function renderCashflow(){
 
 /* ══════════ WEATHER — 15-day forecast (DTN-style) ══════════
    Forecast: weighted blend of the NWS National Blend of Models, ECMWF and GFS (Open-Meteo, free).
-   Accuracy: Open-Meteo's archive of earlier forecasts vs. what the ISU research-farm station near
-   Kanawha actually recorded. Nothing here is saved to farm data, so it can never cause a save
-   conflict between devices. */
+   Accuracy: Open-Meteo's archive of earlier forecasts vs. what your own WeatherLink station (Howlett)
+   recorded — the ISU research-farm station near Kanawha fills days your station doesn't cover. Once
+   there are enough days, the highs/lows are corrected for your spot (see WXS / wxDays below).
+   Nothing here is saved to farm data, so it can never cause a save conflict between devices. */
 const WX={
   lat:43.03642, lon:-93.77456,               // 43°02'11.1"N 93°46'28.4"W
   place:'Hancock Co., IA', tz:'America/Chicago', days:15,
@@ -11240,7 +11272,121 @@ const WX={
   soil:null, soilErr:null,
   data:null, used:[], failed:[], fetchedAt:0, loading:null, err:null,
   acc:null, accLoading:false, accErr:null,
+  // Local correction: once your station has enough complete days, shift the forecast highs/lows
+  // by how far they've been missing at your spot (per lead time). Switch is remembered per device.
+  corr:null, corrMinDays:14,
 };
+
+/* ── YOUR WEATHERLINK STATION (Howlett) ──
+   Read through the Supabase "weatherlink" relay (holds the API secret, signed-in users only).
+   Read live each time — nothing here is saved to farm data. */
+const WXS={
+  name:'Howlett', since:'2026-11-18',   // first day the station has history
+  minRecords:86,                         // 15-min readings → 96/day; fewer = incomplete day, left out
+  daily:{},                              // cache: date → {hi,lo,p,wind,hum} or null (incomplete)
+  now:null, today:null, nowAt:0, nowErr:null, nowLoading:false,
+};
+async function wxsCall(body){
+  const r=await sb.functions.invoke('weatherlink',{body});
+  if(r.error){let m=r.error.message;try{const j=await r.error.context.json();if(j&&j.error)m=j.error;}catch(e){} throw new Error(m);}
+  return r.data;
+}
+// Local (Central) day → unix seconds range
+function wxsRange(date,endNow){
+  const[y,m,d]=date.split('-').map(Number);
+  const s=Math.floor(new Date(y,m-1,d)/1000);
+  return{date,start:s,end:endNow?Math.floor(Date.now()/1000):Math.floor(new Date(y,m-1,d+1)/1000)};
+}
+// Complete past days from your station: {date:{hi,lo,p,wind,hum}}
+async function wxsDaily(dates){
+  const today=wxTodayStr();
+  const need=[...new Set(dates)].filter(d=>d>=WXS.since&&d<today&&!(d in WXS.daily)).sort();
+  for(let i=0;i<need.length;i+=31){
+    const res=await wxsCall({action:'daily',days:need.slice(i,i+31).map(d=>wxsRange(d))});
+    (res.days||[]).forEach(x=>{
+      if(x.error) return;                 // try again next time
+      WXS.daily[x.date]=(x.records>=WXS.minRecords&&x.hi!=null&&x.lo!=null)
+        ?{hi:x.hi,lo:x.lo,p:x.rain,wind:x.windMax,hum:x.humidity}:null;
+    });
+  }
+  const out={}; dates.forEach(d=>{if(WXS.daily[d])out[d]=WXS.daily[d];});
+  return out;
+}
+// Current conditions + today so far (refreshed at most every 10 minutes)
+async function wxsLoadNow(){
+  if(WXS.nowLoading||(WXS.now&&Date.now()-WXS.nowAt<10*60e3))return;
+  WXS.nowLoading=true;
+  try{
+    const[cur,day]=await Promise.all([wxsCall({action:'current'}),wxsCall({action:'daily',days:[wxsRange(wxTodayStr(),true)]})]);
+    WXS.now=cur; WXS.today=(day.days||[])[0]||null; WXS.nowAt=Date.now(); WXS.nowErr=null;
+  }catch(e){WXS.nowErr=e.message||String(e);}
+  finally{WXS.nowLoading=false;}
+  if(curPage==='weather')renderWeather();
+}
+function wxsNowHtml(){
+  if(!WXS.now)return WXS.nowErr?`<div class="wx-soilnow">Your ${WXS.name} station: not available right now (${gEsc(WXS.nowErr)}).</div>`:'';
+  const n=WXS.now, t=WXS.today, r=v=>Math.round(v), p=[];
+  if(n.temp!=null)p.push(`<b>${r(n.temp)}°F</b>`);
+  if(n.wind!=null)p.push(`wind <b>${r(n.wind)} mph</b>${n.windGust!=null?` (gusts ${r(n.windGust)})`:''}`);
+  if(n.hum!=null)p.push(`humidity ${r(n.hum)}%`);
+  if(t&&!t.error){
+    const s=[];
+    if(t.hi!=null&&t.lo!=null)s.push(`high ${r(t.hi)}° / low ${r(t.lo)}°`);
+    if(t.rain!=null)s.push(`rain ${t.rain.toFixed(2)}"`);
+    if(s.length)p.push('today so far: '+s.join(', '));
+  }
+  const at=new Date((n.ts||WXS.nowAt/1000)*1000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  return `<div class="wx-soilnow">📡 Your ${WXS.name} station now (${at}): ${p.join(' · ')}</div>`;
+}
+// Small dashboard of current readings at the top of the Weather page
+function wxsTilesHtml(){
+  const r=v=>Math.round(v), n=WXS.now, t=WXS.today&&!WXS.today.error?WXS.today:null;
+  const at=n?new Date((n.ts||WXS.nowAt/1000)*1000).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
+  const head=`<div class="wxs-head"><div><span class="t">📡 ${WXS.name} station — right now</span>
+      <span class="s">${n?' · reading at '+at:''}${WXS.nowLoading?' · updating…':''}</span></div>
+    <button class="btn btn-o btn-s" onclick="WXS.nowAt=0;wxsLoadNow()">⟳ Update</button></div>`;
+  if(!n){
+    const msg=WXS.nowErr?`Your station couldn't be read right now (${gEsc(WXS.nowErr)}).`:'Reading your station…';
+    return `<div class="wxs-box wx-noprint">${head}<div style="font-size:13px;color:var(--g400)">${msg}</div></div>`;
+  }
+  const tile=(l,v,note)=>`<div class="wxs-tile"><div class="l">${l}</div><div class="v">${v}</div>${note?`<div class="n">${note}</div>`:''}</div>`;
+  const tiles=[
+    tile('Temperature', n.temp!=null?`${r(n.temp)}°<small>F</small>`:'–', t&&t.hi!=null?`Today ${r(t.hi)}° / ${r(t.lo)}°`:''),
+    tile('Wind', n.wind!=null?`${r(n.wind)} <small>mph</small>`:'–', n.windGust!=null?`Gusts ${r(n.windGust)} mph`:''),
+    tile('Humidity', n.hum!=null?`${r(n.hum)}<small>%</small>`:'–', t&&t.humidity!=null?`Today avg ${t.humidity}%`:''),
+    tile('Rain today', t&&t.rain!=null?`${t.rain.toFixed(2)}<small>"</small>`:'–', 'since midnight'),
+    tile('Max wind', t&&t.windMax!=null?`${t.windMax} <small>mph</small>`:'–', 'today so far'),
+  ].join('');
+  return `<div class="wxs-box wx-noprint">${head}<div class="wxs-tiles">${tiles}</div></div>`;
+}
+// Forecast days as shown: adjusted to your station when the correction is on and ready
+function wxCorrOn(){try{return localStorage.getItem('fpm_wx_corr')!=='0';}catch(e){return true;}}
+function wxSetCorr(on){try{localStorage.setItem('fpm_wx_corr',on?'1':'0');}catch(e){} wxRerender();}
+function wxCorrFor(i){ // i = day index in the 15-day list (0 = today)
+  const c=WX.corr; if(!c)return null;
+  return i<=1?c.b1:i<=3?(c.b2||c.b1):(c.b3||c.b2||c.b1);
+}
+function wxDays(){
+  const days=WX.data; if(!days||!WX.corr||!wxCorrOn())return days;
+  const t=WX.thresholds, g=WX.gdd, cl=v=>Math.min(Math.max(v,g.base),g.cap);
+  return days.map((d,i)=>{
+    const c=wxCorrFor(i); if(!c)return d;
+    const hi=Math.round(d.hi-c.hi), lo=Math.round(d.lo-c.lo);
+    const flags=d.flags.filter(f=>!/Freeze|Heat/.test(f.short));
+    if(t.freezeLowF!=null&&lo<=t.freezeLowF)flags.unshift({long:`Low ≤ ${t.freezeLowF}°F`,short:'❄ Freeze'});
+    if(t.heatHighF!=null&&hi>=t.heatHighF)flags.push({long:`High ≥ ${t.heatHighF}°F`,short:'🔥 Heat'});
+    return{...d,hi,lo,rawHi:d.hi,rawLo:d.lo,gdd:Math.max(0,(cl(hi)+cl(lo))/2-g.base),flags};
+  });
+}
+function wxCorrNoteHtml(){
+  const c=WX.corr; if(!c)return'';
+  const sg=v=>(v>=0?'−':'+')+Math.abs(v).toFixed(1)+'°'; // forecast minus bias
+  const on=wxCorrOn();
+  return `<div class="wx-soilnow wx-noprint" style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
+    <span>${on?`🎯 Highs/lows adjusted to your ${WXS.name} station — next 2 days: highs ${sg(c.b1.hi)}, lows ${sg(c.b1.lo)} (learned from ${c.days} days).`
+      :`Showing the raw model forecast (not adjusted to your station).`}</span>
+    <button class="btn btn-o btn-s" onclick="wxSetCorr(${!on})">${on?'Show raw forecast':'Adjust to my station'}</button></div>`;
+}
 const WX_DAILY=['weather_code','temperature_2m_max','temperature_2m_min','apparent_temperature_max',
   'apparent_temperature_min','wind_speed_10m_max','wind_direction_10m_dominant','dew_point_2m_mean',
   'relative_humidity_2m_mean','precipitation_probability_max','precipitation_sum','snowfall_sum',
@@ -11485,13 +11631,14 @@ function renderWeather(){
   if(!WX.data&&!WX.loading&&!WX.err)wxLoad();
   if(WX.data&&!WX.acc&&!WX.accLoading&&!WX.accErr)wxScore();
   if(WX.data&&!WX.trend&&!WX.trendLoading&&!WX.trendErr)wxLoadTrend();
+  wxsLoadNow();
   const upd=WX.fetchedAt?new Date(WX.fetchedAt):null;
   const stamp=upd?upd.toLocaleString('en-US',{month:'numeric',day:'numeric',year:'2-digit',hour:'numeric',minute:'2-digit'}):'';
   let status=WX.loading?'Refreshing…':upd?'Updated '+upd.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'';
   if(WX.err&&WX.data)status+=' · last refresh failed';
   if(WX.failed.length)status+=' · missing: '+WX.failed.join(', ');
   let body;
-  if(WX.data)body=wxTableHtml(WX.data);
+  if(WX.data)body=wxTableHtml(wxDays());
   else if(WX.err)body=`<div style="padding:30px;text-align:center;color:#991b1b">Couldn't load the forecast (${WX.err}). Check the internet connection and press Refresh.</div>`;
   else body=`<div style="padding:30px;text-align:center;color:var(--g400)">Loading forecast…</div>`;
   el.innerHTML=`
@@ -11499,10 +11646,12 @@ function renderWeather(){
       <div class="tbr"><button class="btn btn-o btn-s" onclick="WX.trend=null;WX.trendErr=null;wxLoad(true)">⟳ Refresh</button>
         <button class="btn btn-p btn-s" onclick="window.print()">🖨 Print</button></div></div>
     <div class="content">
+      ${wxsTilesHtml()}
       <div class="wx-sheet">
         <div class="wx-top"><span>${stamp}</span><span class="c">Local Forecast - ${WX.place} (${WX.lat.toFixed(4)}, ${WX.lon.toFixed(4)})</span><span style="width:80px"></span></div>
         <div class="wx-titlebar"><h2>15 DAY FORECAST</h2><div class="wx-legend"><i></i>Exceeds Threshold<span class="sb"></span>Soil &lt; ${WX.soilColdF}°F</div></div>
         ${wxSoilNowHtml()}
+        ${WX.data?wxCorrNoteHtml():''}
         <div class="table-scroll">${body}</div>
         ${WX.data?`<div class="wx-trendhint wx-noprint">Click any day to see how its rain forecast has changed over the past week. ▲▼ next to the rain amount = noticeably up or down from yesterday's forecast.</div>`:''}
         <div class="wx-foot"><span>Blend of ${(WX.used.length?WX.used:WX.models.map(m=>m.name)).join(', ')} · via Open-Meteo · 4" soil: daily avg projected by ECMWF + GFS blend, actual from ISU Soil Moisture Network</span><span>${wxThreshText()}</span></div>
@@ -11520,10 +11669,12 @@ function renderWxStrip(){
     el.innerHTML=WX.err?'':`<div class="card" style="padding:10px 14px;font-size:12px;color:var(--g400)">🌦️ Loading weather…</div>`;
     return;
   }
+  if(!WX.acc&&!WX.accLoading&&!WX.accErr)wxScore(); // learns the local correction for your station
+  const days=wxDays();
   el.innerHTML=`<div class="card" style="padding:12px 14px">
     <div class="ch" style="margin-bottom:8px"><div class="ct">🌦️ Weather — next 7 days${WX.soil&&WX.soil.now!=null?` <span style="font-weight:400;font-size:12px;color:var(--g700)">· 4" soil now ${Math.round(WX.soil.now)}°F</span>`:''}</div>
       <span style="font-size:12px;color:var(--gm);cursor:pointer;font-weight:600;white-space:nowrap" onclick="bnNav('weather',null)">15-day forecast →</span></div>
-    <div class="wx-strip">${WX.data.slice(0,7).map(d=>`
+    <div class="wx-strip">${days.slice(0,7).map(d=>`
       <div class="wx-sd${d.flags.length?' flag':''}" onclick="bnNav('weather',null)" title="${d.cond.text}${d.flags.length?' — '+d.flags.map(f=>f.long).join('; '):''}">
         <div class="d">${wxDow(d.date)} ${wxMD(d.date)}</div>
         ${wxIcon(d.cond.icon,d.cond.heavy,34)}
@@ -11588,15 +11739,27 @@ async function wxScore(){
     const dates=[...new Set(Object.values(fc).flatMap(o=>Object.keys(o)))].sort();
     if(!dates.length)throw new Error('no earlier forecasts found');
     const months=[...new Set(dates.map(d=>d.slice(0,7)))];
-    let st=null,obs={};
-    for(const s of WX.obsStations){
-      try{obs=await wxFetchObs(s,months);}catch(e){obs={};}
-      if(Object.keys(obs).length){st=s;break;}
+    // Actuals: your own station first (complete days only); days it doesn't cover
+    // (before it was installed, or gaps) come from the nearest public station.
+    let st=null,obs={},fill=null,mineErr=null;
+    try{
+      const mine=await wxsDaily(dates);
+      for(const d in mine)obs[d]={...mine[d],src:'mine'};
+      if(Object.keys(mine).length)st={name:`your ${WXS.name}`,mine:true};
+    }catch(e){mineErr=e.message||String(e);}
+    const missing=dates.filter(d=>!obs[d]);
+    if(missing.length)for(const s of WX.obsStations){
+      let o={}; try{o=await wxFetchObs(s,months);}catch(e){o={};}
+      const add=missing.filter(d=>o[d]); if(!add.length)continue;
+      add.forEach(d=>obs[d]={...o[d],src:s.id});
+      if(st)fill={station:s,n:add.length}; else st=s;
+      break;
     }
     if(!st)throw new Error('weather station readings are unavailable right now');
-    const buckets=[['1 day ahead',1,1],['2–3 days ahead',2,3],['4–7 days ahead',4,7]].map(([name,a,b])=>({name,a,b,n:0,hiE:0,loE:0,hiB:0,loB:0,wet:0,wetHit:0,alarm:0,falseAlarm:0,frz:0,frzHit:0}));
+    const buckets=[['1 day ahead',1,1],['2–3 days ahead',2,3],['4–7 days ahead',4,7]].map(([name,a,b])=>({name,a,b,n:0,hiE:0,loE:0,hiB:0,loB:0,wet:0,wetHit:0,alarm:0,falseAlarm:0,frz:0,frzHit:0,mN:0,mHiB:0,mLoB:0}));
     for(const b of buckets)for(let n=b.a;n<=b.b;n++)for(const d of dates){
       const f=get(n,d),o=obs[d]; if(!f||!o)continue;
+      if(o.src==='mine'){b.mN++; b.mHiB+=f.hi-o.hi; b.mLoB+=f.lo-o.lo;} // your station only → local correction
       b.n++; b.hiE+=Math.abs(f.hi-o.hi); b.loE+=Math.abs(f.lo-o.lo); b.hiB+=f.hi-o.hi; b.loB+=f.lo-o.lo;
       if(o.lo<=32){b.frz++; if(f.lo<=34)b.frzHit++;}
       if(o.p!=null&&f.p!=null){
@@ -11605,10 +11768,14 @@ async function wxScore(){
       }
     }
     const recent=dates.filter(d=>obs[d]&&get(1,d)).slice(-10).reverse().map(d=>({d,f:get(1,d),o:obs[d]}));
-    WX.acc={station:st,buckets,recent,from:dates[0],to:dates[dates.length-1],models:runs.map(r=>r.model.name)};
+    // Local correction: average miss vs. YOUR station, per lead time, once there are enough days
+    const mineDays=dates.filter(d=>obs[d]&&obs[d].src==='mine'&&get(1,d)).length;
+    const bc=b=>b.mN?{hi:b.mHiB/b.mN,lo:b.mLoB/b.mN,n:b.mN}:null;
+    WX.corr=mineDays>=WX.corrMinDays&&buckets[0].mN?{b1:bc(buckets[0]),b2:bc(buckets[1]),b3:bc(buckets[2]),days:mineDays}:null;
+    WX.acc={station:st,fill,mineErr,mineDays,buckets,recent,from:dates[0],to:dates[dates.length-1],models:runs.map(r=>r.model.name)};
   }catch(e){WX.accErr=e.message||String(e);}
   finally{WX.accLoading=false;}
-  if(curPage==='weather')renderWeather();
+  wxRerender(); // the correction also applies to the dashboard strip
 }
 /* ── Rain trend: same day, forecast made 0–7 days ago (website only) ──
    Open-Meteo's Previous Runs API keeps each model's earlier runs, so no storage is needed.
@@ -11838,8 +12005,14 @@ function wxAccHtml(){
   else if(!WX.acc)body=`<p>Checking the last 30 days of forecasts against actual weather…</p>`;
   else{
     const A=WX.acc,f1=v=>v.toFixed(1),sg=v=>(v>=0?'+':'')+v.toFixed(1),r2=v=>v==null?'-':v.toFixed(2);
-    body=`<p>Each day's earlier forecast (same model blend as above) compared with what the <b>${A.station.name}</b> station actually recorded,
-      ${wxMD(A.from)}–${wxMD(A.to)}. “Off by” is the average miss in degrees; bias “+” means the forecast ran too warm.</p>
+    const corrLine=WX.corr
+      ?`<p style="margin-top:6px">🎯 <b>Local correction is on</b>, learned from ${WX.corr.days} complete days at your ${WXS.name} station. The 15-day table and dashboard show highs and lows shifted by these biases (use “Show raw forecast” above the table to compare).</p>`
+      :A.station.mine||A.mineDays?`<p style="margin-top:6px">🎯 Local correction starts once your ${WXS.name} station has ${WX.corrMinDays} complete days to compare (${A.mineDays||0} so far).</p>`:'';
+    body=`<p>Each day's earlier forecast (same model blend as above) compared with what <b>${A.station.mine?A.station.name+' station':'the '+A.station.name+' station'}</b> actually recorded,
+      ${wxMD(A.from)}–${wxMD(A.to)}. “Off by” is the average miss in degrees; bias “+” means the forecast ran too warm.
+      ${A.fill?`Days before your station had complete readings use the ${A.fill.station.name} station (${A.fill.n} day${A.fill.n===1?'':'s'}).`:''}
+      ${A.mineErr?`<span style="color:#b45309">Your station couldn't be read (${gEsc(A.mineErr)}), so a public station was used.</span>`:''}</p>
+      ${corrLine}
       <div class="table-scroll"><table><thead><tr><th>Forecast made</th><th>Days</th><th>High off by</th><th>Low off by</th>
         <th>Bias high / low</th><th>Freeze nights warned</th><th>Rain days caught</th><th>Rain called, stayed dry</th></tr></thead><tbody>
       ${A.buckets.map(b=>b.n?`<tr><td>${b.name}</td><td>${b.n}</td><td>${f1(b.hiE/b.n)}°</td><td>${f1(b.loE/b.n)}°</td>
@@ -11853,7 +12026,7 @@ function wxAccHtml(){
         <td>${Math.round(r.o.hi)}° / ${Math.round(r.o.lo)}°</td><td>${r2(r.f.p)}"</td><td>${r2(r.o.p)}"</td></tr>`).join('')}
       </tbody></table></div>
       <p style="margin-top:8px;color:var(--g400)">Freeze nights warned = actual low 32° or colder and the forecast low was 34° or colder.
-      Rain day = 0.05" or more measured. The station's rain gauge isn't heated, so snow and winter precipitation can read low.
+      Rain day = 0.05" or more measured. Rain gauges here aren't heated, so snow and winter precipitation can read low.
       Days 8–15 can't be scored this way; treat them as a general trend.</p>`;
   }
   return `<div class="card wx-acc wx-noprint">${head}${body}</div>`;
