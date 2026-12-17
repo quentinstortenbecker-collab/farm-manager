@@ -1429,7 +1429,7 @@ let _appLoaded=false;     // true after first cloud load — prevents token-refr
    edits write straight through into S.years. Shared-across-years data (appPlans —
    already keyed field_year, contracts — already carry .year, loans, equipment,
    glCodes, appCategories) stays at the top level. */
-const PER_YEAR_KEYS=['settings','fields','budgets','overhead','products','inputPlans','inventory','purchases','cropTracker','profitWatch','mtm','chemRebates','chemPrograms','chemScenarios'];
+const PER_YEAR_KEYS=['settings','fields','budgets','overhead','products','inputPlans','inventory','purchases','chemClose','cropTracker','profitWatch','mtm','chemRebates','chemPrograms','chemScenarios'];
 let _preMigrationBackupDone=false;
 
 // Fresh, self-contained per-year skeleton. Pure — does not read S.
@@ -1600,6 +1600,7 @@ function promptAddYear(e){ if(e)e.stopPropagation(); closeYearMenu();
 // Resets to empty for the new year: contracts (top-level, never copied),
 // crop-tracker actuals, inventory, and every plan row's applied/actual state.
 function seedYearFrom(src,dest){
+  syncActiveYear();               // so a close or purchase made this session is in the source year
   if(!S.years[src]) return false;
   const clone=JSON.parse(JSON.stringify(S.years[src]));
   clone.settings.year=String(dest);
@@ -1607,6 +1608,9 @@ function seedYearFrom(src,dest){
   clone.cropTracker={plantDates:{},weatherLog:[],sprayLog:{}}; // actuals start empty
   clone.inventory=[];
   clone.purchases=[];   // invoices belong to their own crop year
+  clone.chemClose=null;
+  const scl=S.years[src].chemClose;      // a closed year's count becomes the new year's carry-in
+  if(scl&&scl.closed&&String(+src+1)===String(dest)&&(scl.carried||[]).length){clone.inventory=JSON.parse(JSON.stringify(scl.carried));scl.sentTo=String(dest);}
   S.years[dest]=clone;
   // Application plans live at the top level keyed field_year — copy per field,
   // clearing the applied flag and applied date so the new year reads as all-planned.
@@ -2845,6 +2849,8 @@ function toggleActual(id){
   const r=plan.find(x=>x.id===id);
   if(r){
     r.isActual=!r.isActual;
+    if(!r.isActual)delete r.avgAt;
+    purReprice();       // applied → average cost; back to planned → priced from what you own
     ctSyncFromAppPlan(); // update cropTracker in S first
     save();             // then one single debounced push
     renderAppPlan();
@@ -2948,7 +2954,7 @@ function executeCopy(){
   if(!S.appPlans[dk])S.appPlans[dk]=[];
   const dp=S.appPlans[dk];const si=nid(dp);
   src.forEach((r,i)=>{const nr={...r,id:si+i};if(clear){nr.isActual=false;nr.dateApplied='';}dp.push(nr);});
-  save();closeModal();renderAppPlan();
+  purReprice();save();closeModal();renderAppPlan();
 }
 function openBroadcastModal(){
   const regProds=(S.products||[]);
@@ -3028,7 +3034,7 @@ function executeBroadcast(){
     const p=S.appPlans[k];
     p.push({...row,id:nid(p),appliedAcres:+f.acres});
   });
-  save();closeModal();alert(`Added to ${checked.length} field(s).`);renderAppPlan();
+  purReprice();save();closeModal();alert(`Added to ${checked.length} field(s).`);renderAppPlan();
 }
 
 /* ══════════ BUDGETS ══════════ */
@@ -6522,7 +6528,7 @@ function chemGroup(active){return ACTIVE_GROUPS[chemNorm(active)]||'';}
 
 // How much product one priced unit is: gallons (liquid) or pounds (dry).
 function chemUnitAmount(unit,form){
-  const u=String(unit||'').toUpperCase();
+  const u=String(unit||'').toUpperCase().trim().replace(/^LBS$/,'LB').replace(/^(GALS|GALLONS?)$/,'GAL');   // LBS on older plan lines
   const liq={GAL:1,QT:.25,PT:.125,'FL OZ':1/128}, dry={LB:1,TON:2000};
   if(form==='liquid'){ if(liq[u]!=null)return liq[u]; if(u==='OZ')return 1/128; }
   if(form==='dry'){ if(dry[u]!=null)return dry[u]; if(u==='OZ')return 1/16; }
@@ -6938,6 +6944,7 @@ function syncSelectedPriceToPlans(p){
       }
     });
   });
+  purPricePlans();   // products you already own keep their average-cost price
   return {count, fields:fieldSet.size, fieldIds:[...fieldSet]};
 }
 
@@ -7142,7 +7149,7 @@ function saveNewApp(){
       });
     }
   }
-  save();closeModal();renderAppPlan();
+  purReprice();save();closeModal();renderAppPlan();
 }
 
 /* ────────────────────────────────────────────────────
@@ -8216,7 +8223,7 @@ function csSendApply(id){
   });
   sc.sentAt=new Date().toLocaleDateString('en-CA');
   cpMsg(`Sent “${chemEsc(sc.name)}” to ${plan.length} field plan${plan.length===1?'':'s'} (${lines} lines). Field costs and profit now use it.`);
-  closeModal(); save(); renderInputsPage();
+  purReprice(); closeModal(); save(); renderInputsPage();
 }
 function csUndoSend(){
   const u=S.chemLastSend; if(!u)return;
@@ -8224,7 +8231,7 @@ function csUndoSend(){
   Object.entries(u.plans).forEach(([k,rows])=>{S.appPlans[k]=rows;});
   const sc=u.scenarioId?csFind(u.scenarioId):null; if(sc)sc.sentAt=u.prevSentAt||'';
   delete S.chemLastSend;
-  cpMsg('Field plans restored.'); save(); renderInputsPage();
+  purReprice(); cpMsg('Field plans restored.'); save(); renderInputsPage();
 }
 
 /* ════════════════════════════════════════════════════
@@ -8485,7 +8492,10 @@ function renderInputsInventory(cont){
       <td><input class="fi" value="${chemEsc(i.notes||'')}" placeholder="Shed, dealer…" style="width:150px" onchange="invSet('${i.id}','notes',this.value)"></td>
       <td><button class="btn btn-r btn-s" onclick="invDel('${i.id}')">✕</button></td></tr>`;}).join('');
   const msg=window._regMsg; window._regMsg='';
+  const pend=purPendingCarry(), closed=purIsClosed();
   cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
+    ${closed?`<div class="alert alert-info" style="margin-bottom:10px">${chemEsc(yr)} is closed: carry-in and purchases are locked. Reopen it at the bottom of this page to change them.</div>`:''}
+    ${pend?`<div class="alert alert-warn" style="margin-bottom:10px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">The ${chemEsc(pend.yr)} close counted ${pend.cl.carried.length} products to carry into ${chemEsc(yr)}. <button class="btn btn-p btn-s" onclick="purTakeCarry()">Bring them in as carry-in</button></div>`:''}
     <datalist id="inv-prods">${names.map(n=>`<option value="${chemEsc(n)}">`).join('')}</datalist>
     <div class="mg" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px">
       <div class="mc"><div class="ml">Products on hand</div><div class="mv">${list.filter(i=>+i.qty>0).length}</div></div>
@@ -8504,22 +8514,22 @@ function renderInputsInventory(cont){
         <tbody>${rows||`<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:20px">Nothing entered yet. Click <b>+ Add product</b> for each product left over.</td></tr>`}</tbody>
         ${rows?`<tfoot><tr style="font-weight:700"><td colspan="4">Total</td><td class="tr">${cpMoney(value,0)}</td><td colspan="2"></td></tr></tfoot>`:''}</table></div>
     </div>
-    ${purOnHandHtml(purCalc())}
+    ${(()=>{const C=purCalc();return purOnHandHtml(C)+purCloseHtml(C);})()}
     <div id="inv-cov"></div>`;
   invCoverageRender(document.getElementById('inv-cov'));
 }
-function invAdd(){if(!S.inventory)S.inventory=[];S.inventory.push({id:cpNewId('inv'),product:'',qty:'',unit:'GAL',cost:'',notes:''});save();renderInputsPage();}
-function invDel(id){const i=(S.inventory||[]).find(x=>x.id===id);if(!i)return;
+function invAdd(){if(purGuard())return;if(!S.inventory)S.inventory=[];S.inventory.push({id:cpNewId('inv'),product:'',qty:'',unit:'GAL',cost:'',notes:''});purReprice();save();renderInputsPage();}
+function invDel(id){if(purGuard())return;const i=(S.inventory||[]).find(x=>x.id===id);if(!i)return;
   if((i.product||+i.qty)&&!confirm(`Remove ${i.product||'this line'} from inventory?`))return;
-  S.inventory=S.inventory.filter(x=>x.id!==id);save();renderInputsPage();}
-function invSet(id,k,v){
+  S.inventory=S.inventory.filter(x=>x.id!==id);purReprice();save();renderInputsPage();}
+function invSet(id,k,v){if(purGuard())return;
   const i=(S.inventory||[]).find(x=>x.id===id);if(!i)return;
   if(k==='qty')v=v===''?'':Math.max(0,+v||0);
   if(k==='cost')v=v===''?'':Math.max(0,+v||0);
   if(k==='product'){v=String(v||'').trim();
     // set the unit from the product's quote the first time a product is picked
     if(!i.product||!+i.qty){const q=cpQuotes(v)[0];if(q&&q.unit)i.unit=String(q.unit).toUpperCase();else if(cpForm(v)==='dry')i.unit='LB';}}
-  i[k]=v;save();renderInputsPage();
+  i[k]=v;purReprice();save();renderInputsPage();
 }
 // Plan coverage for every input (seed and fertilizer too), by product name in the plan's unit.
 function invCoverageRender(cont){
@@ -8673,8 +8683,8 @@ function purCalc(){
   }));
   (S.fields||[]).forEach(f=>getFieldPlan(f.id).forEach(r=>{
     if(!r.isActual)return;
-    const b=invBase(csStrip2nd(r.product),1,r.uom||'GAL'), e=stats.get(b.k);
-    if(e)e.applied+=calcRowUnits(r,f.acres)*b.amt;
+    const m=purRowStat(stats,r);
+    if(m)m.e.applied+=calcRowUnits(r,f.acres)*m.per;
   }));
   stats.forEach(e=>{
     const net=e.gross-e.reb, perNet=e.qty?net/e.qty:0;
@@ -8790,6 +8800,8 @@ function renderInputsPurchases(cont){
       ${on?`<tr><td colspan="8" style="padding:4px 0 10px" onclick="event.stopPropagation()">${editor(inv)}</td></tr>`:''}`;}).join('');
   const msg=window._regMsg; window._regMsg='';
   cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
+    ${purIsClosed()?`<div class="alert alert-info" style="margin-bottom:10px">${chemEsc(yr)} is closed: purchases are locked. Reopen it at the bottom of the Inventory tab to change them.</div>`:""}
+    ${window._purPriced?`<div class="alert alert-info" style="margin-bottom:10px;font-size:12px">Field plans updated: ${window._purPriced} line${window._purPriced===1?"":"s"} re-priced from what you own (average cost first, the quote for the rest).</div>`:""}${(window._purPriced=0,"")}
     <datalist id="pur-prods">${names.map(n=>`<option value="${chemEsc(n)}">`).join('')}</datalist>
     <datalist id="pur-vendors">${vendors.map(n=>`<option value="${chemEsc(n)}">`).join('')}</datalist>
     <div class="mg" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px">
@@ -8815,21 +8827,21 @@ function renderInputsPurchases(cont){
     </div>`;
 }
 function purFind(id){return purList().find(v=>v.id===id);}
-function purAdd(kind){
+function purAdd(kind){if(purGuard())return;
   const id=cpNewId('pur');
   purList().push({id,kind,vendor:'',num:'',date:new Date().toISOString().slice(0,10),notes:'',keyed:false,
     lines:[{id:cpNewId('pl'),product:'',type:'',qty:'',unit:'GAL',amt:'',loc:kind==='ret'?'shed':'dealer',rebate:''}]});
-  window._purOpen=id;save();renderInputsPage();
+  window._purOpen=id;purReprice();save();renderInputsPage();
 }
-function purDel(id){const v=purFind(id);if(!v)return;
+function purDel(id){if(purGuard())return;const v=purFind(id);if(!v)return;
   if(!confirm(`Delete this ${v.kind==='ret'?'return':'invoice'}${v.vendor?' from '+v.vendor:''}${v.num?' #'+v.num:''}?`))return;
-  S.purchases=purList().filter(x=>x.id!==id);window._purOpen='';save();renderInputsPage();}
-function purSet(id,k,v){const inv=purFind(id);if(!inv)return;inv[k]=k==='keyed'?!!v:String(v||'').trim();save();renderInputsPage();}
-function purLineAdd(id,type){const inv=purFind(id);if(!inv)return;
+  S.purchases=purList().filter(x=>x.id!==id);window._purOpen='';purReprice();save();renderInputsPage();}
+function purSet(id,k,v){if(purGuard())return;const inv=purFind(id);if(!inv)return;inv[k]=k==='keyed'?!!v:String(v||'').trim();purReprice();save();renderInputsPage();}
+function purLineAdd(id,type){if(purGuard())return;const inv=purFind(id);if(!inv)return;
   inv.lines.push({id:cpNewId('pl'),product:type==='OTHER'?'Freight':'',type:type||'',qty:'',unit:type==='OTHER'?'UNIT':'GAL',amt:'',loc:inv.kind==='ret'?'shed':'dealer',rebate:''});
-  save();renderInputsPage();}
-function purLineDel(id,lid){const inv=purFind(id);if(!inv)return;inv.lines=inv.lines.filter(l=>l.id!==lid);save();renderInputsPage();}
-function purLineSet(id,lid,k,v){
+  purReprice();save();renderInputsPage();}
+function purLineDel(id,lid){if(purGuard())return;const inv=purFind(id);if(!inv)return;inv.lines=inv.lines.filter(l=>l.id!==lid);purReprice();save();renderInputsPage();}
+function purLineSet(id,lid,k,v){if(purGuard())return;
   const inv=purFind(id),l=inv&&inv.lines.find(x=>x.id===lid);if(!l)return;
   const num=x=>x===''||x==null?'':Math.max(0,+x||0);
   if(k==='per'){if(v==='')return;l.amt=Math.round(num(v)*(+l.qty||0)*100)/100;}
@@ -8845,7 +8857,7 @@ function purLineSet(id,lid,k,v){
     l.product=v;
   }
   else l[k]=v;
-  save();renderInputsPage();
+  purReprice();save();renderInputsPage();
 }
 // On hand and weighted average cost, for the Inventory tab
 function purOnHandHtml(C){
@@ -8875,6 +8887,212 @@ function purOnHandHtml(C){
   </div>`;
 }
 
+
+/* ════════════════════════════════════════════════════
+   COST TO FIELDS & SEPTEMBER CLOSE
+   • Applied lines: stamped at the product's average cost when marked applied (r.avgAt = date), re-stamped at the close.
+   • Planned lines: re-priced from what you own first (average cost), the rest at the selected quote's net.
+   • S.chemClose (per year): {counts:{key:{shed,dealer,carry}}, closed, closedAt, prev:{planKey:{rowId:cost}}, carried:[carry-in lines], sentTo}
+════════════════════════════════════════════════════ */
+function purClose(){return S.chemClose||null;}
+function purIsClosed(){return !!(S.chemClose&&S.chemClose.closed);}
+function purGuard(){
+  if(!purIsClosed())return false;
+  alert(`${S.settings?.year||'This year'} is closed. Reopen it at the bottom of the Inventory tab to change purchases or carry-in.`);
+  return true;
+}
+// $/unit for a field line from a $/base (gal or lb) price, in the line's own unit
+// The purchase-log entry for a field line, and how many base units one of its priced units is.
+// Seed and fertilizer lines are priced per bag / ton but often labelled GAL: when the unit doesn't match,
+// a product bought in its own unit (bag, ton, unit) matches by name and the line's units are taken as that unit.
+function purRowStat(stats,r){
+  const name=csStrip2nd(r.product), b=invBase(name,1,r.uom||'GAL'), e=stats.get(b.k); if(e)return {e,per:b.amt};
+  const pre=chemNorm(name)+'|', c=[...stats.values()].filter(x=>x.k.startsWith(pre)); if(c.length!==1)return null;
+  const x=c[0], pu=+r.purchUnit||0;
+  if(x.u!=='gal'&&x.u!=='lb')return {e:x,per:1};                    // bought by the bag/unit/ton: line priced in that unit
+  if(x.u==='lb'&&pu===2000)return {e:x,per:2000};                   // dry fertilizer: rate in lb, 2000 lb to the priced unit = ton
+  if(x.u==='lb'&&pu===16)return {e:x,per:1};                        // dry chem: rate in oz, priced per lb
+  return null;
+}
+function purRowCost(r,perBase,per){if(per==null)per=invBase(csStrip2nd(r.product),1,r.uom||'GAL').amt;return Math.round(perBase*per*10000)/10000;}
+function purQuoteBase(name){
+  const qs=cpQuotes(name); const q=qs.find(x=>x.selected)||qs[0]; if(!q)return null;
+  const net=chemNet(q).net, b=invBase(name,1,q.unit);
+  return b.amt?{k:b.k,per:net/b.amt}:null;
+}
+// Re-price this year's field lines from the purchase log. Returns how many lines changed.
+function purPricePlans(){
+  if(purIsClosed())return 0;
+  const C=purCalc(); let n=0;
+  const rows=[];                                     // [{r,f,k,base}]
+  (S.fields||[]).forEach(f=>getFieldPlan(f.id).forEach(r=>{
+    const name=csStrip2nd(r.product); if(!String(name).trim())return;
+    const m=purRowStat(C.stats,r); if(!m||!(m.e.avg>0))return;
+    rows.push({r,f,e:m.e,per:m.per,base:calcRowUnits(r,f.acres)*m.per});
+  }));
+  // applied: stamp the average once, when it's marked applied
+  rows.filter(x=>x.r.isActual&&!x.r.avgAt).forEach(x=>{
+    const c=purRowCost(x.r,x.e.avg,x.per); if(c!==+x.r.costPerUnit){x.r.costPerUnit=c;n++;}
+    x.r.avgAt=new Date().toISOString().slice(0,10);
+  });
+  // planned: what you own at average cost, the rest at the quote
+  const need=new Map();
+  rows.filter(x=>!x.r.isActual).forEach(x=>{delete x.r.avgAt;need.set(x.e.k,(need.get(x.e.k)||0)+x.base);});
+  const price=new Map();
+  need.forEach((q,k)=>{
+    const e=C.stats.get(k), own=Math.min(Math.max(0,e.onHand),q), qb=purQuoteBase(e.name);
+    const rest=q-own, restPer=qb&&qb.k===k?qb.per:e.avg;
+    price.set(k,q>0?(own*e.avg+rest*restPer)/q:e.avg);
+  });
+  rows.filter(x=>!x.r.isActual).forEach(x=>{
+    const c=purRowCost(x.r,price.get(x.e.k),x.per); if(c!==+x.r.costPerUnit){x.r.costPerUnit=c;n++;}
+  });
+  return n;
+}
+// call after anything that changes purchases, carry-in or applied marks
+function purReprice(){const n=purPricePlans();if(n)window._purPriced=n;return n;}
+
+/* ── September count & close ── */
+function purDefaultCarry(e){return isChemType(e.type)||e.type==='WATER CONDITIONER';}
+function purCountRows(C){
+  const cl=purClose()||{}, counts=cl.counts||{}, planned={};
+  (S.fields||[]).forEach(f=>getFieldPlan(f.id).forEach(r=>{if(r.isActual)return;const m=purRowStat(C.stats,r);if(m)planned[m.e.k]=(planned[m.e.k]||0)+1;}));
+  return [...C.stats.values()].filter(e=>e.have>1e-9||e.applied>1e-9).map(e=>{
+    const c=counts[e.k]||{}, carry=c.carry!=null?!!c.carry:purDefaultCarry(e);
+    const typed=(c.shed!==''&&c.shed!=null)||(c.dealer!==''&&c.dealer!=null);
+    const expected=Math.max(0,e.onHand);
+    const counted=!carry?0:typed?(+c.shed||0)+(+c.dealer||0):expected;
+    const used=e.have-counted, factor=e.applied>1e-9?used/e.applied:null;
+    return {e,c,carry,typed,expected,counted,dealer:carry?(typed?+c.dealer||0:e.atDealer):0,used,factor,planned:planned[e.k]||0,
+      fieldPer:factor!=null?e.avg*factor:null, unspread:e.applied<=1e-9&&used>1e-6?used*e.avg:0};
+  }).sort((a,b)=>(b.carry-a.carry)||a.e.name.localeCompare(b.e.name));
+}
+function purCountSet(k,f,v){
+  if(purIsClosed())return;
+  if(!S.chemClose)S.chemClose={counts:{}};if(!S.chemClose.counts)S.chemClose.counts={};
+  const c=S.chemClose.counts[k]||(S.chemClose.counts[k]={});
+  c[f]=f==='carry'?!!v:(v===''?'':Math.max(0,+v||0));
+  save();renderInputsPage();
+}
+function purCloseHtml(C){
+  const yr=S.settings?.year||'', next=String(+yr+1), cl=purClose()||{}, rows=purCountRows(C);
+  if(!rows.length&&!cl.closed)return '';
+  const q2=n=>(Math.round(n*100)/100).toLocaleString('en-US');
+  if(cl.closed){
+    const val=(cl.carried||[]).reduce((s,i)=>s+(+i.qty||0)*(+i.cost||0),0);
+    return `<div class="card"><div class="ch"><div><div class="ct">September count & close — ${chemEsc(yr)} ✓ closed ${bsFd(cl.closedAt)}</div>
+      <div class="cs">Applied lines carry the year's final cost. ${(cl.carried||[]).length} products (${cpMoney(val,0)}) ${cl.sentTo?`went to ${chemEsc(cl.sentTo)} carry-in`:`are held for ${chemEsc(next)}'s carry-in until you set that year up`}.</div></div>
+      <button class="btn btn-o" onclick="purReopen()">Reopen ${chemEsc(yr)}</button></div>
+      <div class="table-scroll"><table><thead><tr><th>Product</th><th class="tr">Carried</th><th class="tr">$/unit</th><th>Notes</th></tr></thead>
+      <tbody>${(cl.carried||[]).map(i=>`<tr><td>${chemEsc(i.product)}</td><td class="tr">${q2(+i.qty)} ${chemEsc(String(i.unit).toLowerCase())}</td><td class="tr">${cpMoney(i.cost)}</td><td style="font-size:11px;color:var(--g400)">${chemEsc(i.notes||'')}</td></tr>`).join('')||'<tr><td colspan="4" style="color:var(--g400)">Nothing carried</td></tr>'}</tbody></table></div></div>`;
+  }
+  let carryVal=0, unspread=0;
+  const body=rows.map(x=>{const e=x.e,u=' '+e.u;carryVal+=x.counted*e.avg;unspread+=x.unspread;
+    const diff=x.counted-x.expected;
+    return `<tr style="${x.carry?'':'color:var(--g400)'}">
+      <td>${chemEsc(e.name)}${e.type?` <span style="font-size:10px;color:var(--g400)">${chemEsc(e.type)}</span>`:''}</td>
+      <td class="tc"><input type="checkbox" ${x.carry?'checked':''} onchange="purCountSet('${chemEsc(e.k)}','carry',this.checked)"></td>
+      <td class="tr">${q2(x.expected)}${u}</td>
+      <td class="tr">${x.carry?`<input class="fi" type="number" step="any" min="0" value="${x.c.shed===''||x.c.shed==null?'':+x.c.shed}" placeholder="${x.typed?'0':q2(Math.max(0,x.expected-e.atDealer))}" style="width:80px;text-align:right" onchange="purCountSet('${chemEsc(e.k)}','shed',this.value)">`:'—'}</td>
+      <td class="tr">${x.carry?`<input class="fi" type="number" step="any" min="0" value="${x.c.dealer===''||x.c.dealer==null?'':+x.c.dealer}" placeholder="${x.typed?'0':q2(e.atDealer)}" style="width:80px;text-align:right" onchange="purCountSet('${chemEsc(e.k)}','dealer',this.value)">`:'—'}</td>
+      <td class="tr" style="color:${Math.abs(diff)<1e-6?'var(--g400)':diff<0?'#b45309':'var(--gm)'}">${Math.abs(diff)<1e-6?'—':(diff>0?'+':'−')+q2(Math.abs(diff))+u}${!x.typed&&x.carry?'<div style="font-size:10px;color:var(--g400)">not counted yet</div>':''}</td>
+      <td class="tr">${cpMoney(e.avg)}/${e.u}</td>
+      <td class="tr">${x.fieldPer!=null?`<b>${cpMoney(x.fieldPer)}/${e.u}</b>`:x.unspread?`<span style="font-size:11px;color:#dc2626">no applied lines</span>`:'—'}${e.onHand<-1e-6?`<div style="font-size:10px;color:#dc2626">more applied than bought — invoice missing?</div>`:''}${x.planned?`<div style="font-size:10px;color:#b45309">${x.planned} line${x.planned===1?'':'s'} not marked applied</div>`:''}</td></tr>`;}).join('');
+  return `<div class="card">
+    <div class="ch"><div><div class="ct">September count & close — ${chemEsc(yr)}</div>
+      <div class="cs">After spraying and returns are done: count what's left, then close. What you count carries into ${chemEsc(next)} at this year's average cost; the difference is spread over the fields that used it.</div></div>
+      <button class="btn btn-p" onclick="purCloseYear()">Close ${chemEsc(yr)}</button></div>
+    <div class="alert alert-info" style="margin-bottom:10px;font-size:11px">Enter counts in the unit shown (gal for liquids, lb for dry). Blank counts use what's expected. Untick <b>Carry</b> for anything not carried over (seed is returned, most fertilizer is used up); whatever isn't carried counts as used on the fields.
+      <b>Field cost</b> is the $/unit applied lines get when you close: average cost, adjusted for the count.</div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Product</th><th class="tc">Carry</th><th class="tr">Expected</th><th class="tr">Counted — shed</th><th class="tr">At dealer</th><th class="tr">Difference</th><th class="tr">Avg cost</th><th class="tr">Field cost</th></tr></thead>
+      <tbody>${body}</tbody>
+      <tfoot><tr style="font-weight:700"><td colspan="7">Carried into ${chemEsc(next)}</td><td class="tr">${cpMoney(carryVal,0)}</td></tr></tfoot></table></div>
+    ${unspread?`<div class="alert alert-warn" style="margin-top:8px;font-size:11px">⚠ ${cpMoney(unspread,0)} of product is gone but no field line using it is marked applied, so it can't be charged to a field. Mark those applications applied first.</div>`:''}
+  </div>`;
+}
+function purCloseYear(){
+  const yr=String(S.settings?.year||''), next=String(+yr+1), C=purCalc(), rows=purCountRows(C);
+  const notCounted=rows.filter(x=>x.carry&&!x.typed&&x.expected>1e-6).length;
+  const gone=rows.reduce((s,x)=>s+x.unspread,0), stillPlanned=rows.reduce((s,x)=>s+x.planned,0), over=rows.filter(x=>x.e.onHand<-1e-6).map(x=>x.e.name);
+  const carried=rows.filter(x=>x.carry&&x.counted>1e-9).map(x=>({id:cpNewId('inv'),product:x.e.name,
+    qty:Math.round(x.counted*1000)/1000,unit:x.e.u==='gal'?'GAL':x.e.u==='lb'?'LB':x.e.u.toUpperCase(),
+    cost:Math.round(x.e.avg*10000)/10000,notes:`Counted ${bsFd(new Date().toISOString().slice(0,10))}${x.dealer>1e-9?` · ${Math.round(x.dealer*100)/100} at dealer`:''}`,fromClose:yr}));
+  const ny=S.years&&S.years[next], have=ny?(ny.inventory||[]):[];
+  const keys=new Set(carried.map(i=>invBase(i.product,1,i.unit).k));
+  const replace=have.filter(i=>i.fromClose===yr||keys.has(invBase(i.product,1,i.unit).k));
+  if(!confirm(`Close ${yr}?\n\n• Applied field lines get the year's final cost (average cost adjusted for your count).\n• ${carried.length} products carry into ${next}${ny?'':' (held until you set up '+next+')'}.`+
+    (notCounted?`\n• ${notCounted} products weren't counted; they'll carry what's expected.`:'')+
+    (gone?`\n• ⚠ ${cpMoney(gone,0)} of product has no applied line to charge it to.`:'')+
+    (over.length?`\n• ⚠ More was applied than bought for ${over.join(', ')} — an invoice may be missing. Closing now lowers their field cost.`:'')+
+    (stillPlanned?`\n• ⚠ ${stillPlanned} field lines for these products aren't marked applied. Their product will be charged to the lines that are. Mark them applied (or delete them) first.`:'')+
+    (replace.length?`\n• ${replace.length} carry-in lines already in ${next} for the same products will be replaced.`:'')+
+    `\n\nPurchases and carry-in for ${yr} lock until you reopen it.`))return;
+  const prev={};
+  rows.forEach(x=>{
+    if(x.factor==null)return;
+    (S.fields||[]).forEach(f=>{const key=getPlanKey(f.id);getFieldPlan(f.id).forEach(r=>{
+      if(!r.isActual)return; const m=purRowStat(C.stats,r); if(!m||m.e.k!==x.e.k)return;
+      (prev[key]=prev[key]||{})[r.id]={cost:r.costPerUnit,avgAt:r.avgAt};
+      r.costPerUnit=purRowCost(r,x.fieldPer,m.per);r.avgAt='close';
+    });});
+  });
+  if(!S.chemClose)S.chemClose={counts:{}};
+  Object.assign(S.chemClose,{closed:true,closedAt:new Date().toISOString().slice(0,10),prev,carried,sentTo:''});
+  if(ny){ny.inventory=have.filter(i=>!replace.includes(i)).concat(JSON.parse(JSON.stringify(carried)));S.chemClose.sentTo=next;}
+  cpMsg(`${yr} closed. ${carried.length} products carried into ${next}${ny?'':' — they\'ll be added when you set that year up'}.`);
+  save();renderInputsPage();
+}
+function purReopen(){
+  const cl=purClose();if(!cl||!cl.closed)return;
+  const yr=String(S.settings?.year||''), ny=cl.sentTo&&S.years[cl.sentTo];
+  if(!confirm(`Reopen ${yr}?\n\nApplied lines go back to the cost they had before the close${ny?`, and the ${(cl.carried||[]).length} carry-in lines the close added to ${cl.sentTo} are removed`:''}. Your counts are kept.`))return;
+  Object.entries(cl.prev||{}).forEach(([key,m])=>(S.appPlans[key]||[]).forEach(r=>{
+    const p=m[r.id];if(!p)return;r.costPerUnit=p.cost;if(p.avgAt)r.avgAt=p.avgAt;else delete r.avgAt;}));
+  if(ny)ny.inventory=(ny.inventory||[]).filter(i=>i.fromClose!==yr);
+  Object.assign(cl,{closed:false,prev:{},carried:[],sentTo:''});
+  purReprice();cpMsg(`${yr} reopened.`);save();renderInputsPage();
+}
+// A closed year whose next year didn't exist yet: offer its counted product as carry-in
+function purPendingCarry(){
+  const prevY=String(+(S.settings?.year||0)-1), p=S.years&&S.years[prevY], cl=p&&p.chemClose;
+  return cl&&cl.closed&&!cl.sentTo&&(cl.carried||[]).length?{yr:prevY,cl}:null;
+}
+function purTakeCarry(){
+  const x=purPendingCarry();if(!x)return;if(purGuard())return;
+  if(!S.inventory)S.inventory=[];
+  const keys=new Set(x.cl.carried.map(i=>invBase(i.product,1,i.unit).k));
+  S.inventory=S.inventory.filter(i=>!keys.has(invBase(i.product,1,i.unit).k)).concat(JSON.parse(JSON.stringify(x.cl.carried)));
+  x.cl.sentTo=String(S.settings.year);
+  purReprice();cpMsg(`Brought in ${x.cl.carried.length} products counted at the ${x.yr} close.`);save();renderInputsPage();
+}
+
+/* ── Balance sheet: product on hand from the purchase log ── */
+function purWithYear(y,fn){
+  y=String(y);
+  if(y===String(S.activeYear))return fn();
+  syncActiveYear();
+  const saved={};PER_YEAR_KEYS.forEach(k=>{saved[k]=S[k];S[k]=S.years[y][k];});
+  try{return fn();}finally{PER_YEAR_KEYS.forEach(k=>{S[k]=saved[k];});}
+}
+function bsSupplies(){
+  syncActiveYear();
+  const out={tot:0,byYear:{}};
+  Object.keys(S.years||{}).sort().forEach(y=>{
+    const Y=S.years[y], cl=Y.chemClose;
+    if(cl&&cl.closed){                                  // closed: counted product not yet in next year's carry-in
+      if(!cl.sentTo){const v=(cl.carried||[]).reduce((s,i)=>s+(+i.qty||0)*(+i.cost||0),0);if(v){out.byYear[y+' count (not yet in '+(+y+1)+')']=v;out.tot+=v;}}
+      return;
+    }
+    const prevCl=S.years[String(+y-1)]&&S.years[String(+y-1)].chemClose;
+    if(!(Y.purchases||[]).length&&!(prevCl&&prevCl.closed&&prevCl.sentTo===y))return;   // starts with the first year that has invoices or a carried-in count
+    try{
+      const v=purWithYear(y,()=>{let s=0;purCalc().stats.forEach(e=>s+=e.value);return s;});
+      if(v){out.byYear[y]=v;out.tot+=v;}
+    }catch(e){console.warn('supplies '+y,e);}
+  });
+  return out;
+}
 function renderCropTracker(){
   const ctMain=document.getElementById('ct-main');
   if(!ctMain)return;
@@ -10808,8 +11026,8 @@ function bsCompute(asOf){
   const capital={};months.forEach(m=>Object.entries(m.capital||{}).forEach(([c,v])=>capital[c]=(capital[c]||0)+v));
   const bldgAdd=Object.entries(capital).filter(([c])=>+c>=170&&+c<190).reduce((a,[,v])=>a+v,0);
   const machAdd=Object.entries(capital).filter(([c])=>+c>=150&&+c<170).reduce((a,[,v])=>a+v,0);
-  const grain=bsGrain(),grow=bsGrowing(asOf);
-  const ca={cash,prepaid:sum(I.prepaid,x=>x.amt),growing:grow.tot,ar:sum(I.ar,x=>x.amt),hedge:sum(I.hedge,x=>x.amt),other:sum(I.otherCur,x=>x.amt),crops:sum(grain,g=>g.value)};
+  const grain=bsGrain(),grow=bsGrowing(asOf),sup=bsSupplies();
+  const ca={cash,prepaid:sum(I.prepaid,x=>x.amt)+sup.tot,growing:grow.tot,ar:sum(I.ar,x=>x.amt),hedge:sum(I.hedge,x=>x.amt),other:sum(I.otherCur,x=>x.amt),crops:sum(grain,g=>g.value)};
   ca.total=Object.values(ca).reduce((a,b)=>a+b,0);
   const M=ensureMach();
   const mach=M.machines.filter(m=>m.owned&&machActive(m,yr)&&!machSoldIn(m,yr)).map(m=>({m,market:machVal(m,yr),book:m.book!=null&&m.book!==''?+m.book:null}));
@@ -10831,7 +11049,7 @@ function bsCompute(asOf){
   const ratios={current:cl.total>0?ca.total/cl.total:null,wc:ca.total-cl.total,unused,lines,
     debtAsset:{cost:assets.cost>0?liab/assets.cost:0,market:assets.market>0?liab/assets.market:0},
     debtEquity:{cost:nw.retained>0?liab/nw.retained:0,market:nw.market>0?liab/nw.market:0}};
-  return{asOf,B,months,ca,grain,grow,mach,machAdd,ia,bl,bldgAdd,ol,lta,loans,cl,il,ll,liab,assets,nw,ratios,capital};
+  return{asOf,B,months,ca,grain,grow,sup,mach,machAdd,ia,bl,bldgAdd,ol,lta,loans,cl,il,ll,liab,assets,nw,ratios,capital};
 }
 
 /* ── PCMARS monthly upload: cash change, loan changes, capital purchases ── */
@@ -11034,6 +11252,7 @@ function renderBalance(){
         ${two?`<td class="tr"><span class="ie" onclick="bsEditItem('${k}',${i},'cost',this)">${fmtD(+x.cost||0,0)}</span></td><td class="tr"><span class="ie" onclick="bsEditItem('${k}',${i},'market',this)">${fmtD(+x.market||0,0)}</span></td>`:`<td class="tr"><span class="ie" onclick="bsEditItem('${k}',${i},'amt',this)">${fmtD(+x.amt||0,0)}</span></td>`}
         <td class="tc"><button class="btn btn-r btn-s" onclick="bsDelItem('${k}',${i})">✕</button></td></tr>`).join('')||`<tr><td colspan="5" style="color:var(--g400)">Nothing entered</td></tr>`}
       ${k==='buildings'&&R.bldgAdd?`<tr><td style="color:var(--g400)">Capital purchases from PCMARS since ${bsFd(B.start.date)} (codes 170–189)</td><td></td><td class="tr">${fmtD(R.bldgAdd,0)}</td><td class="tr">${fmtD(R.bldgAdd,0)}</td><td></td></tr>`:''}
+      ${k==='prepaid'&&R.sup.tot?Object.entries(R.sup.byYear).map(([y,v])=>`<tr><td style="color:var(--gm)">Chem, seed &amp; fertilizer on hand — ${gEsc(y)} purchase log <span style="font-size:11px;color:var(--g400)">(automatic: in your shed and prepaid at the dealer, at average cost)</span></td><td class="tr">${fmtD(v,0)}</td><td></td></tr>`).join('')+(it.length?`<tr><td colspan="3" style="font-size:11px;color:#b45309">⚠ The purchase log now counts chem, seed and fertilizer you've logged. Once a prepaid typed in above (like a fertilizer prepay) has its invoice on the Purchases tab, delete the typed line so it isn't counted twice.</td></tr>`:''):''}
       </tbody></table><button class="btn btn-s" style="margin-top:6px" onclick="bsAddItem('${k}')">+ Add</button>`;};
   const fdl=v=>(v<0?'−':'')+fmtD(Math.abs(v),0);
   el.innerHTML=`<div class="topbar"><div><h1>📒 Balance Sheet</h1><div class="sub">Live as of ${bsFd(R.asOf)} · FINPACK layout · market &amp; cost</div></div>
