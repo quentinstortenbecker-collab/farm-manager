@@ -6585,12 +6585,12 @@ function renderInputsRegistry(cont){
   if(!S.chemRebates) S.chemRebates=[];
   const yr=S.settings?.year||'2026';
   const typeColors={'CHEM HERB':'bb','CHEM FUNG':'bg','CHEM INSECT':'ba','GLYPHOSATE':'bp','ADJUVANT':'bx'};
-  const cats=['ALL','ALL CHEM',...REG_TYPES];
+  const cats=['ALL','ALL CHEM','OLD CHEM QUOTES',...REG_TYPES];
   const q=(window._regSearch||'').toLowerCase(), tf=window._regTypeFilter||'ALL';
   let prods=S.products.filter(p=>{
     const lbl=chemLabel(p.name), acts=lbl?(lbl.actives||[]).map(a=>a.name).join(' '):'';
     const matchQ=!q||[p.name,p.vendor,p.ai,acts].some(s=>String(s||'').toLowerCase().includes(q));
-    const matchT=tf==='ALL'||(tf==='ALL CHEM'?isChemType(p.type):p.type===tf);
+    const matchT=tf==='ALL'||(tf==='ALL CHEM'?isChemType(p.type):tf==='OLD CHEM QUOTES'?!!chemQuoteOld(p):p.type===tf);
     return matchQ&&matchT;
   });
   const {col,dir}=window._regSort;
@@ -6630,7 +6630,7 @@ function renderInputsRegistry(cont){
       <td><select class="fi" style="font-size:11px;padding:2px 4px;width:112px" onchange="regEditSelect('${p.id}','type',this.value)">
         ${REG_TYPES.map(t=>`<option ${p.type===t?'selected':''}>${t}</option>`).join('')}</select></td>
       <td style="min-width:110px"><span class="ie" onclick="regEditCell('${p.id}','vendor',this)">${chemEsc(p.vendor)||'—'}</span></td>
-      <td style="white-space:nowrap"><span class="ie" onclick="regEditCell('${p.id}','quoteDate',this,'date')">${quoted}</span></td>
+      <td style="white-space:nowrap"><span class="ie" onclick="regEditCell('${p.id}','quoteDate',this,'date')">${quoted}</span>${chemQuoteOld(p)?`<div>${chemQuoteOldTag(p)}</div>`:''}</td>
       <td style="white-space:nowrap"><span class="ie" onclick="regEditCell('${p.id}','container',this,'number')">${p.container?(+p.container)+' '+(p.containerUnit||p.unit||'').toLowerCase():'—'}</span></td>
       <td class="tr" style="white-space:nowrap"><span class="ie" onclick="regEditCell('${p.id}','price',this,'number')">$${(+p.price||0).toFixed(2)}</span>
         <select class="fi" style="font-size:11px;padding:1px 2px;width:58px" onchange="regEditSelect('${p.id}','unit',this.value)">
@@ -6650,13 +6650,15 @@ function renderInputsRegistry(cont){
   const names=new Set((S.products||[]).map(p=>chemNorm(p.name)));
   const chemNames=new Set((S.products||[]).filter(p=>isChemType(p.type)).map(p=>chemNorm(p.name)));
   const missingLbl=[...chemNames].filter(n=>!chemLabel(n)).length;
+  const oldQ=S.products.filter(p=>chemQuoteOld(p)).length;
   const msg=window._regMsg; window._regMsg='';
   cont.innerHTML=`
-    <div class="mg" style="grid-template-columns:repeat(4,1fr);margin-bottom:14px">
+    <div class="mg" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px">
       <div class="mc"><div class="ml">Products</div><div class="mv">${names.size}</div></div>
       <div class="mc"><div class="ml">Vendor quotes</div><div class="mv">${S.products.length}</div></div>
       <div class="mc green"><div class="ml">Selected quotes</div><div class="mv">${S.products.filter(p=>p.selected).length}</div></div>
       <div class="mc ${missingLbl?'amber':''}"><div class="ml">Chem products missing label info</div><div class="mv">${missingLbl}</div></div>
+      <div class="mc ${oldQ?'amber':''}" style="cursor:pointer" title="Show them" onclick="window._regTypeFilter='OLD CHEM QUOTES';renderInputsPage()"><div class="ml">Chem quotes before ${chemCutoffTxt()}</div><div class="mv">${oldQ}</div><div class="ms">${oldQ?'old or undated · click to list':'all current'}</div></div>
     </div>
     ${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
     <div class="card">
@@ -7367,6 +7369,35 @@ function cpEntFields(k){const e=cpEnt(k);return (S.fields||[]).filter(f=>e.crops
 function cpEntAcres(k){return cpEntFields(k).reduce((s,f)=>s+(+f.acres||0),0);}
 function cpProgFields(prog){if(Array.isArray(prog.fieldIds)){const ids=new Set(prog.fieldIds.map(String));return (S.fields||[]).filter(f=>ids.has(String(f.id)));}return cpEntFields(prog.ent);}
 function cpNewId(p){return p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+// Enterprises with fields this crop year (e.g. no Non-GMO beans in 2027 → that enterprise is hidden).
+function cpEntHasFields(k){return cpEntFields(k).length>0;}
+// Fields checked on a program that belong to a different enterprise (e.g. an E3 field still checked on a Non-GMO program).
+function cpProgWrongFields(prog){return cpProgFields(prog).filter(f=>{const k=csFieldEnt(f);return k&&k!==prog.ent;});}
+function cpWrongTxt(prog,list){return list.map(f=>`${f.name} (${cpEnt(csFieldEnt(f)).name})`).join(', ');}
+// An enterprise is shown when it has fields, or when one of its programs still reaches a field.
+function cpEntShown(k){return cpEntHasFields(k)||(S.chemPrograms||[]).some(p=>p.ent===k&&cpProgFields(p).length);}
+// Quotes from before this season (Sept 1 of the year before the crop year) are flagged so they get re-quoted.
+function chemQuoteCutoff(){const y=parseInt(S.settings?.year)||new Date().getFullYear();return `${y-1}-09-01`;}
+function chemCutoffTxt(){const c=chemQuoteCutoff().split('-');return `${+c[1]}/${+c[2]}/${c[0].slice(2)}`;}
+function chemQuoteOld(q){
+  if(!q||!isChemType(q.type))return '';
+  if(!q.quoteDate)return 'nodate';
+  return q.quoteDate<chemQuoteCutoff()?'old':'';
+}
+function chemQuoteOldTag(q){
+  const o=chemQuoteOld(q); if(!o)return '';
+  return o==='old'?`<span class="b ba" style="font-size:9px;padding:0 4px" title="Quoted before ${chemCutoffTxt()}. Get a new quote for this season.">old quote</span>`
+    :`<span class="b ba" style="font-size:9px;padding:0 4px" title="No quote date entered">no date</span>`;
+}
+// Custom application: a pass the dealer applies carries a $/ac fee. Kept out of chem $/ac; it goes on the field as its own CUSTOM WORK line.
+function cpPassFee(ps){return ps&&ps.custom?Math.max(0,+ps.fee||0):0;}
+function cpFieldFees(prog,fid){
+  const lines=cpFieldLines(prog,fid);
+  return (prog.passes||[]).filter(ps=>cpPassFee(ps)>0&&lines.some(l=>l.pass===ps.name&&String(l.product||'').trim()))
+    .map(ps=>({pass:ps.name,fee:cpPassFee(ps),vendor:ps.feeVendor||'',prog:prog.name}));
+}
+// Custom application lines on a field plan that a program's fee replaces.
+const csIsSprayFee=r=>r.category==='CUSTOM WORK'&&(r.customFee||/spray|applic/i.test(String(r.product||'')));
 function cpProg(){return (S.chemPrograms||[]).find(p=>p.id===window._cpCur)||null;}
 function cpQuotes(name){const n=chemNorm(name);return n?(S.products||[]).filter(p=>chemNorm(p.name)===n):[];}
 // The quote a line is priced from: the one picked on the line, else the ✓ selected quote, else the cheapest net.
@@ -7415,11 +7446,14 @@ function cpFieldLines(prog,fid){
 function cpLinesCpa(lines){return lines.reduce((s,l)=>s+cpPriceLine(l).cpa,0);}
 function cpTotals(prog){
   const base=cpAllLines(prog), baseCpa=cpLinesCpa(base), fields=cpProgFields(prog);
-  let total=0,acres=0;
-  fields.forEach(f=>{const a=+f.acres||0;acres+=a;total+=a*cpLinesCpa(cpFieldLines(prog,f.id));});
+  let total=0,acres=0,feeTotal=0;
+  fields.forEach(f=>{const a=+f.acres||0;acres+=a;total+=a*cpLinesCpa(cpFieldLines(prog,f.id));
+    feeTotal+=a*cpFieldFees(prog,f.id).reduce((s,x)=>s+x.fee,0);});
   const groups=new Set(), actives={};
   base.forEach(l=>cpPriceLine(l).ai.forEach(a=>{if(a.group)groups.add(a.group);actives[a.name]=(actives[a.name]||0)+a.lb;}));
-  return {baseCpa,total,acres,avgCpa:acres?total/acres:baseCpa,
+  const feeCpa=(prog.passes||[]).filter(ps=>(ps.lines||[]).some(l=>String(l.product||'').trim())).reduce((s,ps)=>s+cpPassFee(ps),0);
+  const oldQ=new Set(base.filter(l=>String(l.product||'').trim()&&chemQuoteOld(cpQuote(l))).map(l=>chemNorm(l.product)));
+  return {baseCpa,total,acres,avgCpa:acres?total/acres:baseCpa,feeCpa,feeTotal,oldQuotes:oldQ.size,wrong:cpProgWrongFields(prog),
     passes:(prog.passes||[]).filter(ps=>(ps.lines||[]).some(l=>String(l.product||'').trim())).length,
     groups:[...groups].sort(),actives,
     missing:base.filter(l=>String(l.product||'').trim()&&!cpQuote(l)).length};
@@ -7445,17 +7479,20 @@ function renderInputsPrograms(cont){
   if(prog){cont.innerHTML=head+cpEditorHtml(prog);return;}
   if(window._cpChk)window._cpChk.ctx=null;   // the ⚖ pop-up from a program line doesn't carry over to the list page
   const yr=S.settings?.year||'';
-  const entBlocks=CHEM_ENTS.map(e=>{
+  const hidden=CHEM_ENTS.filter(e=>!cpEntShown(e.k));
+  const entBlocks=CHEM_ENTS.filter(e=>cpEntShown(e.k)||window._cpShowEmpty).map(e=>{
     const progs=S.chemPrograms.filter(p=>p.ent===e.k);
     const rows=progs.map(p=>{const t=cpTotals(p);
       return `<tr>
         <td><span class="ie" style="font-weight:600" onclick="window._cpCur='${p.id}';renderInputsPage()">${chemEsc(p.name)||'(no name)'}</span>
           ${p.notes?`<div style="font-size:10px;color:var(--g400)">${chemEsc(p.notes)}</div>`:''}</td>
-        <td class="tr"><b>${cpMoney(t.baseCpa)}</b></td>
+        <td class="tr"><b>${cpMoney(t.baseCpa)}</b>${t.feeCpa?`<div style="font-size:10px;color:var(--g400)">+ ${cpMoney(t.feeCpa)} custom appl.</div>`:''}</td>
         <td class="tc">${t.passes}</td>
         <td>${t.groups.map(cpGroupBadge).join(' ')||'<span style="color:var(--g400)">—</span>'}</td>
         <td class="tr">${cpMoney(t.total,0)}<div style="font-size:10px;color:var(--g400)">${cpAc(t.acres)} ac · ${cpProgFields(p).length} field${cpProgFields(p).length===1?'':'s'}${(p.exceptions||[]).length?` · ${p.exceptions.length} exception${p.exceptions.length===1?'':'s'}`:''}</div></td>
-        <td>${t.missing?`<span style="font-size:11px;color:#b45309">${t.missing} product${t.missing===1?'':'s'} without a quote</span>`:''}</td>
+        <td style="font-size:11px;color:#b45309">${[t.missing?`${t.missing} product${t.missing===1?'':'s'} without a quote`:'',
+          t.oldQuotes?`${t.oldQuotes} on quotes from before ${chemCutoffTxt()}`:'',
+          t.wrong.length?`<b>Checked on other-crop fields:</b> ${chemEsc(cpWrongTxt(p,t.wrong))}`:''].filter(Boolean).join('<br>')}</td>
         <td style="white-space:nowrap"><button class="btn btn-o btn-s" onclick="window._cpCur='${p.id}';renderInputsPage()">Open</button>
           <button class="btn btn-o btn-s" onclick="cpCopy('${p.id}')">Copy</button>
           <button class="btn btn-r btn-s" onclick="cpDelete('${p.id}')">✕</button></td></tr>`;}).join('');
@@ -7467,7 +7504,10 @@ function renderInputsPrograms(cont){
         <thead><tr><th>Program</th><th class="tr">$/ac</th><th class="tc">Passes</th><th>Sites of action</th><th class="tr">Total on its fields</th><th></th><th></th></tr></thead>
         <tbody>${rows}</tbody></table></div>`
       :`<div style="color:var(--g400);font-size:12px;padding:6px 0">No ${e.name.toLowerCase()} programs yet. Start one from scratch, or copy what a field already has planned.</div>`}
-    </div>`;}).join('');
+    </div>`;}).join('')
+    +(hidden.length?`<div style="font-size:12px;color:var(--g400);margin:-4px 0 12px">
+      ${hidden.map(e=>{const n=S.chemPrograms.filter(p=>p.ent===e.k).length;return `No fields are ${chemEsc(e.name)} in ${chemEsc(yr)}${n?` (${n} program${n===1?'':'s'} kept, not used)`:''}`;}).join(' · ')}.
+      <span class="ie" onclick="window._cpShowEmpty=${window._cpShowEmpty?'false':'true'};renderInputsPage()">${window._cpShowEmpty?'Hide':'Show'}</span></div>`:'');
   cont.innerHTML=head+`
     <div class="alert alert-info" style="margin-bottom:12px;font-size:12px">
       Build a chemical program for each enterprise and try as many versions as you like. Prices come from the <b>net price</b> of each product's ✓ quote in the Registry.
@@ -7498,7 +7538,7 @@ function cpEditorHtml(prog){
         <td style="white-space:nowrap"><input class="fi" type="number" step="any" min="0" value="${l.rate===''||l.rate==null?'':+l.rate}" style="width:62px;text-align:right" onchange="cpSetLine(${pi},${li},'rate',this.value)">
           <select class="fi" style="font-size:11px;padding:2px 2px;width:56px" onchange="cpSetLine(${pi},${li},'ru',this.value)">${ruOpts}</select></td>
         <td>${qSel}</td>
-        <td class="tr" style="white-space:nowrap">${pr.q?`${cpMoney(pr.net)}<span style="font-size:10px;color:var(--g400)">/${chemEsc(String(pr.q.unit||'').toLowerCase())}</span>`:''}</td>
+        <td class="tr" style="white-space:nowrap">${pr.q?`${cpMoney(pr.net)}<span style="font-size:10px;color:var(--g400)">/${chemEsc(String(pr.q.unit||'').toLowerCase())}</span>`:''}${pr.q&&chemQuoteOld(pr.q)?`<div>${chemQuoteOldTag(pr.q)}</div>`:''}</td>
         <td class="tr" style="white-space:nowrap"><b>${cpMoney(pr.cpa)}</b>${pr.warn?`<div style="font-size:10px;color:#b45309">${chemEsc(pr.warn)}</div>`:''}</td>
         <td style="font-size:11px;min-width:150px">${ai}</td>
         <td style="white-space:nowrap">${premix?`<button class="btn btn-o btn-s" title="Compare this premix to buying the actives separately" onclick="cpCheckFromLine(${pi},${li})">⚖ Tank mix?</button>`:''}
@@ -7507,6 +7547,10 @@ function cpEditorHtml(prog){
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
         <select class="fi" style="width:210px;font-weight:600" onchange="cpSetPass(${pi},this.value)">${passOpts(ps.name)}</select>
         <span style="color:var(--gm);font-weight:600">${cpMoney(passCpa)}/ac</span>
+        <label style="font-size:12px;cursor:pointer;white-space:nowrap;margin-left:6px" title="The dealer applies this pass and bills a per-acre fee. The fee goes on the field as its own Custom Work line, not in chem $/ac.">
+          <input type="checkbox" ${ps.custom?'checked':''} onchange="cpSetPassKey(${pi},'custom',this.checked)"> Custom applied</label>
+        ${ps.custom?`<span style="font-size:12px;white-space:nowrap">$<input class="fi" type="number" step="any" min="0" value="${ps.fee===''||ps.fee==null?'':+ps.fee}" placeholder="0.00" style="width:64px;text-align:right" onchange="cpSetPassKey(${pi},'fee',this.value)">/ac
+          by <input class="fi" value="${chemEsc(ps.feeVendor||'')}" placeholder="dealer" style="width:110px" onchange="cpSetPassKey(${pi},'feeVendor',this.value)"></span>`:''}
         <span style="flex:1"></span>
         ${pi>0?`<button class="btn btn-o btn-s" title="Move up" onclick="cpMovePass(${pi},-1)">↑</button>`:''}
         ${pi<prog.passes.length-1?`<button class="btn btn-o btn-s" title="Move down" onclick="cpMovePass(${pi},1)">↓</button>`:''}
@@ -7534,7 +7578,10 @@ function cpEditorHtml(prog){
         <div class="mc"><div class="ml">Spray passes</div><div class="mv">${t.passes}</div><div class="ms">trips across the field</div></div>
         <div class="mc"><div class="ml">${cpProgFields(prog).length} fields · ${cpAc(t.acres)} ac</div><div class="mv">${cpMoney(t.total,0)}</div><div class="ms">${(prog.exceptions||[]).length?`avg ${cpMoney(t.avgCpa)}/ac with field exceptions`:'on the checked fields'}</div></div>
         <div class="mc"><div class="ml">Sites of action</div><div class="mv">${t.groups.length}</div><div class="ms">${t.groups.map(cpGroupBadge).join(' ')||'add label info to see'}</div></div>
+        ${t.feeCpa?`<div class="mc"><div class="ml">Custom application</div><div class="mv">${cpMoney(t.feeCpa)}/ac</div><div class="ms">${cpMoney(t.feeTotal,0)} on these fields · not in chem $</div></div>`:''}
       </div>
+      ${t.wrong.length?`<div class="alert alert-warn" style="margin-bottom:10px;font-size:12px"><b>Check these fields:</b> ${chemEsc(cpWrongTxt(prog,t.wrong))} ${t.wrong.length===1?'is':'are'} checked on this ${chemEsc(e.name)} program but planted to a different crop this year. Uncheck ${t.wrong.length===1?'it':'them'} below if that's not intended.</div>`:''}
+      ${t.oldQuotes?`<div class="alert alert-warn" style="margin-bottom:10px;font-size:12px">${t.oldQuotes} product${t.oldQuotes===1?' is':'s are'} priced from a quote dated before ${chemCutoffTxt()} (or with no date). Enter this season's quote to firm up the cost.</div>`:''}
       ${t.missing?`<div class="alert alert-warn" style="margin-bottom:10px;font-size:12px">${t.missing} product${t.missing===1?' has':'s have'} no quote yet, so ${t.missing===1?'it counts':'they count'} as $0. Click <b>＋ enter a quote</b> on the line.</div>`:''}
       ${passes||'<div style="color:var(--g400);padding:8px 0">No passes yet.</div>'}
       <button class="btn btn-o" onclick="cpAddPass()">+ Add a pass</button>
@@ -7623,6 +7670,9 @@ function cpFromField(fid){
     if(second)pass=r.pass||'Second application';
     get(pass).lines.push({id:cpNewId('l'),product:name,rate:+r.rate||0,ru:CHEM_RU_BASE[form][ru]!=null?ru:cpDefaultRu(name,q),quoteId:q?q.id:''});
   });
+  // a custom spraying line on the same pass becomes that pass's custom application fee
+  getFieldPlan(fid).filter(csIsSprayFee).forEach(r=>{const ps=r.pass&&passes.find(x=>x.name===r.pass);if(!ps)return;
+    ps.custom=true;ps.fee=Math.round((+r.rate||0)/(+r.purchUnit||1)*(+r.costPerUnit||0)*100)/100;ps.feeVendor=r.vendor&&r.vendor!=='ALL'?r.vendor:'';});
   const order=n=>{const i=APP_PASSES.indexOf(n);return i<0?99:i;};   // same order as the field plan page
   return passes.sort((a,b)=>order(a.name)-order(b.name));
 }
@@ -7651,6 +7701,9 @@ function cpDelete(id){const o=S.chemPrograms.find(p=>p.id===id);if(!o||!confirm(
 function cpSetPass(pi,v){const p=cpProg();if(!p)return;
   if(v==='__custom'){v=(prompt('Pass name:',p.passes[pi].name)||'').trim();if(!v){renderInputsPage();return;}}
   p.passes[pi].name=v;cpSave();}
+function cpSetPassKey(pi,k,v){const p=cpProg();if(!p||!p.passes[pi])return;
+  if(k==='fee')v=v===''?'':Math.max(0,+v||0);
+  p.passes[pi][k]=v;cpSave();}
 function cpAddPass(){const p=cpProg();if(!p)return;
   const used=new Set(p.passes.map(x=>x.name)), name=CHEM_SPRAY_PASSES.find(n=>!used.has(n))||'New pass';
   p.passes.push({id:cpNewId('ps'),name,lines:[{id:cpNewId('l'),product:'',rate:'',ru:'fl oz'}]});cpSave();}
@@ -7783,7 +7836,7 @@ function cpCheckHtml(inModal){
     <div><label class="fl">Rate / ac</label><div style="display:flex;gap:4px"><input class="fi" type="number" step="any" min="0" value="${chemEsc(c.rate)}" style="width:80px" onchange="cpCheckSet('rate',this.value)">
       <select class="fi" style="width:64px" onchange="cpCheckSet('ru',this.value)">${Object.keys(CHEM_RU_BASE[form]).map(u=>`<option ${u===ru?'selected':''}>${u}</option>`).join('')}</select></div></div>
     <div><label class="fl">Savings across</label><select class="fi" style="width:190px" onchange="cpCheckSet('ent',this.value)">
-      <option value="">— acres —</option>${CHEM_ENTS.map(e=>`<option value="${e.k}" ${e.k===ent?'selected':''}>${e.name} (${cpAc(cpEntAcres(e.k))} ac)</option>`).join('')}</select></div>
+      <option value="">— acres —</option>${CHEM_ENTS.filter(e=>cpEntHasFields(e.k)||e.k===ent).map(e=>`<option value="${e.k}" ${e.k===ent?'selected':''}>${e.name} (${cpAc(cpEntAcres(e.k))} ac)</option>`).join('')}</select></div>
   </div>`;
   let body='';
   if(!labeled.length) body=`<div style="color:var(--g400);font-size:12px">Add label info (actives and strength) to products in the Registry first. The checker uses it to work out the pounds of active.</div>`;
@@ -7858,7 +7911,7 @@ function csFieldChem(f,sc){
       if(!String(l.product||'').trim())return;
       const pr=cpPriceLine(l);
       items.push({product:l.product,vendor:pr.q?pr.q.vendor:'',pass:l.pass,cpa:pr.cpa,groups:pr.ai.map(a=>a.group).filter(Boolean),noQuote:!pr.q,
-        rate:`${cpNum(l.rate)} ${pr.ru}`,ac:acres,prog:p.name});
+        oldQuote:!!(pr.q&&chemQuoteOld(pr.q)),rate:`${cpNum(l.rate)} ${pr.ru}`,ac:acres,prog:p.name});
     }));
   } else chemRows.forEach(r=>{
     const name=csStrip2nd(r.product), lbl=chemLabel(name);
@@ -7868,7 +7921,11 @@ function csFieldChem(f,sc){
       rate:`${cpNum(r.rate)} ${ru}`,ac:+r.appliedAcres||acres,
       groups:lbl?(lbl.actives||[]).map(a=>a.group||chemGroup(a.name)).filter(Boolean):[]});
   });
-  return {f,acres,progs,items,hasPlan,curCpa,cpa:items.reduce((s,i)=>s+i.cpa,0),
+  // Custom application $/ac: a program with a custom-applied pass replaces the field's custom spraying lines; otherwise they stay as they are.
+  const sprayRows=plan.filter(csIsSprayFee), curFee=acres?sprayRows.reduce((s,r)=>s+calcRowTotal(r,f.acres),0)/acres:0;
+  const fees=progs.flatMap(p=>cpFieldFees(p,f.id));
+  const fee=fees.length?fees.reduce((s,x)=>s+x.fee,0):(progs.length?(acres?sprayRows.filter(r=>!r.customFee).reduce((s,r)=>s+calcRowTotal(r,f.acres),0)/acres:0):curFee);
+  return {f,acres,progs,items,hasPlan,curCpa,fee,curFee,cpa:items.reduce((s,i)=>s+i.cpa,0),
     passes:new Set(items.map(i=>i.pass||'(no pass)')).size,groups:new Set(items.flatMap(i=>i.groups))};
 }
 // Per-acre rebates: every acre of a field that uses a covered product. Flat rebates: spread by acres over those fields.
@@ -7886,13 +7943,13 @@ function csRebates(rows){
 function csCalc(sc){
   const rows=(S.fields||[]).map(f=>csFieldChem(f,sc)), reb=csRebates(rows);
   const ents={}; CHEM_ENTS.forEach(e=>ents[e.k]={ac:0,chem:0,passAc:0,groups:new Set(),cost:0,bu:0});
-  let chem=0,rebT=0,net=0;
-  const notes={uncovered:[],overlap:[],budget:[],noQuote:0};
+  let chem=0,rebT=0,net=0,fee=0;
+  const notes={uncovered:[],overlap:[],budget:[],noQuote:0,oldQuote:new Set(),wrongEnt:[]};
   rows.forEach(x=>{
     const rb=byFieldGet(reb.byField,x.f.id), k=csFieldEnt(x.f);
-    chem+=x.cpa*x.acres; rebT+=rb;
-    // full cost with this scenario's chem in place of the plan's chem (a field on a crop budget keeps its budget)
-    const full=getFullCostPerAcre(x.f)*x.acres+(x.hasPlan?(x.cpa-x.curCpa)*x.acres:0)-rb;
+    chem+=x.cpa*x.acres; rebT+=rb; fee+=x.fee*x.acres;
+    // full cost with this scenario's chem (and custom application) in place of the plan's (a field on a crop budget keeps its budget)
+    const full=getFullCostPerAcre(x.f)*x.acres+(x.hasPlan?(x.cpa-x.curCpa+x.fee-x.curFee)*x.acres:0)-rb;
     net+=getFieldRevPA(x.f)*x.acres-full;
     if(k){const E=ents[k];E.ac+=x.acres;E.chem+=x.cpa*x.acres-rb;E.passAc+=x.passes*x.acres;
       x.groups.forEach(g=>{if(String(g)[0]==='H')E.groups.add(g);});E.cost+=full;E.bu+=x.acres*(fYield(x.f)||0);}
@@ -7901,9 +7958,12 @@ function csCalc(sc){
       if(x.progs.length>1)notes.overlap.push(`${x.f.name} (${x.progs.map(p=>p.name).join(' + ')})`);
       if(x.progs.length&&!x.hasPlan)notes.budget.push(x.f.name);
       notes.noQuote+=x.items.filter(i=>i.noQuote).length?1:0;
+      x.items.filter(i=>i.oldQuote).forEach(i=>notes.oldQuote.add(chemNorm(i.product)));
+      const wrong=x.progs.filter(p=>k&&p.ent!==k);
+      if(wrong.length)notes.wrongEnt.push(`${x.f.name} (${cpEnt(k).name}) is on ${wrong.map(p=>p.name).join(' + ')}`);
     }
   });
-  return {chem,rebT,net,ents,reb,notes,prods:csProducts(rows)};
+  return {chem,rebT,net,fee,ents,reb,notes,prods:csProducts(rows)};
 }
 function byFieldGet(m,id){return m.get(String(id))||0;}
 // Product use by enterprise: {ent:{productKey:{name,ac,cost,apps,rates:Set,passes:Set,fields}}}
@@ -7950,7 +8010,7 @@ function renderInputsScenarios(cont){
   const head=cols.map((sc,i)=>{
     if(!sc)return `<th style="min-width:170px;vertical-align:top"><div style="font-size:13px">Current field plans</div>
       <div style="font-size:10px;font-weight:400;color:var(--g400);text-transform:none;letter-spacing:0">What the Application Plan page has now</div></th>`;
-    const boxes=CHEM_ENTS.map(e=>{const ps=progs.filter(p=>p.ent===e.k);if(!ps.length)return'';
+    const boxes=CHEM_ENTS.map(e=>{const ps=progs.filter(p=>p.ent===e.k);if(!ps.length||!cpEntShown(e.k))return'';
       return `<div style="margin-top:4px"><div style="font-size:10px;color:var(--g400)">${e.name}</div>
         ${ps.map(p=>`<label style="display:block;font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;white-space:nowrap;cursor:pointer">
           <input type="checkbox" ${(sc.programIds||[]).includes(p.id)?'checked':''} onchange="csToggle('${sc.id}','${p.id}',this.checked)"> ${chemEsc(p.name)}</label>`).join('')}</div>`;}).join('');
@@ -7970,6 +8030,7 @@ function renderInputsScenarios(cont){
     +row('Chem $ (before per-acre / flat rebates)',c=>cpMoney(c.chem,0))
     +row('Per-acre & flat rebates',c=>c.rebT?`−${cpMoney(c.rebT,0)}<div style="font-size:10px;color:var(--g400)">${c.reb.list.map(x=>chemEsc(x.r.name)).join(', ')}</div>`:'—')
     +row('<b>Net chem $</b>',(c,i)=>`<b>${cpMoney(c.chem-c.rebT,0)}</b>${i?diff(c.chem-c.rebT,base.chem-base.rebT,'low'):''}`)
+    +(calc.some(c=>c.fee>0.5)?row('Custom application $ <span style="color:var(--g400);font-size:10px">(not in chem $)</span>',(c,i)=>`${c.fee>0.5?cpMoney(c.fee,0):'—'}${i?diff(c.fee,base.fee,'low'):''}`):'')
     +sec('Net chem $ per acre');
   ents.forEach(e=>{body+=row(`${e.name} <span style="color:var(--g400);font-size:10px">${cpAc(base.ents[e.k].ac)} ac</span>`,(c,i)=>{const E=c.ents[e.k];const v=E.ac?E.chem/E.ac:0;
     const b=base.ents[e.k].ac?base.ents[e.k].chem/base.ents[e.k].ac:0;const d=v-b;
@@ -8005,6 +8066,8 @@ function renderInputsScenarios(cont){
     if(n.overlap.length)out.push(`<span style="color:#b45309" title="Both programs' costs are counted">In 2 programs: ${chemEsc(n.overlap.join('; '))}</span>`);
     if(n.budget.length)out.push(`<span style="color:#b45309">${chemEsc(n.budget.join(', '))}: no field plan, profit uses the crop budget</span>`);
     if(n.noQuote)out.push(`<span style="color:#b45309">${n.noQuote} field${n.noQuote===1?' has':'s have'} products with no quote ($0)</span>`);
+    if(n.wrongEnt.length)out.push(`<span style="color:#b91c1c"><b>Wrong crop:</b> ${chemEsc(n.wrongEnt.join('; '))}</span>`);
+    if(n.oldQuote.size)out.push(`<span style="color:#b45309">${n.oldQuote.size} product${n.oldQuote.size===1?'':'s'} priced on quotes from before ${chemCutoffTxt()}</span>`);
     return out.join('<br>')||'<span style="color:var(--g400)">—</span>';};
   body+=sec('Check')+`<tr><td>Notes</td>${calc.map((c,i)=>`<td style="font-size:11px;vertical-align:top">${i?noteCell(c):'<span style="color:var(--g400)">Uses your field plans as they are</span>'}</td>`).join('')}</tr>`;
   const msg=window._regMsg; window._regMsg='';
@@ -8031,7 +8094,7 @@ function csSave(){save();renderInputsPage();}
 function csFind(id){return (S.chemScenarios||[]).find(s=>s.id===id);}
 function csNew(){
   if(!S.chemScenarios)S.chemScenarios=[];
-  const ids=CHEM_ENTS.map(e=>(S.chemPrograms||[]).find(p=>p.ent===e.k)).filter(Boolean).map(p=>p.id);
+  const ids=CHEM_ENTS.filter(e=>cpEntHasFields(e.k)).map(e=>(S.chemPrograms||[]).find(p=>p.ent===e.k)).filter(Boolean).map(p=>p.id);
   S.chemScenarios.push({id:cpNewId('sc'),name:`Scenario ${S.chemScenarios.length+1}`,programIds:ids});csSave();
 }
 function csCopy(id){const o=csFind(id);if(!o)return;
@@ -8066,6 +8129,12 @@ function csLineToRow(l,f,progName,id){
   return {id,category:cat,vendor,product:l.product,glCode:csGl(cat),rate:+l.rate||0,purchUnit:Math.round(purchUnit*1e6)/1e6,
     costPerUnit:cost,uom,appliedAcres:+f.acres||0,dateApplied:'',isActual:false,notes:`Program: ${progName}`,pass:l.pass||'',fromProgram:progName};
 }
+// A custom-applied pass's fee as its own Application Plan line (same shape as the Custom Spraying lines already in use).
+function csFeeToRow(y,f,id){
+  return {id,category:'CUSTOM WORK',vendor:y.vendor||'',product:`Custom application – ${csPassShort(y.pass)}`,glCode:csGl('CUSTOM WORK')||'403',
+    rate:1,purchUnit:1,costPerUnit:Math.round((+y.fee||0)*100)/100,uom:'ACRES',appliedAcres:+f.acres||0,dateApplied:'',isActual:false,
+    notes:`Program: ${y.prog}`,pass:y.pass||'',fromProgram:y.prog,customFee:true};
+}
 function csSendPlan(sc){
   const progs=(S.chemPrograms||[]).filter(p=>(sc.programIds||[]).includes(p.id));
   const out=[];
@@ -8087,7 +8156,14 @@ function csSendPlan(sc){
     const tot=rows=>rows.reduce((s,r)=>s+calcRowTotal(r,f.acres),0);
     const oldCpa=acres?tot(plan.filter(isChem))/acres:0;
     const newCpa=acres?(tot(stay)/acres+add.reduce((s,a)=>s+a.cpa,0)):0;
-    out.push({f,progs:ps,remove,stay,add,skipped,oldCpa,newCpa});
+    // Custom application: program fee lines from an earlier send always go; custom spraying lines you entered go only when a pass here has a fee.
+    // Applied ✓ and pinned 📌 lines stay, and a fee already there as applied/pinned on the same pass isn't added again.
+    const fees=ps.flatMap(p=>cpFieldFees(p,f.id));
+    const feeRemove=plan.filter(r=>csIsSprayFee(r)&&!r.isActual&&!r.keep&&(r.customFee||fees.length));
+    const feeStay=plan.filter(r=>csIsSprayFee(r)&&(r.isActual||r.keep));
+    const feeAdd=fees.filter(x=>!feeStay.some(r=>(r.pass||'')===x.pass));
+    out.push({f,progs:ps,remove,stay,add,skipped,oldCpa,newCpa,fees:feeAdd,feeRemove,
+      oldFee:acres?tot(feeRemove)/acres:0,newFee:feeAdd.reduce((s,x)=>s+x.fee,0)});
   });
   return out;
 }
@@ -8103,14 +8179,18 @@ function csSendModal(id){
       <div><span style="color:var(--gm)">Adds ${x.add.length}:</span> ${nm(x.add.map(a=>`${a.l.product} ${cpNum(a.l.rate)} ${cpPriceLine(a.l).ru}`))}</div>
       ${x.stay.length?`<div style="color:var(--g400)">Leaves: ${x.stay.map(r=>`${chemEsc(r.product)} ${r.isActual?'(applied)':'(📌)'}`).join(', ')}</div>`:''}
       ${x.skipped.length?`<div style="color:var(--g400)">Not added again (already there): ${nm(x.skipped.map(s=>s.l.product))}</div>`:''}
+      ${x.feeRemove.length||x.fees.length?`<div>Custom application: ${x.feeRemove.length?`<span style="color:#b91c1c">removes</span> ${nm(x.feeRemove.map(r=>`${r.product}${r.pass?' ('+csPassShort(r.pass)+')':''}`))}${x.fees.length?'; ':''}`:''}${x.fees.length?`<span style="color:var(--gm)">adds</span> ${x.fees.map(y=>`${chemEsc(csPassShort(y.pass))} ${cpMoney(y.fee)}/ac`).join(', ')}`:''}</div>`:''}
     </td>
-    <td class="tr" style="white-space:nowrap;vertical-align:top">${cpMoney(x.oldCpa)} → <b>${cpMoney(x.newCpa)}</b>/ac</td></tr>`).join('');
+    <td class="tr" style="white-space:nowrap;vertical-align:top">${cpMoney(x.oldCpa)} → <b>${cpMoney(x.newCpa)}</b>/ac
+      ${x.feeRemove.length||x.fees.length?`<div style="font-size:10px;color:var(--g400)">custom appl. ${cpMoney(x.oldFee)} → ${cpMoney(x.newFee)}/ac</div>`:''}</td></tr>`).join('');
+  const wrong=go.flatMap(x=>x.progs.filter(p=>{const k=csFieldEnt(x.f);return k&&p.ent!==k;}).map(p=>`${x.f.name} (${cpEnt(csFieldEnt(x.f)).name}) on ${p.name}`));
   const noQ=go.reduce((s,x)=>s+x.add.filter(a=>a.noQuote).length,0);
   openModal(`
     <div style="font-size:12px;margin-bottom:8px">Planned chem lines on these fields are replaced with the scenario's program lines.
-      <b>Applied ✓ lines, pinned 📌 lines, and fertilizer, seed and other lines are left alone.</b> You can undo this afterward.</div>
+      <b>Applied ✓ lines, pinned 📌 lines, and fertilizer, seed and other lines are left alone.</b> The one exception: when a program pass is custom applied, its fee replaces the field's planned custom spraying line. You can undo this afterward.</div>
     ${skip.length?`<div class="alert alert-warn" style="font-size:12px">Skipped, no application plan yet: ${nm(skip.map(x=>x.f.name))}. Start a plan for these fields first.</div>`:''}
     ${noQ?`<div class="alert alert-warn" style="font-size:12px">${noQ} line${noQ===1?'':'s'} have no quote and will go in at $0.</div>`:''}
+    ${wrong.length?`<div class="alert alert-warn" style="font-size:12px;color:#b91c1c"><b>Wrong crop?</b> ${nm(wrong)}. Uncheck the field on that program before sending if this isn't intended.</div>`:''}
     <div class="table-scroll" style="max-height:52vh;overflow:auto"><table><thead><tr><th>Field</th><th>Changes</th><th class="tr">Chem $/ac</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div style="display:flex;gap:8px;margin-top:12px">
       <button class="btn btn-p" onclick="csSendApply('${id}')" ${go.length?'':'disabled'}>Send to ${go.length} field plan${go.length===1?'':'s'}</button>
@@ -8125,10 +8205,11 @@ function csSendApply(id){
   S.chemLastSend={at:new Date().toISOString(),year:String(S.settings?.year||''),scenario:sc.name,scenarioId:sc.id,prevSentAt:sc.sentAt||'',plans:backup};
   let lines=0;
   plan.forEach(x=>{
-    const k=getPlanKey(x.f.id), gone=new Set(x.remove);
+    const k=getPlanKey(x.f.id), gone=new Set([...x.remove,...x.feeRemove]);
     const rows=(S.appPlans[k]||[]).filter(r=>!gone.has(r));
     let next=rows.reduce((m,r)=>Math.max(m,+r.id||0),0);
     x.add.forEach(a=>{rows.push(csLineToRow(a.l,x.f,a.prog,++next));lines++;});
+    x.fees.forEach(y=>{rows.push(csFeeToRow(y,x.f,++next));lines++;});
     S.appPlans[k]=rows;
   });
   sc.sentAt=new Date().toLocaleDateString('en-CA');
@@ -8176,10 +8257,11 @@ function buyNeeds(sc){
   return [...need.values()];
 }
 function buyList(sc){
-  const onHand={};(S.inventory||[]).forEach(i=>{onHand[chemNorm(i.product)+'|'+String(i.unit||'').toUpperCase()]=+i.qty||0;});
+  // on hand in gallons (liquid) or lb (dry), so a carry-in counted in qt or oz still matches a need priced per gal or lb
+  const onHand={};(S.inventory||[]).forEach(i=>{const b=invBase(i.product,+i.qty||0,i.unit);onHand[b.k]=(onHand[b.k]||0)+b.amt;});
   const rows=buyNeeds(sc).sort((a,b)=>a.vendor.localeCompare(b.vendor)||a.name.localeCompare(b.name)).map(n=>{
-    const hk=chemNorm(n.name)+'|'+n.unit, have=Math.min(onHand[hk]||0,n.qty);
-    if(onHand[hk])onHand[hk]-=have;                       // same product from two vendors: count on-hand once
+    const b=invBase(n.name,1,n.unit), hk=b.k, have=Math.min((onHand[hk]||0)/b.amt,n.qty);
+    if(onHand[hk])onHand[hk]-=have*b.amt;                 // same product from two vendors: count on-hand once
     const toBuy=Math.max(0,n.qty-have), q=n.q;
     let cont=0, contTxt='';
     if(q&&+q.container>0){
@@ -8212,7 +8294,7 @@ function renderInputsBuy(cont){
         <td>${r.contTxt||`<span style="font-size:11px;color:#b45309">${r.q?'add container size':'no quote'}</span>`}</td>
         <td class="tr">${r.containers?`<b>${r.containers}</b>`:'—'}</td>
         <td class="tr">${r.toBuy>0?q2(r.buyQty)+' '+r.unit.toLowerCase():''}</td>
-        <td class="tr">${r.net?cpMoney(r.net)+'/'+r.unit.toLowerCase():''}</td>
+        <td class="tr">${r.net?cpMoney(r.net)+'/'+r.unit.toLowerCase():''}${r.q&&chemQuoteOld(r.q)?`<div>${chemQuoteOldTag(r.q)}</div>`:''}</td>
         <td class="tr">${r.cost?cpMoney(r.cost,0):''}</td></tr>`).join('');}).join('');
   const msg=window._regMsg; window._regMsg='';
   cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
@@ -8252,7 +8334,7 @@ function cpPrintHtml(p){
     const rows=ps.lines.filter(l=>String(l.product||'').trim()).map(l=>{const pr=cpPriceLine(l);sub+=pr.cpa;
       return `<tr><td>${chemEsc(l.product)}</td><td class="tr"><b>${cpNum(l.rate)} ${pr.ru}</b></td><td>${chemEsc(pr.q?.vendor||'')}</td>
         <td>${pr.ai.map(a=>`${chemEsc(a.name)} ${a.lb.toFixed(3)} lb ${chemEsc(a.group||'')}`).join('<br>')}</td><td class="tr">${cpMoney(pr.cpa)}</td></tr>`;}).join('');
-    return `<h2>${chemEsc(ps.name)} — ${cpMoney(sub)}/ac</h2><table><thead><tr><th>Product</th><th class="tr">Rate / ac</th><th>Vendor</th><th>Active / ac</th><th class="tr">$/ac</th></tr></thead><tbody>${rows}</tbody></table>`;}).join('');
+    return `<h2>${chemEsc(ps.name)} — ${cpMoney(sub)}/ac${cpPassFee(ps)?` · custom applied${ps.feeVendor?' by '+chemEsc(ps.feeVendor):''} ${cpMoney(cpPassFee(ps))}/ac`:''}</h2><table><thead><tr><th>Product</th><th class="tr">Rate / ac</th><th>Vendor</th><th>Active / ac</th><th class="tr">$/ac</th></tr></thead><tbody>${rows}</tbody></table>`;}).join('');
   // product totals across the program's fields (field exceptions included)
   const need=new Map();
   fields.forEach(f=>cpFieldLines(p,f.id).forEach(l=>{if(!String(l.product||'').trim())return;const pr=cpPriceLine(l),q=pr.q;
@@ -8266,7 +8348,7 @@ function cpPrintHtml(p){
     return `<tr><td>${chemEsc(fs)}</td><td>${chemEsc(what)}</td></tr>`;}).join('');
   return `<div class="page"><h1>${chemEsc(p.name)}</h1>
     <div class="muted">${chemEsc(cpEnt(p.ent).name)} · ${chemEsc(yr)} crop year${p.notes?' · '+chemEsc(p.notes):''} · printed ${new Date().toLocaleDateString()}</div>
-    <div class="sum"><div>Cost<br><b>${cpMoney(t.baseCpa)}/ac</b></div><div>Spray passes<br><b>${t.passes}</b></div><div>Acres<br><b>${cpAc(t.acres)}</b></div><div>Total<br><b>${cpMoney(t.total,0)}</b></div><div>Sites of action<br><b>${chemEsc(t.groups.join(' ')||'—')}</b></div></div>
+    <div class="sum"><div>Cost<br><b>${cpMoney(t.baseCpa)}/ac</b></div>${t.feeCpa?`<div>Custom application<br><b>${cpMoney(t.feeCpa)}/ac</b></div>`:''}<div>Spray passes<br><b>${t.passes}</b></div><div>Acres<br><b>${cpAc(t.acres)}</b></div><div>Total<br><b>${cpMoney(t.total,0)}</b></div><div>Sites of action<br><b>${chemEsc(t.groups.join(' ')||'—')}</b></div></div>
     <div class="muted">Fields: ${fields.map(f=>`${chemEsc(f.name)} (${cpAc(f.acres)})`).join(', ')||'none'}</div>
     ${passes}
     ${exc?`<h2>Field exceptions</h2><table><tbody>${exc}</tbody></table>`:''}
@@ -8358,9 +8440,83 @@ function renderInputsSummary(cont){
 
 /* ────────────────────────────────────────────────────
    INVENTORY
+   S.inventory (per crop year) = carry-in: product on hand at the start of the year.
+   Each entry: {id, product, qty, unit, cost ($/unit paid; blank = this year's quote), notes}
 ──────────────────────────────────────────────────── */
+const INV_UNITS=['GAL','QT','PT','LB','OZ','TON','BAG','UNIT'];
+// Amount in gallons (liquid) or lb (dry) with a matching key, so different units of the same product add up.
+function invBase(name,qty,unit){
+  const f=cpForm(name), a=chemUnitAmount(unit,f);
+  return a?{k:chemNorm(name)+'|'+f,amt:qty*a}:{k:chemNorm(name)+'|'+String(unit||'').toUpperCase(),amt:qty};
+}
+function invQuoteCost(i){
+  const qs=cpQuotes(i.product); if(!qs.length)return null;
+  const q=qs.find(x=>x.selected)||qs[0], net=chemNet(q).net, f=cpForm(i.product,q);
+  if(String(q.unit||'').toUpperCase()===String(i.unit||'').toUpperCase())return net;
+  const a=chemUnitAmount(q.unit,f), b=chemUnitAmount(i.unit,f);
+  return a&&b?net/a*b:null;
+}
+function invCost(i){return i.cost!==''&&i.cost!=null&&!isNaN(+i.cost)?+i.cost:invQuoteCost(i);}
 function renderInputsInventory(cont){
   if(!S.inventory) S.inventory=[];
+  S.inventory.forEach(i=>{if(!i.id)i.id=cpNewId('inv');});
+  const yr=S.settings?.year||'';
+  const names=[...new Set((S.products||[]).map(p=>p.name))].sort((a,b)=>a.localeCompare(b));
+  let value=0, fromQuote=0, noPrice=0;
+  const list=[...S.inventory].sort((a,b)=>String(a.product||'~').localeCompare(String(b.product||'~')));
+  const rows=list.map(i=>{
+    const c=invCost(i), own=i.cost!==''&&i.cost!=null&&!isNaN(+i.cost), qc=invQuoteCost(i), v=c!=null?(+i.qty||0)*c:0;
+    value+=v; if(+i.qty>0&&!own){if(qc!=null)fromQuote++;else noPrice++;}
+    const units=INV_UNITS.includes(String(i.unit||'').toUpperCase())||!i.unit?INV_UNITS:[String(i.unit).toUpperCase(),...INV_UNITS];
+    return `<tr>
+      <td><input class="fi" list="inv-prods" value="${chemEsc(i.product||'')}" placeholder="Product" style="width:200px" onchange="invSet('${i.id}','product',this.value)"></td>
+      <td class="tr"><input class="fi" type="number" step="any" min="0" value="${i.qty===''||i.qty==null?'':+i.qty}" style="width:80px;text-align:right" onchange="invSet('${i.id}','qty',this.value)"></td>
+      <td><select class="fi" style="width:72px;font-size:12px" onchange="invSet('${i.id}','unit',this.value)">
+        ${units.map(u=>`<option ${String(i.unit||'').toUpperCase()===u?'selected':''}>${u}</option>`).join('')}</select></td>
+      <td class="tr" style="white-space:nowrap">$<input class="fi" type="number" step="any" min="0" value="${own?+i.cost:''}" placeholder="${qc!=null?qc.toFixed(2):''}" style="width:80px;text-align:right" onchange="invSet('${i.id}','cost',this.value)">
+        ${!own?`<div style="font-size:10px;color:${qc!=null?'var(--g400)':'#b45309'}">${qc!=null?'using this year\'s quote':'no price'}</div>`:''}</td>
+      <td class="tr">${c!=null?cpMoney(v,0):'—'}</td>
+      <td><input class="fi" value="${chemEsc(i.notes||'')}" placeholder="Shed, dealer…" style="width:150px" onchange="invSet('${i.id}','notes',this.value)"></td>
+      <td><button class="btn btn-r btn-s" onclick="invDel('${i.id}')">✕</button></td></tr>`;}).join('');
+  const msg=window._regMsg; window._regMsg='';
+  cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
+    <datalist id="inv-prods">${names.map(n=>`<option value="${chemEsc(n)}">`).join('')}</datalist>
+    <div class="mg" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px">
+      <div class="mc"><div class="ml">Products on hand</div><div class="mv">${list.filter(i=>+i.qty>0).length}</div></div>
+      <div class="mc green"><div class="ml">Carry-in value</div><div class="mv">${cpMoney(value,0)}</div><div class="ms">quantity × $/unit</div></div>
+      <div class="mc ${fromQuote+noPrice?'amber':''}"><div class="ml">Without your cost</div><div class="mv">${fromQuote+noPrice}</div><div class="ms">${noPrice?`${noPrice} with no price at all`:'valued at this year\'s quote'}</div></div>
+    </div>
+    <div class="card">
+      <div class="ch"><div><div class="ct">Carry-in — on hand at the start of ${chemEsc(yr)}</div>
+        <div class="cs">What's in your shed now from last year. The Buy list subtracts it.</div></div>
+        <button class="btn btn-p" onclick="invAdd()">+ Add product</button></div>
+      <div class="alert alert-info" style="margin-bottom:10px;font-size:11px">
+        Enter the count in any unit (gal, qt, lb, oz); it's matched to the product's quote unit. <b>$/unit</b> is what you paid for it; leave it blank to value it at this year's quote.
+        Carry-in can't be returned, so it gets used first.</div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Product</th><th class="tr">Quantity</th><th>Unit</th><th class="tr">$/unit</th><th class="tr">Value</th><th>Location / notes</th><th></th></tr></thead>
+        <tbody>${rows||`<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:20px">Nothing entered yet. Click <b>+ Add product</b> for each product left over.</td></tr>`}</tbody>
+        ${rows?`<tfoot><tr style="font-weight:700"><td colspan="4">Total</td><td class="tr">${cpMoney(value,0)}</td><td colspan="2"></td></tr></tfoot>`:''}</table></div>
+    </div>
+    <div id="inv-cov"></div>`;
+  invCoverageRender(document.getElementById('inv-cov'));
+}
+function invAdd(){if(!S.inventory)S.inventory=[];S.inventory.push({id:cpNewId('inv'),product:'',qty:'',unit:'GAL',cost:'',notes:''});save();renderInputsPage();}
+function invDel(id){const i=(S.inventory||[]).find(x=>x.id===id);if(!i)return;
+  if((i.product||+i.qty)&&!confirm(`Remove ${i.product||'this line'} from inventory?`))return;
+  S.inventory=S.inventory.filter(x=>x.id!==id);save();renderInputsPage();}
+function invSet(id,k,v){
+  const i=(S.inventory||[]).find(x=>x.id===id);if(!i)return;
+  if(k==='qty')v=v===''?'':Math.max(0,+v||0);
+  if(k==='cost')v=v===''?'':Math.max(0,+v||0);
+  if(k==='product'){v=String(v||'').trim();
+    // set the unit from the product's quote the first time a product is picked
+    if(!i.product||!+i.qty){const q=cpQuotes(v)[0];if(q&&q.unit)i.unit=String(q.unit).toUpperCase();else if(cpForm(v)==='dry')i.unit='LB';}}
+  i[k]=v;save();renderInputsPage();
+}
+// Plan coverage for every input (seed and fertilizer too), by product name in the plan's unit.
+function invCoverageRender(cont){
+  if(!cont)return;
   const needs={};
   (S.fields||[]).forEach(field=>{               // this crop year only
     getFieldPlan(field.id).forEach(li=>{
@@ -8393,31 +8549,28 @@ function renderInputsInventory(cont){
     </tr>`;
   });
   if(!rows) rows=`<tr><td colspan="6" style="text-align:center;color:var(--g400);padding:24px">No products found in your application plans.</td></tr>`;
+  const open=!!window._invCov;
   cont.innerHTML=`
-    <div class="mg" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
-      <div class="mc"><div class="ml">Products tracked</div><div class="mv">${totalProds}</div></div>
-      <div class="mc green"><div class="ml">Fully covered</div><div class="mv">${covered}</div></div>
-      <div class="mc ${totalProds-covered>0?'amber':''}"><div class="ml">Shortfalls</div><div class="mv">${totalProds-covered}</div></div>
-    </div>
     <div class="card">
-      <div class="ch"><div class="ct">Inventory vs. plan</div><div class="cs">Enter on-hand quantities — coverage calculates from your app plans automatically</div></div>
-      <div class="table-scroll"><table>
+      <div class="ch"><div><div class="ct">Plan coverage — all inputs</div><div class="cs">Every product in this year's field plans (seed and fertilizer too) vs. what's on hand, by product name · ${covered} of ${totalProds} covered</div></div>
+        <button class="btn btn-o btn-s" onclick="window._invCov=${open?'false':'true'};renderInputsPage()">${open?'Hide':'Show'}</button></div>
+      ${open?`<div class="table-scroll"><table>
         <thead><tr><th>Product</th><th style="text-align:right">Plan need</th><th style="text-align:right">On hand</th><th>Coverage</th><th>Status</th><th>Location / notes</th></tr></thead>
         <tbody>${rows}</tbody>
-      </table></div>
+      </table></div>`:''}
     </div>`;
 }
 function invUpdate(product,qty,unit){
   if(!S.inventory) S.inventory=[];
   const e=S.inventory.find(i=>i.product===product);
-  if(e){e.qty=parseFloat(qty)||0;}else{S.inventory.push({product,qty:parseFloat(qty)||0,unit,notes:''});}
-  save();
+  if(e){e.qty=parseFloat(qty)||0;}else{S.inventory.push({id:cpNewId('inv'),product,qty:parseFloat(qty)||0,unit,cost:'',notes:''});}
+  save();renderInputsPage();
 }
 function invUpdateNotes(product,notes){
   if(!S.inventory) S.inventory=[];
   const e=S.inventory.find(i=>i.product===product);
-  if(e){e.notes=notes;}else{S.inventory.push({product,qty:0,unit:'OZ',notes});}
-  save();
+  if(e){e.notes=notes;}else{S.inventory.push({id:cpNewId('inv'),product,qty:0,unit:'OZ',cost:'',notes});}
+  save();renderInputsPage();
 }
 
 function renderCropTracker(){
