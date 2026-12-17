@@ -6548,6 +6548,9 @@ function chemAiPerUnit(lbl,unit){
   return out.some(a=>a.lb>0)?out:null;
 }
 function chemRebateHits(r,p){
+  // a quote with programs already in the price never gets rebates taken off again
+  const q=p.programsIncluded!=null?p:(S.products||[]).find(x=>chemNorm(x.name)===chemNorm(p.name)&&chemNorm(x.vendor)===chemNorm(p.vendor));
+  if(q&&q.programsIncluded)return false;
   if(r.vendor&&chemNorm(r.vendor)!==chemNorm(p.vendor))return false;
   const list=String(r.products||'').split(',').map(chemNorm).filter(Boolean);
   return list.length?list.includes(chemNorm(p.name)):!!r.vendor;   // blank product list = everything from that vendor
@@ -6644,7 +6647,7 @@ function renderInputsRegistry(cont){
         <select class="fi" style="font-size:11px;padding:1px 2px;width:58px" onchange="regEditSelect('${p.id}','unit',this.value)">
         ${['GAL','QT','LB','OZ','TON','BAG','UNIT','SEED','ACRES'].map(u=>`<option ${(p.unit||'GAL')===u?'selected':''}>${u}</option>`).join('')}</select></td>
       <td class="tr" style="white-space:nowrap" title="${chemEsc(n.notes.join(' · ')||'No discounts or rebates')}">${n.notes.length?`<b style="color:var(--gm)">$${n.net.toFixed(2)}</b><div style="font-size:10px;color:var(--gm)">−${((1-n.net/(+p.price||1))*100).toFixed(1)}%</div>`:`$${n.net.toFixed(2)}`}
-        <div><span class="ie" style="font-size:10px;color:var(--g400)" onclick="chemTermsModal('${p.id}')">${(+p.prepayPct||0)+(+p.earlyPayPct||0)?'terms':'＋ terms'}</span></div></td>
+        ${p.programsIncluded?`<div style="font-size:10px;color:var(--gm)" title="The dealer's price already has the programs in it, so no rebates are taken off">programs in price</div>`:''}<div><span class="ie" style="font-size:10px;color:var(--g400)" onclick="chemTermsModal('${p.id}')">${(+p.prepayPct||0)+(+p.earlyPayPct||0)||p.programsIncluded?'terms':'＋ terms'}</span></div></td>
       <td>${ru?`<select class="fi" style="font-size:11px;padding:2px 4px;width:62px" onchange="regEditSelect('${p.id}','purchUnit',+this.value)" title="Unit your rate is written in">
           ${ru.map(([l,v])=>`<option value="${v}" ${(+p.purchUnit||0)===v?'selected':''}>${l}</option>`).join('')}${ru.some(([,v])=>v===(+p.purchUnit||0))?'':`<option selected value="${+p.purchUnit||1}">${+p.purchUnit||1}/unit</option>`}</select>`
         :`<span class="ie" onclick="regEditCell('${p.id}','purchUnit',this,'number')" title="Rate units per priced unit">${p.purchUnit||1}</span>`}</td>
@@ -6681,6 +6684,7 @@ function renderInputsRegistry(cont){
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-o" onclick="regImportFromAppPlans()">📥 Import from app plans</button>
           <button class="btn btn-o" onclick="regAddNew()">+ Add product</button>
+          <button class="btn btn-o" onclick="impModal('quote')" title="Paste the block Claude made from a dealer's quote">🤖 Import from Claude</button>
           <button class="btn btn-p" onclick="chemQuoteModal()">📝 Enter a quote</button>
         </div>
       </div>
@@ -6770,6 +6774,7 @@ function chemTermsModal(pid){
   openModal(`<div class="fr fr2">
       <div class="fg"><label class="fl">Prepay discount %</label><input class="fi" id="chemt-pre" type="number" step="any" value="${+p.prepayPct||''}"></div>
       <div class="fg"><label class="fl">Early-pay / cash discount %</label><input class="fi" id="chemt-early" type="number" step="any" value="${+p.earlyPayPct||''}"></div></div>
+    <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin:6px 0"><input type="checkbox" id="chemt-prog" ${p.programsIncluded?'checked':''}> Programs are already in this price (the dealer's best price) — don't take rebates off it</label>
     <div style="font-size:11px;color:var(--g400)">Company rebate programs (per gallon, % of purchase, per acre) go in <b>Rebates & pricing programs</b> below the table.</div>
     <button class="btn btn-p" style="margin-top:10px" onclick="chemTermsSave('${pid}')">Save</button>`,`Pricing terms — ${chemEsc(p.name)} / ${chemEsc(p.vendor||'')}`);
 }
@@ -6777,6 +6782,7 @@ function chemTermsSave(pid){
   const p=(S.products||[]).find(x=>x.id===pid); if(!p)return;
   p.prepayPct=parseFloat(document.getElementById('chemt-pre').value)||0;
   p.earlyPayPct=parseFloat(document.getElementById('chemt-early').value)||0;
+  p.programsIncluded=!!document.getElementById('chemt-prog')?.checked;
   const r=p.selected?chemResync([p]):null;
   if(r&&r.lines)regMsg(`Net price updated on ${r.lines} planned application line${r.lines===1?'':'s'} (${r.fields} field${r.fields===1?'':'s'}).`);
   save(); closeModal(); renderInputsPage();
@@ -8815,7 +8821,7 @@ function renderInputsPurchases(cont){
     <div class="card">
       <div class="ch"><div><div class="ct">Purchases — ${chemEsc(yr)} crop year</div>
         <div class="cs">One entry per vendor invoice or credit memo. Click a row to open it.</div></div>
-        <div style="display:flex;gap:8px"><button class="btn btn-p" onclick="purAdd('inv')">+ Invoice</button><button class="btn btn-o" onclick="purAdd('ret')">+ Return</button></div></div>
+        <div style="display:flex;gap:8px"><button class="btn btn-o" onclick="impModal('invoice')" title="Paste the block Claude made from an invoice">🤖 Import from Claude</button><button class="btn btn-p" onclick="purAdd('inv')">+ Invoice</button><button class="btn btn-o" onclick="purAdd('ret')">+ Return</button></div></div>
       <div class="alert alert-info" style="margin-bottom:10px;font-size:11px">
         Enter each line as it's on the invoice: quantity, unit and the line $. Seed and fertilizer lines are logged too; freight and tax go on an <b>other</b> line so the total matches.
         <b>Rebates & programs</b> are estimated from the Registry's counted rebates (per-acre and flat programs are spread over the amount your field plans use); type over the estimate once you know the real amount.
@@ -9092,6 +9098,169 @@ function bsSupplies(){
     }catch(e){console.warn('supplies '+y,e);}
   });
   return out;
+}
+
+/* ════════════════════════════════════════════════════
+   IMPORT FROM CLAUDE — paste a block Claude made from a dealer's quote or invoice,
+   check the preview, apply. Nothing changes until Apply. Format: see CLAUDE-IMPORT.md.
+   Block:  FPM-IMPORT  then one JSON object or an array of them:
+     {kind:'quote', vendor, date, programsIncluded, prepayPct, earlyPayPct,
+      lines:[{product, type, price (per unit), unit, container, containerUnit, programsIncluded, check}]}
+     {kind:'invoice'|'return', vendor, num, date, total,
+      lines:[{product, type, qty, unit, amount, where:'dealer'|'shed', check}]}
+════════════════════════════════════════════════════ */
+const impKey=s=>String(s||'').toLowerCase().replace(/[®™©]/g,'').replace(/[^a-z0-9]+/g,'');
+const impToks=s=>String(s||'').toLowerCase().replace(/[®™©]/g,'').split(/[^a-z0-9.]+/).filter(t=>t&&!['herbicide','fungicide','insecticide','brand','the'].includes(t));
+// Best existing product name for a name off a quote or invoice: exact, same letters, or every word of one inside the other.
+function impMatchName(name){
+  const all=[...new Set((S.products||[]).map(p=>p.name).concat((S.fields||[]).flatMap(f=>getFieldPlan(f.id).map(r=>csStrip2nd(r.product)))).filter(Boolean))];
+  const n=chemNorm(name); let m=all.find(x=>chemNorm(x)===n); if(m)return {name:m,how:'same'};
+  const k=impKey(name); m=all.find(x=>impKey(x)===k); if(m)return {name:m,how:'spelling'};
+  const t=impToks(name);
+  const c=all.filter(x=>{const u=impToks(x);if(!u.length||!t.length)return false;const [a,b]=u.length<=t.length?[u,t]:[t,u];return a.every(w=>b.includes(w));});
+  return c.length===1?{name:c[0],how:'close'}:{name:null,how:'new',options:c};
+}
+function impMatchVendor(v){
+  const all=[...new Set((S.products||[]).map(p=>p.vendor).concat((S.purchases||[]).map(p=>p.vendor)).filter(Boolean))];
+  const cnt=n=>(S.products||[]).filter(p=>p.vendor===n).length+(S.purchases||[]).filter(p=>p.vendor===n).length;
+  const c=all.filter(x=>pcxVendorKey(x)===pcxVendorKey(v)).sort((a,b)=>cnt(b)-cnt(a));   // same dealer, spelled the way you use most
+  return c[0]||String(v||'').trim();
+}
+function impParse(text){
+  const s=String(text||''), a=s.indexOf('['), o=s.indexOf('{');
+  const start=a>=0&&(o<0||a<o)?a:o, end=Math.max(s.lastIndexOf(']'),s.lastIndexOf('}'));
+  if(start<0||end<start)throw new Error('No import block found. Paste the whole block Claude gave you, starting at FPM-IMPORT.');
+  let x; try{x=JSON.parse(s.slice(start,end+1));}catch(e){throw new Error('The block is incomplete or was changed — copy it again from Claude. ('+e.message+')');}
+  return (Array.isArray(x)?x:[x]).filter(d=>d&&typeof d==='object');
+}
+const impU=u=>{const x=String(u||'').toUpperCase().trim();return x==='LBS'?'LB':x==='GALLON'||x==='GALLONS'||x==='GALS'?'GAL':x;};
+// Build the preview model
+function impBuild(docs){
+  return docs.map((d,di)=>{
+    const kind=d.kind==='return'?'ret':d.kind==='invoice'?'inv':'quote', vendor=impMatchVendor(d.vendor);
+    const lines=(d.lines||[]).map((l,li)=>{
+      const m=impMatchName(l.product), use=true;
+      return {i:li,raw:l,name:m.name||String(l.product||'').trim(),how:m.how,options:m.options||[],use,check:l.check||''};
+    });
+    return {i:di,kind,d,vendor,lines,on:true};
+  });
+}
+function impQuoteInfo(doc,l){
+  const r=l.raw, unit=impU(r.unit)||'GAL', price=+r.price||0;
+  const ex=(S.products||[]).filter(p=>chemNorm(p.name)===chemNorm(l.name));
+  const sameV=p=>pcxVendorKey(p.vendor)===pcxVendorKey(doc.vendor), mine=ex.filter(sameV);
+  const same=mine.find(p=>String(p.unit||'').toUpperCase()===unit&&(+p.container||0)===(+r.container||0))||mine.find(p=>String(p.unit||'').toUpperCase()===unit)||null;
+  const flags=[];
+  if(!(price>0))flags.push('no price');
+  if(!r.unit)flags.push('no unit');
+  if(chemLooksDry(l.name)&&unit==='GAL')flags.push('dry product priced per gal');
+  const others=ex.filter(p=>p!==same&&!sameV(p)&&String(p.unit||'').toUpperCase()===unit&&+p.price>0).map(p=>chemNet(p).net);
+  if(others.length&&price>0){const lo=Math.min(...others),hi=Math.max(...others);
+    if(price<lo*0.7||price>hi*1.3)flags.push(`other dealers ${cpMoney(lo)}${hi!==lo?'–'+cpMoney(hi):''}`);}
+  return {unit,price,same,isNewProduct:!ex.length,flags,selNone:!ex.some(p=>p.selected)};
+}
+function impModal(kind){
+  window._impKind=kind; window._imp=null;
+  openModal(`<div class="cs" style="margin-bottom:8px">Send Claude a photo, PDF or email of the ${kind==='quote'?'dealer\'s quote':'invoice or credit memo'}. Claude gives you a block starting with <b>FPM-IMPORT</b>: paste all of it here.</div>
+    <textarea id="imp-text" class="fi" style="width:100%;height:220px;font-family:monospace;font-size:11px" placeholder="FPM-IMPORT&#10;{ ... }"></textarea>
+    <div id="imp-err" style="color:#dc2626;font-size:12px;margin-top:6px"></div>
+    <button class="btn btn-p" style="margin-top:8px" onclick="impPreview()">Preview</button>`,'Import from Claude',true);
+}
+function impPreview(){
+  const t=document.getElementById('imp-text')?.value||'';
+  try{const docs=impParse(t);if(!docs.length)throw new Error('Nothing in the block.');window._imp=impBuild(docs);}
+  catch(e){const el=document.getElementById('imp-err');if(el)el.textContent=e.message;return;}
+  impRender();
+}
+function impSet(di,li,k,v){
+  const doc=window._imp[di]; if(li<0)doc[k]=v; else doc.lines[li][k]=v;
+  if(k==='name')doc.lines[li].how=v===String(doc.lines[li].raw.product||'').trim()&&!(S.products||[]).some(p=>chemNorm(p.name)===chemNorm(v))?'new':'picked';
+  impRender();
+}
+function impRender(){
+  const docs=window._imp, q2=n=>(Math.round(n*100)/100).toLocaleString('en-US');
+  const names=[...new Set((S.products||[]).map(p=>p.name).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const nameSel=(doc,l)=>{const raw=String(l.raw.product||'').trim(), opts=[...new Set([l.name,raw,...l.options,...names])];
+    return `<select class="fi" style="width:200px;font-size:11px" onchange="impSet(${doc.i},${l.i},'name',this.value)">
+      ${opts.map(o=>`<option value="${chemEsc(o)}" ${o===l.name?'selected':''}>${chemEsc(o)}${o===raw&&!names.includes(o)?' (new)':''}</option>`).join('')}</select>
+      ${l.how==='spelling'||l.how==='close'?`<div style="font-size:10px;color:var(--g400)">sheet says “${chemEsc(raw)}”</div>`:''}`;};
+  const html=docs.map(doc=>{
+    const d=doc.d, head=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 4px">
+      <label style="font-weight:600"><input type="checkbox" ${doc.on?'checked':''} onchange="impSet(${doc.i},-1,'on',this.checked)">
+        ${doc.kind==='quote'?'Quote':doc.kind==='ret'?'Return':'Invoice'} — ${chemEsc(doc.vendor)}</label>
+      <span style="font-size:12px;color:var(--g400)">${d.date?bsFd(d.date):'no date'}${d.num?' · #'+chemEsc(d.num):''}${doc.vendor!==String(d.vendor||'').trim()?` · sheet says “${chemEsc(d.vendor)}”`:''}</span></div>`;
+    if(doc.kind==='quote'){
+      const rows=doc.lines.map(l=>{const x=impQuoteInfo(doc,l), r=l.raw, pi=r.programsIncluded!=null?!!r.programsIncluded:!!d.programsIncluded;
+        const status=x.isNewProduct?'<span class="b bb">new product</span>':!x.same?'<span class="b bg">new quote</span>':
+          Math.abs((+x.same.price||0)-x.price)<0.005?'<span class="b bx">same price</span>':
+          `<span class="b ba">${cpMoney(+x.same.price)} → ${cpMoney(x.price)}</span>`;
+        return `<tr style="${l.use&&doc.on?'':'opacity:.45'}">
+          <td class="tc"><input type="checkbox" ${l.use?'checked':''} onchange="impSet(${doc.i},${l.i},'use',this.checked)"></td>
+          <td>${nameSel(doc,l)}</td>
+          <td class="tr"><b>${cpMoney(x.price)}</b>/${chemEsc(x.unit.toLowerCase())}${pi?'<div style="font-size:10px;color:var(--gm)">programs in price</div>':''}</td>
+          <td>${r.container?`${+r.container} ${chemEsc(String(r.containerUnit||x.unit).toLowerCase())}`:'—'}</td>
+          <td>${status}${x.selNone?'<div style="font-size:10px;color:var(--g400)">will be the quote you use</div>':''}</td>
+          <td style="font-size:11px;color:#b45309">${[...x.flags,l.check].filter(Boolean).map(chemEsc).join('<br>')}</td></tr>`;}).join('');
+      return head+`<div class="table-scroll"><table><thead><tr><th></th><th>Product</th><th class="tr">Price</th><th>Container</th><th>What happens</th><th>Check</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+    }
+    const sum=doc.lines.filter(l=>l.use).reduce((s,l)=>s+(+l.raw.amount||0),0), tot=d.total!=null&&d.total!==''?+d.total:null;
+    const dup=(S.purchases||[]).find(p=>chemNorm(p.vendor)===chemNorm(doc.vendor)&&d.num&&String(p.num||'').trim()===String(d.num).trim());
+    const rows=doc.lines.map(l=>{const r=l.raw;return `<tr style="${l.use&&doc.on?'':'opacity:.45'}">
+      <td class="tc"><input type="checkbox" ${l.use?'checked':''} onchange="impSet(${doc.i},${l.i},'use',this.checked)"></td>
+      <td>${nameSel(doc,l)}</td>
+      <td style="font-size:11px">${chemEsc(r.type||purType(l.name)||'')}</td>
+      <td class="tr">${r.qty!=null&&r.qty!==''?q2(+r.qty)+' '+chemEsc(String(impU(r.unit)).toLowerCase()):'—'}</td>
+      <td class="tr">${cpMoney(+r.amount||0)}</td>
+      <td style="font-size:11px">${r.where==='shed'?'In my shed':String(r.type||'').toUpperCase()==='OTHER'?'':'At dealer'}</td>
+      <td style="font-size:11px;color:#b45309">${chemEsc(l.check)}</td></tr>`;}).join('');
+    return head+(dup?`<div class="alert alert-warn" style="font-size:11px;margin:4px 0">#${chemEsc(d.num)} from ${chemEsc(doc.vendor)} is already on the Purchases tab — importing adds it again. Untick it if it's the same invoice.</div>`:'')+
+      `<div class="table-scroll"><table><thead><tr><th></th><th>Product</th><th>Type</th><th class="tr">Qty</th><th class="tr">$</th><th>Where</th><th>Check</th></tr></thead><tbody>${rows}</tbody>
+      <tfoot><tr style="font-weight:700"><td colspan="4">Lines add up to</td><td class="tr">${cpMoney(sum)}</td><td colspan="2" style="font-size:11px;color:${tot!=null&&Math.abs(tot-sum)>0.5?'#dc2626':'var(--gm)'}">${tot!=null?(Math.abs(tot-sum)>0.5?`⚠ invoice total ${cpMoney(tot)}`:'✓ matches the invoice total'):''}</td></tr></tfoot></table></div>`;
+  }).join('');
+  openModal(`<div class="cs">Check each line against the paper copy. Product names are matched to ones you already have; pick another from the list if a match is wrong. Nothing is saved until you press Apply.</div>
+    ${html}
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-o" onclick="impModal(window._impKind)">← Paste again</button><button class="btn btn-p" onclick="impApply()">Apply</button></div>`,'Import from Claude — preview',true);
+}
+function impApply(){
+  const docs=(window._imp||[]).filter(d=>d.on); if(!docs.length){closeModal();return;}
+  if(docs.some(d=>d.kind!=='quote')&&purIsClosed()){alert(`${S.settings?.year} is closed. Reopen it on the Inventory tab to add invoices.`);return;}
+  if(!S.products)S.products=[];
+  let qAdd=0,qUpd=0,inv=0; const touched=[];
+  docs.forEach(doc=>{
+    const d=doc.d, date=String(d.date||new Date().toISOString().slice(0,10)).slice(0,10);
+    if(doc.kind==='quote'){
+      doc.lines.filter(l=>l.use&&String(l.name).trim()).forEach(l=>{
+        const x=impQuoteInfo(doc,l), r=l.raw; if(!(x.price>0))return;
+        let p=x.same;
+        if(!p){
+          const prev=(S.products||[]).find(q=>chemNorm(q.name)===chemNorm(l.name)), ru=chemRateUnits(x.unit);
+          p={id:'p'+Date.now()+Math.random().toString(36).slice(2,6),name:prev?prev.name:l.name,type:r.type||(prev&&prev.type)||'CHEM HERB',vendor:doc.vendor,unit:x.unit,
+            purchUnit:prev&&String(prev.unit).toUpperCase()===x.unit?prev.purchUnit:(ru?ru[0][1]:1),season:S.settings?.year||'',ai:'',notes:'',selected:false};
+          S.products.push(p); qAdd++;
+        } else qUpd++;
+        Object.assign(p,{price:Math.round(x.price*10000)/10000,unit:x.unit,quoteDate:date,
+          programsIncluded:r.programsIncluded!=null?!!r.programsIncluded:!!d.programsIncluded,
+          prepayPct:+d.prepayPct||+r.prepayPct||0,earlyPayPct:+d.earlyPayPct||+r.earlyPayPct||0});
+        if(r.type)p.type=r.type;
+        if(+r.container>0){p.container=+r.container;p.containerUnit=impU(r.containerUnit)||x.unit;}
+        if(r.check)p.notes=String(p.notes||'').replace(/\s*\[check:.*?\]/,'')+` [check: ${r.check}]`;
+        if(x.selNone)p.selected=true;
+        touched.push(p.name);
+      });
+    } else {
+      const lines=doc.lines.filter(l=>l.use).map(l=>{const r=l.raw, type=String(r.type||'').toUpperCase()||purType(l.name)||'';
+        return {id:cpNewId('pl'),product:l.name,type,qty:r.qty===''||r.qty==null?'':+r.qty,unit:impU(r.unit)||'UNIT',amt:+r.amount||0,
+          loc:r.where==='shed'?'shed':'dealer',rebate:''};});
+      purList().push({id:cpNewId('pur'),kind:doc.kind,vendor:doc.vendor,num:String(d.num||''),date,keyed:false,
+        notes:d.notes?String(d.notes):'From Claude import',lines});
+      inv++;
+    }
+  });
+  const r=touched.length?chemResync(touched):{lines:0};
+  const n=purReprice();
+  cpMsg([qAdd+qUpd?`Quotes: ${qAdd} new, ${qUpd} updated.`:'',inv?`${inv} invoice${inv===1?'':'s'} added to Purchases.`:'',
+    (r.lines||n)?`Field plan prices updated on ${Math.max(r.lines||0,n)} line${Math.max(r.lines||0,n)===1?'':'s'}.`:''].filter(Boolean).join(' '));
+  window._imp=null; save(); closeModal(); renderInputsPage();
 }
 function renderCropTracker(){
   const ctMain=document.getElementById('ct-main');
