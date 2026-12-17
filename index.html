@@ -1429,7 +1429,7 @@ let _appLoaded=false;     // true after first cloud load — prevents token-refr
    edits write straight through into S.years. Shared-across-years data (appPlans —
    already keyed field_year, contracts — already carry .year, loans, equipment,
    glCodes, appCategories) stays at the top level. */
-const PER_YEAR_KEYS=['settings','fields','budgets','overhead','products','inputPlans','inventory','cropTracker','profitWatch','mtm','chemRebates','chemPrograms','chemScenarios'];
+const PER_YEAR_KEYS=['settings','fields','budgets','overhead','products','inputPlans','inventory','purchases','cropTracker','profitWatch','mtm','chemRebates','chemPrograms','chemScenarios'];
 let _preMigrationBackupDone=false;
 
 // Fresh, self-contained per-year skeleton. Pure — does not read S.
@@ -1438,7 +1438,7 @@ function blankYearRaw(yr,farmName){
   s.year=String(yr); s._setupComplete=true;
   if(farmName) s.farmName=farmName;
   return {
-    settings:s, fields:[], budgets:[], overhead:[], products:[], inputPlans:[], inventory:[], chemRebates:[], chemPrograms:[], chemScenarios:[],
+    settings:s, fields:[], budgets:[], overhead:[], products:[], inputPlans:[], inventory:[], purchases:[], chemRebates:[], chemPrograms:[], chemScenarios:[],
     cropTracker:{plantDates:{},weatherLog:[],sprayLog:{}},
     profitWatch:JSON.parse(JSON.stringify(DEFAULTS.profitWatch)),
     mtm:JSON.parse(JSON.stringify(DEFAULTS.mtm))
@@ -1606,6 +1606,7 @@ function seedYearFrom(src,dest){
   clone.settings._setupComplete=true;
   clone.cropTracker={plantDates:{},weatherLog:[],sprayLog:{}}; // actuals start empty
   clone.inventory=[];
+  clone.purchases=[];   // invoices belong to their own crop year
   S.years[dest]=clone;
   // Application plans live at the top level keyed field_year — copy per field,
   // clearing the applied flag and applied date so the new year reads as all-planned.
@@ -6458,13 +6459,14 @@ function renderInputsPage(){
   if(!tbr||!cont)return;
   if(!window._inputsTab) window._inputsTab='registry';
   const cur=window._inputsTab;
-  const tabs=[['registry','Registry'],['programs','Programs'],['scenarios','Compare scenarios'],['buy','Buy list'],['summary','Purchase Summary'],['inventory','Inventory']];
+  const tabs=[['registry','Registry'],['programs','Programs'],['scenarios','Compare scenarios'],['buy','Buy list'],['purchases','Purchases'],['summary','Purchase Summary'],['inventory','Inventory']];
   if((S.inputPlans||[]).length||cur==='plans') tabs.push(['plans','Old plan builder']);
   tbr.innerHTML=tabs.map(([k,l])=>`<button class="btn ${cur===k?'btn-p':'btn-o'}" onclick="window._inputsTab='${k}';renderInputsPage()">${l}</button>`).join('');
   if(cur==='registry') renderInputsRegistry(cont);
   else if(cur==='programs') renderInputsPrograms(cont);
   else if(cur==='scenarios') renderInputsScenarios(cont);
   else if(cur==='buy') renderInputsBuy(cont);
+  else if(cur==='purchases') renderInputsPurchases(cont);
   else if(cur==='plans') renderInputsPlans(cont);
   else if(cur==='summary') renderInputsSummary(cont);
   else if(cur==='inventory') renderInputsInventory(cont);
@@ -8258,10 +8260,13 @@ function buyNeeds(sc){
 }
 function buyList(sc){
   // on hand in gallons (liquid) or lb (dry), so a carry-in counted in qt or oz still matches a need priced per gal or lb
-  const onHand={};(S.inventory||[]).forEach(i=>{const b=invBase(i.product,+i.qty||0,i.unit);onHand[b.k]=(onHand[b.k]||0)+b.amt;});
+  // Have = carry-in + bought − returned − applied (Purchases tab). Carry-in is used first, so it's what applied comes out of.
+  const carry={}, bought={};
+  purCalc().stats.forEach(e=>{const c=Math.max(0,e.carryQty-e.applied);carry[e.k]=c;bought[e.k]=Math.max(0,e.onHand-c);});
   const rows=buyNeeds(sc).sort((a,b)=>a.vendor.localeCompare(b.vendor)||a.name.localeCompare(b.name)).map(n=>{
-    const b=invBase(n.name,1,n.unit), hk=b.k, have=Math.min((onHand[hk]||0)/b.amt,n.qty);
-    if(onHand[hk])onHand[hk]-=have*b.amt;                 // same product from two vendors: count on-hand once
+    const b=invBase(n.name,1,n.unit), hk=b.k;
+    const hc=Math.min((carry[hk]||0)/b.amt,n.qty), hb=Math.min((bought[hk]||0)/b.amt,n.qty-hc), have=hc+hb;
+    if(carry[hk])carry[hk]-=hc*b.amt; if(bought[hk])bought[hk]-=hb*b.amt;   // same product from two vendors: count it once
     const toBuy=Math.max(0,n.qty-have), q=n.q;
     let cont=0, contTxt='';
     if(q&&+q.container>0){
@@ -8272,7 +8277,7 @@ function buyList(sc){
     }
     const containers=cont&&toBuy>0?Math.ceil(toBuy/cont-1e-9):0;
     const buyQty=cont?containers*cont:toBuy, net=q?chemNet(q).net:0;
-    return {...n,have,toBuy,cont,contTxt,containers,buyQty,net,cost:buyQty*net};
+    return {...n,have,carry:hc,bought:hb,toBuy,cont,contTxt,containers,buyQty,net,cost:buyQty*net};
   });
   return rows;
 }
@@ -8285,11 +8290,12 @@ function renderInputsBuy(cont){
   let total=0;
   const blocks=Object.entries(byV).map(([v,rs])=>{
     const sub=rs.reduce((s,r)=>s+r.cost,0); total+=sub;
-    return `<tr><td colspan="8" style="background:var(--g50);font-weight:600">${chemEsc(v)}</td><td class="tr" style="background:var(--g50);font-weight:600">${cpMoney(sub,0)}</td></tr>`+
+    return `<tr><td colspan="9" style="background:var(--g50);font-weight:600">${chemEsc(v)}</td><td class="tr" style="background:var(--g50);font-weight:600">${cpMoney(sub,0)}</td></tr>`+
       rs.map(r=>`<tr style="${r.toBuy<=0?'color:var(--g400)':''}">
         <td>${chemEsc(r.name)}</td>
         <td class="tr">${q2(r.qty)} ${r.unit.toLowerCase()}</td>
-        <td class="tr">${r.have?q2(r.have)+' '+r.unit.toLowerCase():'—'}</td>
+        <td class="tr">${r.carry>1e-9?q2(r.carry)+' '+r.unit.toLowerCase():'—'}</td>
+        <td class="tr">${r.bought>1e-9?q2(r.bought)+' '+r.unit.toLowerCase():'—'}</td>
         <td class="tr"><b>${r.toBuy>0?q2(r.toBuy)+' '+r.unit.toLowerCase():'covered'}</b></td>
         <td>${r.contTxt||`<span style="font-size:11px;color:#b45309">${r.q?'add container size':'no quote'}</span>`}</td>
         <td class="tr">${r.containers?`<b>${r.containers}</b>`:'—'}</td>
@@ -8300,7 +8306,7 @@ function renderInputsBuy(cont){
   cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
     <div class="card">
       <div class="ch"><div><div class="ct">Buy list — ${chemEsc(S.settings?.year||'')}</div>
-        <div class="cs">Herbicide, fungicide, insecticide and adjuvants, after what's on hand (Inventory tab), rounded up to whole containers</div></div>
+        <div class="cs">Herbicide, fungicide, insecticide and adjuvants, after carry-in (Inventory tab) and what you've bought (Purchases tab), rounded up to whole containers</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <select class="fi" style="width:240px" onchange="window._buySrc=this.value;renderInputsPage()">
             <option value="">Field plans (planned lines, not yet applied)</option>
@@ -8308,10 +8314,10 @@ function renderInputsBuy(cont){
           <button class="btn btn-o" onclick="buyPrint()">🖨 Print</button></div></div>
       ${sc?`<div class="alert alert-info" style="font-size:11px;margin-bottom:8px">Showing what <b>${chemEsc(sc.name)}</b> would need. Fields not in its programs use their current plans.</div>`:''}
       <div class="table-scroll"><table>
-        <thead><tr><th>Product</th><th class="tr">Need</th><th class="tr">On hand</th><th class="tr">To buy</th><th>Container</th><th class="tr">Containers</th><th class="tr">Buy qty</th><th class="tr">Net price</th><th class="tr">Est. $</th></tr></thead>
-        <tbody>${blocks||'<tr><td colspan="9" style="text-align:center;color:var(--g400);padding:20px">Nothing planned.</td></tr>'}
-          ${blocks?`<tr style="font-weight:700"><td colspan="8">Total</td><td class="tr">${cpMoney(total,0)}</td></tr>`:''}</tbody></table></div>
-      <div style="font-size:11px;color:var(--g400);margin-top:8px">On hand is entered on the Inventory tab. Container sizes come from each product's quote in the Registry.</div>
+        <thead><tr><th>Product</th><th class="tr">Need</th><th class="tr" title="Carry-in still on hand">Carry-in</th><th class="tr" title="Bought on the Purchases tab, less returns, still on hand">Bought</th><th class="tr">To buy</th><th>Container</th><th class="tr">Containers</th><th class="tr">Buy qty</th><th class="tr">Net price</th><th class="tr">Est. $</th></tr></thead>
+        <tbody>${blocks||'<tr><td colspan="10" style="text-align:center;color:var(--g400);padding:20px">Nothing planned.</td></tr>'}
+          ${blocks?`<tr style="font-weight:700"><td colspan="9">Total</td><td class="tr">${cpMoney(total,0)}</td></tr>`:''}</tbody></table></div>
+      <div style="font-size:11px;color:var(--g400);margin-top:8px">Carry-in is entered on the Inventory tab and bought product on the Purchases tab (less returns and anything already applied). Container sizes come from each product's quote in the Registry.</div>
     </div>`;
 }
 
@@ -8367,7 +8373,7 @@ function buyPrintTable(sc){
       html+=`<tr class="sec"><td colspan="5">${chemEsc(v)}</td><td class="tr">${cpMoney(sub,0)}</td></tr>`;}
     html+=`<tr><td>${chemEsc(r.name)}</td><td class="tr">${q2(r.qty)} ${r.unit.toLowerCase()}</td><td class="tr">${r.have?q2(r.have):''}</td>
       <td class="tr"><b>${r.toBuy>0?q2(r.toBuy)+' '+r.unit.toLowerCase():'covered'}</b></td><td>${r.containers?`${r.containers} × ${chemEsc(r.contTxt)}`:''}</td><td class="tr">${r.cost?cpMoney(r.cost,0):''}</td></tr>`;});
-  return `<table><thead><tr><th>Product</th><th class="tr">Need</th><th class="tr">On hand</th><th class="tr">To buy</th><th>Containers</th><th class="tr">Est. $</th></tr></thead>
+  return `<table><thead><tr><th>Product</th><th class="tr">Need</th><th class="tr">Have (carry-in + bought)</th><th class="tr">To buy</th><th>Containers</th><th class="tr">Est. $</th></tr></thead>
     <tbody>${html}<tr class="tot"><td colspan="5">Total</td><td class="tr">${cpMoney(total,0)}</td></tr></tbody></table>`;
 }
 function buyPrint(){
@@ -8498,6 +8504,7 @@ function renderInputsInventory(cont){
         <tbody>${rows||`<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:20px">Nothing entered yet. Click <b>+ Add product</b> for each product left over.</td></tr>`}</tbody>
         ${rows?`<tfoot><tr style="font-weight:700"><td colspan="4">Total</td><td class="tr">${cpMoney(value,0)}</td><td colspan="2"></td></tr></tfoot>`:''}</table></div>
     </div>
+    ${purOnHandHtml(purCalc())}
     <div id="inv-cov"></div>`;
   invCoverageRender(document.getElementById('inv-cov'));
 }
@@ -8571,6 +8578,301 @@ function invUpdateNotes(product,notes){
   const e=S.inventory.find(i=>i.product===product);
   if(e){e.notes=notes;}else{S.inventory.push({id:cpNewId('inv'),product,qty:0,unit:'OZ',cost:'',notes});}
   save();renderInputsPage();
+}
+
+/* ════════════════════════════════════════════════════
+   PURCHASE LOG — invoices and returns for the crop year (S.purchases, per year)
+   {id, kind:'inv'|'ret', vendor, num, date, keyed, notes,
+    lines:[{id, product, type, qty, unit, amt ($ on the invoice / credit), loc:'dealer'|'shed', rebate ('' = estimate)}]}
+   • Invoice $ is what you pay (prepay discount already off). Rebates & programs from the Registry lower cost:
+     % and $/unit by line; per-acre and flat programs: this year's total spread per gal/lb the field plans use.
+   • A return line with $ blank is credited at this year's average paid price; the rebate on it is lost.
+   • Lines typed OTHER (freight, tax, misc) count in the invoice total but not in inventory.
+════════════════════════════════════════════════════ */
+const PUR_UNITS=['GAL','QT','PT','LB','OZ','TON','BAG','UNIT','SEED','ACRES'];
+function purList(){if(!S.purchases)S.purchases=[];return S.purchases;}
+function purType(name){const q=cpQuotes(name)[0];if(q&&q.type)return q.type;
+  const n=chemNorm(name);for(const f of (S.fields||[]))for(const r of getFieldPlan(f.id))if(chemNorm(csStrip2nd(r.product))===n&&REG_TYPES.includes(r.category))return r.category;   // no quote: type from the field plans
+  return '';}
+function purTracked(l){return !!String(l.product||'').trim()&&l.type!=='OTHER';}
+function purQuote(name,vendor){const qs=cpQuotes(name);return qs.find(x=>chemNorm(x.vendor)===chemNorm(vendor))||qs.find(x=>x.selected)||qs[0]||null;}
+// Line quantity expressed in another unit (for $/unit rebates priced per the quote's unit)
+function purQtyIn(l,unit){
+  const q=+l.qty||0, u=String(unit||'').toUpperCase(), lu=String(l.unit||'').toUpperCase();
+  if(!u||u===lu)return q;
+  const f=cpForm(l.product), a=chemUnitAmount(lu,f), b=chemUnitAmount(u,f);
+  return a&&b?q*a/b:q;
+}
+function purBaseUnit(k){const s=String(k).split('|').pop();return s==='liquid'?'gal':s==='dry'?'lb':s.toLowerCase();}
+function purRebEst(P){
+  const est=new Map(), hits=[], all=(S.chemRebates||[]).filter(r=>r.counted);
+  P.filter(v=>v.kind!=='ret').forEach(inv=>(inv.lines||[]).forEach(l=>{
+    if(!String(l.product||'').trim())return;
+    const p={name:l.product,vendor:inv.vendor}; let x=0;
+    all.forEach(r=>{
+      if(!chemRebateHits(r,p))return;
+      if(r.kind==='pct')x+=(+l.amt||0)*(+r.amount||0)/100;
+      else if(r.kind==='perUnit'){const q=purQuote(l.product,inv.vendor);x+=(+r.amount||0)*purQtyIn(l,q?q.unit:l.unit);}
+      else if(r.kind==='perAcre'||r.kind==='flat')hits.push({r,l});
+    });
+    est.set(l.id,x);
+  }));
+  const prog=all.filter(r=>r.kind==='perAcre'||r.kind==='flat');
+  if(prog.length){
+    const tot={};
+    try{csRebates((S.fields||[]).map(f=>csFieldChem(f,null))).list.forEach(x=>{tot[x.r.id]=x.total;});}catch(e){console.warn('rebate totals',e);}
+    // Spread by quantity against what the field plans use, so buying part of it now doesn't take the whole year's program.
+    prog.forEach(r=>{
+      const hs=hits.filter(h=>h.r===r); if(!hs.length)return;
+      const T=tot[r.id]!=null?tot[r.id]:(r.kind==='flat'?+r.amount||0:0); if(!T)return;
+      const plan={};
+      (S.fields||[]).forEach(f=>getFieldPlan(f.id).forEach(row=>{
+        if(!CS_CHEM_CATS.includes(row.category))return;
+        const name=csStrip2nd(row.product); if(!chemRebateHits(r,{name,vendor:row.vendor}))return;
+        const b=invBase(name,1,row.uom||'GAL'); plan[b.k]=(plan[b.k]||0)+calcRowUnits(row,f.acres)*b.amt;
+      }));
+      const planQty=Object.values(plan).reduce((s,x)=>s+x,0);
+      if(planQty>0){
+        let left=T;
+        hs.forEach(h=>{const b=invBase(h.l.product,+h.l.qty||0,h.l.unit), x=Math.min(left,T*b.amt/planQty);left-=x;
+          est.set(h.l.id,(est.get(h.l.id)||0)+x);});
+      } else {
+        const sum=hs.reduce((s,h)=>s+(+h.l.amt||0),0);
+        if(sum>0)hs.forEach(h=>est.set(h.l.id,(est.get(h.l.id)||0)+T*(+h.l.amt||0)/sum));
+      }
+    });
+  }
+  return est;
+}
+// Everything per product: carry-in, bought, returned, applied, on hand, where it is, weighted average cost.
+function purCalc(){
+  const P=purList(), stats=new Map(), amt=new Map(), reb=new Map(), est=purRebEst(P);
+  const st=(name,unit)=>{const b=invBase(name,1,unit);let e=stats.get(b.k);
+    if(!e){e={k:b.k,name:String(name).trim(),type:purType(name),u:purBaseUnit(b.k),carryQty:0,carryVal:0,carryNoCost:false,
+      qty:0,gross:0,reb:0,retQty:0,retCredit:0,retReb:0,applied:0,dealer:0};stats.set(b.k,e);}
+    return {e,per:b.amt};};
+  (S.inventory||[]).forEach(i=>{
+    if(!String(i.product||'').trim()||!(+i.qty>0))return;
+    const {e,per}=st(i.product,i.unit), c=invCost(i);
+    e.carryQty+=(+i.qty)*per; if(c!=null)e.carryVal+=(+i.qty)*c; else e.carryNoCost=true;
+  });
+  P.filter(v=>v.kind!=='ret').forEach(inv=>(inv.lines||[]).forEach(l=>{
+    const a=+l.amt||0, r=l.rebate!==''&&l.rebate!=null&&!isNaN(+l.rebate)?+l.rebate:(est.get(l.id)||0);
+    amt.set(l.id,a); reb.set(l.id,r);
+    if(!purTracked(l))return;
+    const {e,per}=st(l.product,l.unit), q=(+l.qty||0)*per;
+    e.qty+=q; e.gross+=a; e.reb+=r; if(l.loc==='dealer')e.dealer+=q;
+  }));
+  P.filter(v=>v.kind==='ret').forEach(inv=>(inv.lines||[]).forEach(l=>{
+    if(!purTracked(l)){amt.set(l.id,+l.amt||0);reb.set(l.id,0);return;}
+    const {e,per}=st(l.product,l.unit), q=(+l.qty||0)*per;
+    const gp=e.qty?e.gross/e.qty:0, rp=e.qty?e.reb/e.qty:0;
+    const credit=l.amt!==''&&l.amt!=null&&!isNaN(+l.amt)?+l.amt:q*gp;
+    amt.set(l.id,credit); reb.set(l.id,-q*rp);
+    e.retQty+=q; e.retCredit+=credit; e.retReb+=q*rp; if(l.loc==='dealer')e.dealer-=q;
+  }));
+  (S.fields||[]).forEach(f=>getFieldPlan(f.id).forEach(r=>{
+    if(!r.isActual)return;
+    const b=invBase(csStrip2nd(r.product),1,r.uom||'GAL'), e=stats.get(b.k);
+    if(e)e.applied+=calcRowUnits(r,f.acres)*b.amt;
+  }));
+  stats.forEach(e=>{
+    const net=e.gross-e.reb, perNet=e.qty?net/e.qty:0;
+    e.have=e.carryQty+e.qty-e.retQty; e.onHand=e.have-e.applied;
+    const cost=e.carryVal+net-e.retQty*perNet;
+    e.avg=e.have>1e-9?cost/e.have:(perNet||(e.carryQty?e.carryVal/e.carryQty:0));
+    e.value=Math.max(0,e.onHand)*e.avg; e.atDealer=Math.max(0,Math.min(e.dealer,e.onHand));
+  });
+  const invTot=inv=>(inv.lines||[]).reduce((s,l)=>s+(amt.get(l.id)||0),0);
+  const invReb=inv=>(inv.lines||[]).reduce((s,l)=>s+(reb.get(l.id)||0),0);
+  return {P,stats,amt,reb,est,invTot,invReb};
+}
+// Each invoice should be one check in PCMARS for the full amount: same vendor, same $, within ~5 months.
+function purPcxMatch(C){
+  if(!_pcxLoaded||!PCX)return null;
+  const g=new Map();
+  (PCX.rows||[]).forEach(r=>{
+    const k=r.d+'|'+(r.chk||'')+'|'+pcxVendorKey(r.v);
+    const e=g.get(k)||{d:r.d,chk:r.chk||'',v:r.v,vk:pcxVendorKey(r.v),amt:0};
+    e.amt+=pcxCost(r); g.set(k,e);
+  });
+  const groups=[...g.values()], used=new Set(), out=new Map();
+  const last=(PCX.files||[]).reduce((m,f)=>f.to>m?f.to:m,'');
+  [...C.P].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).forEach(inv=>{
+    const t=Math.round(C.invTot(inv)*100)/100*(inv.kind==='ret'?-1:1), vk=pcxVendorKey(inv.vendor);
+    if(!t){out.set(inv.id,{none:true});return;}
+    const days=d=>inv.date?Math.abs((new Date(d+'T12:00:00')-new Date(inv.date+'T12:00:00'))/864e5):0;
+    const near=groups.filter(x=>!used.has(x)&&Math.abs(x.amt-t)<=1&&days(x.d)<=150).sort((a,b)=>(a.vk===vk?0:1)-(b.vk===vk?0:1)||days(a.d)-days(b.d));
+    const m=near.find(x=>x.vk===vk);
+    if(m){used.add(m);out.set(inv.id,{ok:true,m});}
+    else out.set(inv.id,{ok:false,other:near[0]||null,later:!last||(inv.date&&inv.date>last),last});
+  });
+  return out;
+}
+function purPcxCell(inv,M){
+  if(inv.keyed)return `<span class="b bg" title="You marked this as keyed in PCMARS">✓ keyed</span>`;
+  if(!M)return `<span style="font-size:11px;color:var(--g400)">PCMARS not loaded</span>`;
+  const r=M.get(inv.id);if(!r||r.none)return '—';
+  if(r.ok)return `<span class="b bg" title="${chemEsc(r.m.v)} · check ${chemEsc(r.m.chk)}">✓ ${bsFd(r.m.d)}${r.m.chk?' #'+chemEsc(r.m.chk):''}</span>`;
+  if(r.other)return `<span class="b ba" title="Same $ paid to ${chemEsc(r.other.v)} — check the vendor name">⚠ $ found under ${chemEsc(r.other.v)}</span>`;
+  if(r.later)return `<span style="font-size:11px;color:var(--g400)">not uploaded yet${r.last?` (PCMARS through ${bsFd(r.last)})`:''}</span>`;
+  return `<span class="b br">⚠ not found</span>`;
+}
+function renderInputsPurchases(cont){
+  const P=purList();
+  P.forEach(v=>{if(!v.id)v.id=cpNewId('pur');if(!v.lines)v.lines=[];v.lines.forEach(l=>{if(!l.id)l.id=cpNewId('pl');});});
+  if(!_pcxLoaded&&!window._purPcxTried){window._purPcxTried=true;
+    pcxLoad().then(()=>{if(_pcxLoaded&&curPage==='inputs'&&window._inputsTab==='purchases')renderInputsPage();}).catch(()=>{});}
+  const C=purCalc(), M=purPcxMatch(C), yr=S.settings?.year||'', open=window._purOpen;
+  const invs=P.filter(v=>v.kind!=='ret'), rets=P.filter(v=>v.kind==='ret');
+  const gross=invs.reduce((s,v)=>s+C.invTot(v),0), reb=invs.reduce((s,v)=>s+C.invReb(v),0);
+  const credit=rets.reduce((s,v)=>s+C.invTot(v),0), lost=-rets.reduce((s,v)=>s+C.invReb(v),0);
+  const net=gross-reb-credit+lost;
+  const miss=M?P.filter(v=>{const r=M.get(v.id);return !v.keyed&&r&&!r.ok&&!r.none&&!r.later;}).length:0;
+  const found=M?P.filter(v=>v.keyed||(M.get(v.id)||{}).ok).length:0;
+  const names=[...new Set((S.products||[]).map(p=>p.name).concat(P.flatMap(v=>v.lines.map(l=>l.product))).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const vendors=[...new Set((S.products||[]).map(p=>p.vendor).concat(P.map(v=>v.vendor)).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const q2=n=>(Math.round(n*100)/100).toLocaleString('en-US');
+  const list=[...P].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(a.vendor).localeCompare(String(b.vendor)));
+  const editor=inv=>{
+    const ret=inv.kind==='ret';
+    const lines=inv.lines.map(l=>{
+      const a=C.amt.get(l.id)||0, per=+l.qty>0&&a?a/(+l.qty):0, own=l.rebate!==''&&l.rebate!=null, est=C.est.get(l.id)||0;
+      const units=PUR_UNITS.includes(String(l.unit||'').toUpperCase())||!l.unit?PUR_UNITS:[String(l.unit).toUpperCase(),...PUR_UNITS];
+      const autoCredit=ret&&(l.amt===''||l.amt==null);
+      return `<tr>
+        <td><input class="fi" list="pur-prods" value="${chemEsc(l.product||'')}" placeholder="${l.type==='OTHER'?'Freight, tax…':'Product'}" style="width:190px" onchange="purLineSet('${inv.id}','${l.id}','product',this.value)"></td>
+        <td><select class="fi" style="width:112px;font-size:11px" onchange="purLineSet('${inv.id}','${l.id}','type',this.value)">
+          <option value="" ${!l.type?'selected':''}>—</option>${REG_TYPES.map(t=>`<option ${l.type===t?'selected':''}>${t}</option>`).join('')}</select></td>
+        <td class="tr"><input class="fi" type="number" step="any" min="0" value="${l.qty===''||l.qty==null?'':+l.qty}" style="width:72px;text-align:right" onchange="purLineSet('${inv.id}','${l.id}','qty',this.value)" ${l.type==='OTHER'?'disabled':''}></td>
+        <td><select class="fi" style="width:70px;font-size:11px" onchange="purLineSet('${inv.id}','${l.id}','unit',this.value)" ${l.type==='OTHER'?'disabled':''}>
+          ${units.map(u=>`<option ${String(l.unit||'').toUpperCase()===u?'selected':''}>${u}</option>`).join('')}</select></td>
+        <td class="tr" style="white-space:nowrap">$<input class="fi" type="number" step="any" min="0" value="${autoCredit?'':(l.amt===''||l.amt==null?'':+l.amt)}" placeholder="${autoCredit&&a?a.toFixed(2):''}" style="width:92px;text-align:right" onchange="purLineSet('${inv.id}','${l.id}','amt',this.value)">
+          ${autoCredit&&purTracked(l)?`<div style="font-size:10px;color:var(--g400)">${a?'at what you paid':'no purchase to price it'}</div>`:''}</td>
+        <td class="tr" style="white-space:nowrap">${l.type==='OTHER'?'':`$<input class="fi" type="number" step="any" min="0" value="${per?per.toFixed(2):''}" style="width:76px;text-align:right" title="Type a $/unit to fill the line $" onchange="purLineSet('${inv.id}','${l.id}','per',this.value)">`}</td>
+        <td class="tr" style="white-space:nowrap">${ret?(purTracked(l)&&C.reb.get(l.id)?`<span style="font-size:11px;color:#b45309" title="Rebate you won't get on returned product">+${cpMoney(-C.reb.get(l.id))} lost</span>`:''):
+          `$<input class="fi" type="number" step="any" min="0" value="${own?+l.rebate:''}" placeholder="${est?est.toFixed(2):'0'}" style="width:76px;text-align:right" onchange="purLineSet('${inv.id}','${l.id}','rebate',this.value)">
+          ${!own&&est?`<div style="font-size:10px;color:var(--g400)">estimated</div>`:''}`}</td>
+        <td>${l.type==='OTHER'?'':`<select class="fi" style="width:104px;font-size:11px" onchange="purLineSet('${inv.id}','${l.id}','loc',this.value)">
+          <option value="dealer" ${l.loc!=='shed'?'selected':''}>${ret?'From dealer':'At dealer'}</option><option value="shed" ${l.loc==='shed'?'selected':''}>${ret?'From my shed':'In my shed'}</option></select>`}</td>
+        <td><button class="btn btn-r btn-s" onclick="purLineDel('${inv.id}','${l.id}')">✕</button></td></tr>`;}).join('');
+    return `<div style="padding:10px;background:var(--g50);border-radius:6px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px">
+        <label style="font-size:11px">Date<br><input class="fi" type="date" value="${chemEsc(inv.date||'')}" onchange="purSet('${inv.id}','date',this.value)"></label>
+        <label style="font-size:11px">Vendor<br><input class="fi" list="pur-vendors" value="${chemEsc(inv.vendor||'')}" style="width:200px" onchange="purSet('${inv.id}','vendor',this.value)"></label>
+        <label style="font-size:11px">${ret?'Credit memo #':'Invoice #'}<br><input class="fi" value="${chemEsc(inv.num||'')}" style="width:120px" onchange="purSet('${inv.id}','num',this.value)"></label>
+        <label style="font-size:11px">Notes<br><input class="fi" value="${chemEsc(inv.notes||'')}" style="width:220px" onchange="purSet('${inv.id}','notes',this.value)"></label>
+        <label style="font-size:11px;display:flex;gap:4px;align-items:center;margin-bottom:6px"><input type="checkbox" ${inv.keyed?'checked':''} onchange="purSet('${inv.id}','keyed',this.checked)"> Keyed in PCMARS</label>
+      </div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Product</th><th>Type</th><th class="tr">Qty</th><th>Unit</th><th class="tr">${ret?'Credit $':'$ on invoice'}</th><th class="tr">$/unit</th><th class="tr">${ret?'':'Rebates & programs'}</th><th>${ret?'Returned':'Where'}</th><th></th></tr></thead>
+        <tbody>${lines||`<tr><td colspan="9" style="color:var(--g400);text-align:center">No lines yet.</td></tr>`}</tbody>
+        <tfoot><tr style="font-weight:700"><td colspan="4">${ret?'Credit total':'Invoice total'} — tick it off against the paper copy</td><td class="tr">${cpMoney(C.invTot(inv))}</td><td></td><td class="tr">${!ret&&C.invReb(inv)?'−'+cpMoney(C.invReb(inv)):''}</td><td colspan="2"></td></tr></tfoot></table></div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="btn btn-o btn-s" onclick="purLineAdd('${inv.id}')">+ Line</button>
+        <button class="btn btn-o btn-s" onclick="purLineAdd('${inv.id}','OTHER')">+ Freight / tax / other</button>
+        <span style="flex:1"></span>
+        <button class="btn btn-r btn-s" onclick="purDel('${inv.id}')">Delete ${ret?'return':'invoice'}</button>
+        <button class="btn btn-p btn-s" onclick="window._purOpen='';renderInputsPage()">Done</button></div>
+    </div>`;
+  };
+  const rows=list.map(inv=>{
+    const ret=inv.kind==='ret', t=C.invTot(inv), r=C.invReb(inv), on=open===inv.id;
+    return `<tr style="cursor:pointer;${on?'background:#f0fdf4':''}" onclick="window._purOpen=${on?"''":`'${inv.id}'`};renderInputsPage()">
+      <td>${bsFd(inv.date)}</td>
+      <td>${ret?'<span class="b ba">Return</span> ':''}${chemEsc(inv.vendor||'(no vendor)')}</td>
+      <td>${chemEsc(inv.num||'')}</td>
+      <td style="font-size:11px;color:var(--g400)">${inv.lines.filter(l=>String(l.product||'').trim()||+l.amt).map(l=>chemEsc(l.product||'other')).slice(0,4).join(', ')}${inv.lines.length>4?` +${inv.lines.length-4}`:''}</td>
+      <td class="tr">${ret?'−':''}${cpMoney(t)}</td>
+      <td class="tr" style="color:${ret?'#b45309':'var(--gm)'}">${r?(ret?'+'+cpMoney(-r)+' lost':'−'+cpMoney(r)):''}</td>
+      <td onclick="event.stopPropagation()">${purPcxCell(inv,M)}</td>
+      <td class="tc">${on?'▲':'▼'}</td></tr>
+      ${on?`<tr><td colspan="8" style="padding:4px 0 10px" onclick="event.stopPropagation()">${editor(inv)}</td></tr>`:''}`;}).join('');
+  const msg=window._regMsg; window._regMsg='';
+  cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
+    <datalist id="pur-prods">${names.map(n=>`<option value="${chemEsc(n)}">`).join('')}</datalist>
+    <datalist id="pur-vendors">${vendors.map(n=>`<option value="${chemEsc(n)}">`).join('')}</datalist>
+    <div class="mg" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px">
+      <div class="mc"><div class="ml">Invoices</div><div class="mv">${invs.length}</div><div class="ms">${new Set(invs.map(v=>pcxVendorKey(v.vendor))).size} vendors${rets.length?` · ${rets.length} returns`:''}</div></div>
+      <div class="mc"><div class="ml">Bought</div><div class="mv">${cpMoney(gross,0)}</div><div class="ms">invoice $ (prepay already off)</div></div>
+      <div class="mc green"><div class="ml">Rebates & programs</div><div class="mv">−${cpMoney(reb,0)}</div><div class="ms">from the Registry, or what you typed</div></div>
+      <div class="mc"><div class="ml">Returns</div><div class="mv">−${cpMoney(credit,0)}</div><div class="ms">${lost?`+${cpMoney(lost,0)} rebate lost`:'credited at what you paid'}</div></div>
+      <div class="mc green"><div class="ml">Net cost</div><div class="mv">${cpMoney(net,0)}</div><div class="ms">bought − rebates − returns</div></div>
+      <div class="mc ${miss?'amber':''}"><div class="ml">In PCMARS</div><div class="mv">${M?`${found} of ${P.length}`:'—'}</div><div class="ms">${M?(miss?`${miss} not found`:'checks matched by vendor & $'):'upload PCMARS on Reports'}</div></div>
+    </div>
+    <div class="card">
+      <div class="ch"><div><div class="ct">Purchases — ${chemEsc(yr)} crop year</div>
+        <div class="cs">One entry per vendor invoice or credit memo. Click a row to open it.</div></div>
+        <div style="display:flex;gap:8px"><button class="btn btn-p" onclick="purAdd('inv')">+ Invoice</button><button class="btn btn-o" onclick="purAdd('ret')">+ Return</button></div></div>
+      <div class="alert alert-info" style="margin-bottom:10px;font-size:11px">
+        Enter each line as it's on the invoice: quantity, unit and the line $. Seed and fertilizer lines are logged too; freight and tax go on an <b>other</b> line so the total matches.
+        <b>Rebates & programs</b> are estimated from the Registry's counted rebates (per-acre and flat programs are spread over the amount your field plans use); type over the estimate once you know the real amount.
+        Returns are credited at this year's average price unless you type the credit. <b>Where</b> tracks prepaid product still at the dealer.
+        The PCMARS column looks for one check to that vendor for the full amount.</div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Date</th><th>Vendor</th><th>#</th><th>Products</th><th class="tr">Total</th><th class="tr">Rebates</th><th>PCMARS</th><th></th></tr></thead>
+        <tbody>${rows||`<tr><td colspan="8" style="text-align:center;color:var(--g400);padding:20px">No invoices yet. Click <b>+ Invoice</b> for each vendor invoice.</td></tr>`}</tbody></table></div>
+    </div>`;
+}
+function purFind(id){return purList().find(v=>v.id===id);}
+function purAdd(kind){
+  const id=cpNewId('pur');
+  purList().push({id,kind,vendor:'',num:'',date:new Date().toISOString().slice(0,10),notes:'',keyed:false,
+    lines:[{id:cpNewId('pl'),product:'',type:'',qty:'',unit:'GAL',amt:'',loc:kind==='ret'?'shed':'dealer',rebate:''}]});
+  window._purOpen=id;save();renderInputsPage();
+}
+function purDel(id){const v=purFind(id);if(!v)return;
+  if(!confirm(`Delete this ${v.kind==='ret'?'return':'invoice'}${v.vendor?' from '+v.vendor:''}${v.num?' #'+v.num:''}?`))return;
+  S.purchases=purList().filter(x=>x.id!==id);window._purOpen='';save();renderInputsPage();}
+function purSet(id,k,v){const inv=purFind(id);if(!inv)return;inv[k]=k==='keyed'?!!v:String(v||'').trim();save();renderInputsPage();}
+function purLineAdd(id,type){const inv=purFind(id);if(!inv)return;
+  inv.lines.push({id:cpNewId('pl'),product:type==='OTHER'?'Freight':'',type:type||'',qty:'',unit:type==='OTHER'?'UNIT':'GAL',amt:'',loc:inv.kind==='ret'?'shed':'dealer',rebate:''});
+  save();renderInputsPage();}
+function purLineDel(id,lid){const inv=purFind(id);if(!inv)return;inv.lines=inv.lines.filter(l=>l.id!==lid);save();renderInputsPage();}
+function purLineSet(id,lid,k,v){
+  const inv=purFind(id),l=inv&&inv.lines.find(x=>x.id===lid);if(!l)return;
+  const num=x=>x===''||x==null?'':Math.max(0,+x||0);
+  if(k==='per'){if(v==='')return;l.amt=Math.round(num(v)*(+l.qty||0)*100)/100;}
+  else if(k==='qty'||k==='amt'||k==='rebate')l[k]=num(v);
+  else if(k==='product'){
+    v=String(v||'').trim();
+    if(!l.product||!(+l.qty)){            // first pick: type and unit from the product's quote
+      const q=purQuote(v,inv.vendor);
+      if(q){if(q.type)l.type=q.type;if(q.unit&&PUR_UNITS.includes(String(q.unit).toUpperCase()))l.unit=String(q.unit).toUpperCase();}
+      else if(cpForm(v)==='dry')l.unit='LB';
+      if(!l.type)l.type=purType(v);
+    }
+    l.product=v;
+  }
+  else l[k]=v;
+  save();renderInputsPage();
+}
+// On hand and weighted average cost, for the Inventory tab
+function purOnHandHtml(C){
+  const q2=n=>(Math.round(n*100)/100).toLocaleString('en-US');
+  const rank=t=>isChemType(t)||t==='WATER CONDITIONER'?0:1;
+  const list=[...C.stats.values()].filter(e=>e.carryQty||e.qty||e.retQty).sort((a,b)=>rank(a.type)-rank(b.type)||a.name.localeCompare(b.name));
+  if(!list.length)return '';
+  let val=0;
+  const rows=list.map(e=>{val+=e.value;const u=' '+e.u;
+    return `<tr>
+      <td>${chemEsc(e.name)}${e.type?` <span style="font-size:10px;color:var(--g400)">${chemEsc(e.type)}</span>`:''}</td>
+      <td class="tr">${e.carryQty?q2(e.carryQty)+u:'—'}</td>
+      <td class="tr">${e.qty?q2(e.qty)+u:'—'}</td>
+      <td class="tr">${e.retQty?'−'+q2(e.retQty)+u:'—'}</td>
+      <td class="tr">${e.applied?'−'+q2(e.applied)+u:'—'}</td>
+      <td class="tr" style="${e.onHand<-1e-6?'color:#dc2626':''}"><b>${q2(e.onHand)}${u}</b>${e.onHand<-1e-6?`<div style="font-size:10px">more applied than bought</div>`:''}</td>
+      <td class="tr">${e.atDealer>1e-9?q2(e.atDealer)+u:'—'}</td>
+      <td class="tr">${e.avg?cpMoney(e.avg)+'/'+e.u:'—'}${e.carryNoCost?`<div style="font-size:10px;color:#b45309">carry-in has no cost</div>`:''}</td>
+      <td class="tr">${e.value?cpMoney(e.value,0):'—'}</td></tr>`;}).join('');
+  return `<div class="card">
+    <div class="ch"><div><div class="ct">On hand & average cost</div>
+      <div class="cs">Carry-in + bought − returned − applied (field lines marked applied). Average cost is this year's weighted average after rebates & programs.</div></div></div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Product</th><th class="tr">Carry-in</th><th class="tr">Bought</th><th class="tr">Returned</th><th class="tr">Applied</th><th class="tr">On hand</th><th class="tr">At dealer</th><th class="tr">Avg cost</th><th class="tr">Value</th></tr></thead>
+      <tbody>${rows}</tbody>
+      <tfoot><tr style="font-weight:700"><td colspan="8">Total on hand</td><td class="tr">${cpMoney(val,0)}</td></tr></tfoot></table></div>
+  </div>`;
 }
 
 function renderCropTracker(){
