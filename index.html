@@ -7524,25 +7524,61 @@ function cpForm(name,q){
   const u=String((q||cpQuotes(name)[0]||{}).unit||'').toUpperCase();
   return (u==='LB'||u==='TON'||chemLooksDry(name))?'dry':'liquid';
 }
-function cpDefaultRu(name,q){
-  const f=cpForm(name,q), n=q?chemRateUnitName(q):'';
-  return CHEM_RU_BASE[f][n]!=null?n:(f==='dry'?'oz':'fl oz');
+// Chem lines are the ones a program swaps as a group; fertilizer, seed, stabilizers and the rest go line by line.
+const cpIsOther=q=>!!(q&&q.type&&!CS_CHEM_CATS.includes(q.type));
+// Registry entries that aren't products you'd put in a pass
+const CP_NOT_PRODUCTS=['CUSTOM WORK','CROP INSURANCE','LT PLAN','DRYING'];
+// Liquid fertilizers often priced by the ton: lb per gallon (typical at 60°F) and N content, so a rate can be written in gallons
+const LIQ_FERT=[
+  {match:/\b32-0-0\b|\b32\s*%|uan\s*-?32/i, wt:11.06, n:.32},
+  {match:/\b28-0-0\b|\b28\s*%|uan\s*-?28/i, wt:10.67, n:.28},
+  {match:/\bats\b|12-0-0-26|ammonium thio/i, wt:11.1, n:.12},
+  {match:/\b10-34-0\b/, wt:11.65, n:.10},
+];
+// Rate units for a quote: {opts:{unit: priced units in one rate unit}, def, unit (what the price is per), warn}
+function cpRates(name,q){
+  const form=cpForm(name,q), opts={}, base=CHEM_RU_BASE[form];
+  if(!cpIsOther(q)){
+    const amt=q?chemUnitAmount(q.unit,form):1, n=q?chemRateUnitName(q):'';
+    Object.keys(base).forEach(u=>{opts[u]=amt?base[u]/amt:1/(+q.purchUnit||1);});
+    return {form,opts,def:base[n]!=null?n:(form==='dry'?'oz':'fl oz'),unit:q?String(q.unit||'').toUpperCase():(form==='dry'?'LB':'GAL'),known:!!amt,
+      warn:q&&!amt?`priced per ${String(q.unit||'?').toLowerCase()} — check the unit in the Registry`:''};
+  }
+  const u=String(q.unit||'GAL').toUpperCase(), pu=+q.purchUnit||0, amt=chemUnitAmount(u,form), liq=LIQ_FERT.find(x=>x.match.test(name));
+  const std=(chemRateUnits(u)||[]).some(([,v])=>v===pu);
+  if(amt&&u!=='TON'&&(std||!pu)){                       // priced per gal / qt / lb the ordinary way
+    Object.keys(base).forEach(k=>{opts[k]=base[k]/amt;});
+    const n=chemRateUnitName(q);
+    return {form,opts,def:opts[n]!=null?n:(form==='dry'?'lb':'gal'),unit:u,known:true,warn:''};
+  }
+  // Older entries carry a per-ton price under another unit: 2000 lb, or 1640 / 640 / 560 lb of N, to the priced unit
+  const nTon=[1640,640,560].includes(pu), perTon=u==='TON'||(['GAL','LB'].includes(u)&&(pu===2000||nTon));
+  if(perTon){
+    if(nTon)opts['lb N']=1/pu;
+    else if(pu>1&&pu!==2000)opts.unit=1/pu;
+    if(liq)opts.gal=liq.wt/2000;
+    opts.lb=1/2000; opts.ton=1/1;
+    return {form,opts,def:Object.keys(opts)[0],unit:'TON',known:false,liq,warn:u==='TON'?'':`Registry unit says ${u.toLowerCase()}, read as $/ton — change it to TON`};
+  }
+  const own=q.type==='SEED'&&u==='GAL'?'bag':u.toLowerCase();   // imported seed is often labelled GAL
+  if(pu>1)opts[q.type==='SEED'?'seeds':'unit']=1/pu;
+  opts[own==='seed'?'seeds':own]=opts[own==='seed'?'seeds':own]||1;
+  return {form,opts,def:Object.keys(opts)[0],unit:u,known:false,warn:''};
 }
+function cpDefaultRu(name,q){return cpRates(name,q).def;}
+function cpPickRu(name,q,ru){const R=cpRates(name,q);return R.opts[ru]!=null?ru:R.def;}
 function cpPour(x,ru){const s=CHEM_POUR_STEP[ru]||.01;return Math.max(s,Math.round(x/s)*s);}
 // Price one line: $/ac at the net price, and lb of each active per acre.
 function cpPriceLine(line){
-  const q=cpQuote(line), form=cpForm(line.product,q);
-  const ru=CHEM_RU_BASE[form][line.ru]!=null?line.ru:cpDefaultRu(line.product,q);
-  const base=(+line.rate||0)*CHEM_RU_BASE[form][ru];          // gal (liquid) or lb (dry) per acre
-  const out={q,form,ru,base,cpa:0,net:0,ai:[],warn:''};
-  if(q){
-    out.net=chemNet(q).net;
-    const amt=chemUnitAmount(q.unit,form);
-    if(amt)out.cpa=base/amt*out.net;
-    else{out.cpa=(+line.rate||0)/(+q.purchUnit||1)*out.net;out.warn=`priced per ${String(q.unit||'?').toLowerCase()} — check the unit in the Registry`;}
-  } else if(String(line.product||'').trim()) out.warn='no quote yet';
+  const q=cpQuote(line), R=cpRates(line.product,q), form=R.form;
+  const ru=R.opts[line.ru]!=null?line.ru:R.def, rate=+line.rate||0;
+  // units = priced units per acre; base = gal (liquid) or lb (dry) per acre
+  const out={q,form,ru,rus:Object.keys(R.opts),per:R.opts[ru],unit:R.unit,units:rate*R.opts[ru],other:cpIsOther(q),liq:ru==='gal'?R.liq:null,
+    base:cpIsOther(q)&&!R.known?0:rate*(CHEM_RU_BASE[form][ru]||0),cpa:0,net:0,ai:[],warn:R.warn};
+  if(q){out.net=chemNet(q).net;out.cpa=out.units*out.net;}
+  else if(String(line.product||'').trim())out.warn='no quote yet';
   const per=chemAiPerUnit(chemLabel(line.product),form==='dry'?'LB':'GAL');
-  if(per)out.ai=per.map(a=>({name:a.name,group:a.group,lb:a.lb*base}));
+  if(per&&out.base)out.ai=per.map(a=>({name:a.name,group:a.group,lb:a.lb*out.base}));
   return out;
 }
 function cpAllLines(prog){const out=[];(prog.passes||[]).forEach(ps=>(ps.lines||[]).forEach(l=>out.push({...l,pass:ps.name})));return out;}
@@ -7563,11 +7599,11 @@ function cpTotals(prog){
   let total=0,acres=0,feeTotal=0;
   fields.forEach(f=>{const a=+f.acres||0;acres+=a;total+=a*cpLinesCpa(cpFieldLines(prog,f.id));
     feeTotal+=a*cpFieldFees(prog,f.id).reduce((s,x)=>s+x.fee,0);});
-  const groups=new Set(), actives={};
+  const groups=new Set(), actives={}, otherCpa=base.reduce((s,l)=>{const p=cpPriceLine(l);return s+(p.other?p.cpa:0);},0);
   base.forEach(l=>cpPriceLine(l).ai.forEach(a=>{if(a.group)groups.add(a.group);actives[a.name]=(actives[a.name]||0)+a.lb;}));
   const feeCpa=(prog.passes||[]).filter(ps=>(ps.lines||[]).some(l=>String(l.product||'').trim())).reduce((s,ps)=>s+cpPassFee(ps),0);
   const oldQ=new Set(base.filter(l=>String(l.product||'').trim()&&chemQuoteOld(cpQuote(l))).map(l=>chemNorm(l.product)));
-  return {baseCpa,total,acres,avgCpa:acres?total/acres:baseCpa,feeCpa,feeTotal,oldQuotes:oldQ.size,wrong:cpProgWrongFields(prog),
+  return {baseCpa,otherCpa,total,acres,avgCpa:acres?total/acres:baseCpa,feeCpa,feeTotal,oldQuotes:oldQ.size,wrong:cpProgWrongFields(prog),
     passes:(prog.passes||[]).filter(ps=>(ps.lines||[]).some(l=>String(l.product||'').trim())).length,
     groups:[...groups].sort(),actives,
     missing:base.filter(l=>String(l.product||'').trim()&&!cpQuote(l)).length};
@@ -7582,6 +7618,13 @@ function cpChemNames(){
   (S.products||[]).filter(p=>isChemType(p.type)).forEach(p=>{const n=chemNorm(p.name);if(!seen.has(n))seen.set(n,p.name);});
   return [...seen.values()].sort((a,b)=>a.localeCompare(b));
 }
+// Everything in the Registry that can go in a pass, with its type
+function cpAllProducts(){
+  const seen=new Map();
+  (S.products||[]).forEach(p=>{const n=chemNorm(p.name);if(n&&!CP_NOT_PRODUCTS.includes(p.type)&&!seen.has(n))seen.set(n,p);});
+  return [...seen.values()].sort((a,b)=>a.name.localeCompare(b.name));
+}
+function cpPassNames(){return [...CHEM_SPRAY_PASSES,...APP_PASSES.filter(n=>!CHEM_SPRAY_PASSES.includes(n))];}
 function cpMsg(t){window._regMsg=t;}
 
 function renderInputsPrograms(cont){
@@ -7589,7 +7632,7 @@ function renderInputsPrograms(cont){
   const prog=cpProg();
   const msg=window._regMsg; window._regMsg='';
   const head=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
-    <datalist id="cp-prods">${cpChemNames().map(n=>`<option value="${chemEsc(n)}">`).join('')}</datalist>`;
+    <datalist id="cp-prods">${cpAllProducts().map(p=>`<option value="${chemEsc(p.name)}">${chemEsc(p.type||'')}</option>`).join('')}</datalist>`;
   if(prog){cont.innerHTML=head+cpEditorHtml(prog);return;}
   if(window._cpChk)window._cpChk.ctx=null;   // the ⚖ pop-up from a program line doesn't carry over to the list page
   const yr=S.settings?.year||'';
@@ -7624,7 +7667,7 @@ function renderInputsPrograms(cont){
       <span class="ie" onclick="window._cpShowEmpty=${window._cpShowEmpty?'false':'true'};renderInputsPage()">${window._cpShowEmpty?'Hide':'Show'}</span></div>`:'');
   cont.innerHTML=head+`
     <div class="alert alert-info" style="margin-bottom:12px;font-size:12px">
-      Build a chemical program for each enterprise and try as many versions as you like. Prices come from the <b>net price</b> of each product's ✓ quote in the Registry.
+      Build a program for each enterprise and try as many versions as you like. Any product in the Registry can go in: chemicals, additives, fertilizer, stabilizers, seed. Prices come from the <b>net price</b> of each product's ✓ quote in the Registry.
       Programs are a sandbox for ${chemEsc(yr)}. <b>Nothing here changes your field application plans</b> until you put programs in a scenario on <b>Compare scenarios</b> and click <b>Send to fields</b>.
     </div>
     ${entBlocks}
@@ -7633,27 +7676,27 @@ function renderInputsPrograms(cont){
 
 function cpEditorHtml(prog){
   const t=cpTotals(prog), e=cpEnt(prog.ent);
-  const passOpts=cur=>{const list=[...CHEM_SPRAY_PASSES];if(cur&&!list.includes(cur))list.unshift(cur);
+  const passOpts=cur=>{const list=cpPassNames();if(cur&&!list.includes(cur))list.unshift(cur);
     return list.map(p=>`<option ${p===cur?'selected':''}>${chemEsc(p)}</option>`).join('')+`<option value="__custom">Other name…</option>`;};
   const passes=(prog.passes||[]).map((ps,pi)=>{
     let passCpa=0;
     const rows=(ps.lines||[]).map((l,li)=>{
       const pr=cpPriceLine(l); passCpa+=pr.cpa;
       const qs=cpQuotes(l.product), lbl=chemLabel(l.product);
-      const ruOpts=Object.keys(CHEM_RU_BASE[pr.form]).map(u=>`<option ${u===pr.ru?'selected':''}>${u}</option>`).join('');
+      const ruOpts=pr.rus.map(u=>`<option ${u===pr.ru?'selected':''}>${u}</option>`).join('');
       const qSel=qs.length?`<select class="fi" style="font-size:11px;padding:2px 4px;max-width:190px" onchange="cpSetLine(${pi},${li},'quoteId',this.value)">
           ${qs.map(q=>`<option value="${q.id}" ${pr.q&&pr.q.id===q.id?'selected':''}>${chemEsc(q.vendor||'?')}${q.container?' · '+(+q.container)+' '+chemEsc(String(q.containerUnit||q.unit||'').toLowerCase()):''}${q.selected?' ✓':''}</option>`).join('')}</select>`
         :(String(l.product||'').trim()?`<span class="ie" style="font-size:11px;color:#b45309" onclick="chemQuoteModal(${chemEsc(JSON.stringify(l.product))})">＋ enter a quote</span>`:'');
       const ai=pr.ai.length?pr.ai.map(a=>`${chemEsc(a.name)} <b>${a.lb.toFixed(3)}</b> ${cpGroupBadge(a.group)}`).join('<br>')
-        :(pr.q&&isChemType(pr.q.type)?`<span class="ie" style="font-size:11px;color:#b45309" onclick="chemLabelModal('${pr.q.id}')">＋ label info</span>`:'');
-      const premix=lbl&&(lbl.actives||[]).length>1;
+        :(pr.q&&chemWantsLabel(pr.q)&&!lbl?`<span class="ie" style="font-size:11px;color:#b45309" onclick="chemLabelModal('${pr.q.id}')">＋ label info</span>`:'');
+      const premix=lbl&&(lbl.actives||[]).length>1&&!pr.other;
       return `<tr>
         <td><input class="fi" list="cp-prods" value="${chemEsc(l.product)}" placeholder="Product" style="width:190px" onchange="cpSetLine(${pi},${li},'product',this.value)"></td>
-        <td style="white-space:nowrap"><input class="fi" type="number" step="any" min="0" value="${l.rate===''||l.rate==null?'':+l.rate}" style="width:62px;text-align:right" onchange="cpSetLine(${pi},${li},'rate',this.value)">
+        <td style="white-space:nowrap"><input class="fi" type="number" step="any" min="0" value="${l.rate===''||l.rate==null?'':+l.rate}" style="width:84px;text-align:right" onchange="cpSetLine(${pi},${li},'rate',this.value)">
           <select class="fi" style="font-size:11px;padding:2px 2px;width:56px" onchange="cpSetLine(${pi},${li},'ru',this.value)">${ruOpts}</select></td>
         <td>${qSel}</td>
-        <td class="tr" style="white-space:nowrap">${pr.q?`${cpMoney(pr.net)}<span style="font-size:10px;color:var(--g400)">/${chemEsc(String(pr.q.unit||'').toLowerCase())}</span>`:''}${pr.q&&chemQuoteOld(pr.q)?`<div>${chemQuoteOldTag(pr.q)}</div>`:''}</td>
-        <td class="tr" style="white-space:nowrap"><b>${cpMoney(pr.cpa)}</b>${pr.warn?`<div style="font-size:10px;color:#b45309">${chemEsc(pr.warn)}</div>`:''}</td>
+        <td class="tr" style="white-space:nowrap">${pr.q?`${cpMoney(pr.net)}<span style="font-size:10px;color:var(--g400)">/${chemEsc(pr.unit.toLowerCase())}</span>`:''}${pr.q&&chemQuoteOld(pr.q)?`<div>${chemQuoteOldTag(pr.q)}</div>`:''}</td>
+        <td class="tr" style="white-space:nowrap"><b>${cpMoney(pr.cpa)}</b>${pr.warn?`<div style="font-size:10px;color:#b45309">${chemEsc(pr.warn)}</div>`:''}${pr.liq?`<div style="font-size:10px;color:var(--g400)" title="Typical weight, used to turn gallons into tons">at ${pr.liq.wt} lb/gal</div>`:''}${pr.q&&pr.ru==='unit'?`<div style="font-size:10px;color:var(--g400)">${+pr.q.purchUnit} units per ${chemEsc(pr.unit.toLowerCase())}, from the Registry</div>`:''}</td>
         <td style="font-size:11px;min-width:150px">${ai}</td>
         <td style="white-space:nowrap">${premix?`<button class="btn btn-o btn-s" title="Compare this premix to buying the actives separately" onclick="cpCheckFromLine(${pi},${li})">⚖ Tank mix?</button>`:''}
           <button class="btn btn-r btn-s" onclick="cpDelLine(${pi},${li})">✕</button></td></tr>`;}).join('');
@@ -7688,8 +7731,8 @@ function cpEditorHtml(prog){
       </div>
       ${cpFieldPickHtml(prog)}
       <div class="mg" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px">
-        <div class="mc green"><div class="ml">Program cost</div><div class="mv">${cpMoney(t.baseCpa)}/ac</div><div class="ms">at net prices</div></div>
-        <div class="mc"><div class="ml">Spray passes</div><div class="mv">${t.passes}</div><div class="ms">trips across the field</div></div>
+        <div class="mc green"><div class="ml">Program cost</div><div class="mv">${cpMoney(t.baseCpa)}/ac</div><div class="ms">${t.otherCpa>0.005?`chem ${cpMoney(t.baseCpa-t.otherCpa)} · fertilizer & other ${cpMoney(t.otherCpa)}`:'at net prices'}</div></div>
+        <div class="mc"><div class="ml">Passes</div><div class="mv">${t.passes}</div><div class="ms">trips across the field</div></div>
         <div class="mc"><div class="ml">${cpProgFields(prog).length} fields · ${cpAc(t.acres)} ac</div><div class="mv">${cpMoney(t.total,0)}</div><div class="ms">${(prog.exceptions||[]).length?`avg ${cpMoney(t.avgCpa)}/ac with field exceptions`:'on the checked fields'}</div></div>
         <div class="mc"><div class="ml">Sites of action</div><div class="mv">${t.groups.length}</div><div class="ms">${t.groups.map(cpGroupBadge).join(' ')||'add label info to see'}</div></div>
         ${t.feeCpa?`<div class="mc"><div class="ml">Custom application</div><div class="mv">${cpMoney(t.feeCpa)}/ac</div><div class="ms">${cpMoney(t.feeTotal,0)} on these fields · not in chem $</div></div>`:''}
@@ -7769,16 +7812,23 @@ function cpNewModal(ent){
       ${others.length?`<optgroup label="Copy a program">${others.map(p=>`<option value="p:${p.id}">${chemEsc(p.name)}</option>`).join('')}</optgroup>`:''}
     </select></div>
     <div style="font-size:11px;color:var(--g400)">Starting from a field copies its herbicide, fungicide, insecticide and adjuvant lines. It doesn't change the field.</div>
+    <label style="display:flex;gap:6px;align-items:center;font-size:12px;margin-top:6px"><input type="checkbox" id="cpn-all"> Also copy its fertilizer, stabilizer, seed and other product lines</label>
     <button class="btn btn-p" style="margin-top:10px" onclick="cpCreate('${ent}')">Create program</button>`,`New ${chemEsc(cpEnt(ent).name)} program`);
 }
 // Turn a field's planned chem lines into program passes. "(2nd)" products become the same product in a second pass.
-function cpFromField(fid){
+function cpFromField(fid,all){
   const passes=[];const get=n=>{let p=passes.find(x=>x.name===n);if(!p){p={id:cpNewId('ps'),name:n,lines:[]};passes.push(p);}return p;};
-  getFieldPlan(fid).filter(r=>isChemType(r.category)||r.category==='WATER CONDITIONER').forEach(r=>{
+  getFieldPlan(fid).filter(r=>CS_CHEM_CATS.includes(r.category)||(all&&!CP_NOT_PRODUCTS.includes(r.category))).forEach(r=>{
     let name=String(r.product||'').trim(), second=false;
     const m=name.match(/^(.*?)\s*\((2nd|second)\)\s*$/i); if(m){name=m[1].trim();second=true;}
     const qs=cpQuotes(name), q=qs.find(x=>chemNorm(x.vendor)===chemNorm(r.vendor))||null;
     const form=cpForm(name,q), pu=+r.purchUnit||1;
+    const oq=q||qs.find(x=>x.selected)||qs[0];
+    if(cpIsOther(oq)){                                   // same amount of product, written in one of its Registry rate units
+      const R=cpRates(name,oq), hit=Object.keys(R.opts).find(u=>Math.abs(R.opts[u]*pu-1)<1e-3), ru2=hit||R.def;
+      get(r.pass||'Pass not set').lines.push({id:cpNewId('l'),product:name,rate:hit?+r.rate||0:Math.round((+r.rate||0)/pu/R.opts[ru2]*1000)/1000,ru:ru2,quoteId:q?q.id:''});
+      return;
+    }
     const ru=({128:'fl oz',16:'oz',8:'pt',4:'qt'})[pu]||(form==='dry'?'lb':'gal');
     let pass=r.pass||((r.category==='CHEM FUNG'||r.category==='CHEM INSECT')?'Fungicide Pass':'Pass not set');
     if(second)pass=r.pass||'Second application';
@@ -7794,7 +7844,7 @@ function cpCreate(ent){
   const name=(document.getElementById('cpn-name').value||'').trim()||`${cpEnt(ent).name} program ${(S.chemPrograms||[]).filter(p=>p.ent===ent).length+1}`;
   const src=document.getElementById('cpn-src').value;
   let prog={id:cpNewId('cp'),name,ent,notes:'',passes:[],exceptions:[]};
-  if(src.startsWith('f:')){prog.passes=cpFromField(src.slice(2));
+  if(src.startsWith('f:')){prog.passes=cpFromField(src.slice(2),!!document.getElementById('cpn-all')?.checked);
     const f=(S.fields||[]).find(x=>String(x.id)===src.slice(2));prog.notes=f?`Started from ${f.name}'s plan`:'';}
   else if(src.startsWith('p:')){const o=S.chemPrograms.find(p=>p.id===src.slice(2));
     if(o){prog=cpClone(o);prog.name=name;prog.ent=ent;}}
@@ -7849,8 +7899,8 @@ function cpExcModal(){
 function cpExcRender(){
   const p=cpProg(), d=window._cpExc; if(!p||!d)return;
   const fields=cpProgFields(p), prods=[...new Set(cpAllLines(p).map(l=>l.product).filter(Boolean))];
-  const form=cpForm(d.product), ru=CHEM_RU_BASE[form][d.ru]!=null?d.ru:cpDefaultRu(d.product,cpQuote({product:d.product}));
-  const passes=[...new Set([...p.passes.map(x=>x.name),...CHEM_SPRAY_PASSES])];
+  const eq=cpQuote({product:d.product}), ru=cpPickRu(d.product,eq,d.ru);
+  const passes=[...new Set([...p.passes.map(x=>x.name),...cpPassNames()])];
   openModal(`
     <div class="fg"><label class="fl">Fields</label><div style="display:flex;flex-wrap:wrap;gap:4px 14px;max-height:150px;overflow:auto">
       ${fields.map(f=>`<label style="font-size:12px;white-space:nowrap"><input type="checkbox" ${d.fieldIds.includes(String(f.id))?'checked':''}
@@ -7868,7 +7918,7 @@ function cpExcRender(){
     ${d.kind!=='remove'?`<div class="fr fr2">
       <div class="fg"><label class="fl">${d.kind==='swap'?'Use instead':'Product'}</label><input class="fi" list="cp-prods" value="${chemEsc(d.product)}" onchange="window._cpExc.product=this.value;window._cpExc.ru='';cpExcRender()"></div>
       <div class="fg"><label class="fl">Rate / ac</label><div style="display:flex;gap:4px"><input class="fi" type="number" step="any" min="0" value="${chemEsc(d.rate)}" onchange="window._cpExc.rate=this.value" style="width:90px">
-        <select class="fi" style="width:70px" onchange="window._cpExc.ru=this.value">${Object.keys(CHEM_RU_BASE[form]).map(u=>`<option ${u===ru?'selected':''}>${u}</option>`).join('')}</select></div></div>
+        <select class="fi" style="width:70px" onchange="window._cpExc.ru=this.value">${Object.keys(cpRates(d.product,eq).opts).map(u=>`<option ${u===ru?'selected':''}>${u}</option>`).join('')}</select></div></div>
     </div>`:''}
     <button class="btn btn-p" style="margin-top:10px" onclick="cpExcSave()">Save exception</button>`,'Field exception');
 }
@@ -7879,8 +7929,8 @@ function cpExcSave(){
   if(d.kind!=='add'&&!d.target){alert('Pick the program product this changes.');return;}
   if(d.kind!=='remove'&&(!String(d.product).trim()||!(+d.rate>0))){alert('Enter the product and its rate.');return;}
   const product=d.kind==='remove'?'':(cpQuotes(d.product)[0]?.name||String(d.product).trim());
-  const form=cpForm(product), ru=CHEM_RU_BASE[form][d.ru]!=null?d.ru:cpDefaultRu(product,cpQuote({product}));
-  const passes=[...new Set([...p.passes.map(x=>x.name),...CHEM_SPRAY_PASSES])];
+  const ru=cpPickRu(product,cpQuote({product}),d.ru);
+  const passes=[...new Set([...p.passes.map(x=>x.name),...cpPassNames()])];
   if(!p.exceptions)p.exceptions=[];
   p.exceptions.push({id:cpNewId('x'),fieldIds:[...d.fieldIds],kind:d.kind,target:d.kind==='add'?'':d.target,
     pass:d.kind==='add'?(d.pass||passes[0]):'',product,rate:d.kind==='remove'?0:+d.rate,ru:d.kind==='remove'?'':ru});
@@ -8013,17 +8063,28 @@ function cpCheckApply(){
 const CS_CHEM_CATS=[...CHEM_TYPES,'WATER CONDITIONER'];
 const csStrip2nd=n=>String(n||'').replace(/\s*\((2nd|second)\)\s*$/i,'').trim();
 function csFieldEnt(f){const e=CHEM_ENTS.find(x=>x.crops.includes(f.crop));return e?e.k:'';}
+// Non-chem lines on a field plan that a program's lines stand in for: same product in the same pass (or no pass set),
+// plus non-chem lines an earlier send put there. Everything else on the plan is left alone.
+function csOther(plan,lines){
+  const hit=r=>lines.some(l=>chemNorm(l.product)===chemNorm(csStrip2nd(r.product))&&(!r.pass||r.pass===(l.pass||'')));
+  const rows=plan.filter(r=>!CS_CHEM_CATS.includes(r.category)&&!r.customFee), fixed=r=>r.isActual||r.keep;
+  return {remove:rows.filter(r=>!fixed(r)&&(r.fromProgram||hit(r))),stay:rows.filter(r=>fixed(r)&&hit(r))};
+}
+const csDup=(r,l)=>chemNorm(csStrip2nd(r.product))===chemNorm(l.product)&&((r.pass||'')===(l.pass||'')||(!r.pass&&!CS_CHEM_CATS.includes(r.category)));
 // One field's chem under a scenario (sc=null → its current application plan).
 function csFieldChem(f,sc){
   const acres=+f.acres||0, plan=getFieldPlan(f.id), hasPlan=plan.length>0;
   const chemRows=plan.filter(r=>CS_CHEM_CATS.includes(r.category));
   const curCpa=acres?chemRows.reduce((s,r)=>s+calcRowTotal(r,f.acres),0)/acres:0;
   const progs=sc?(S.chemPrograms||[]).filter(p=>(sc.programIds||[]).includes(p.id)&&cpProgFields(p).some(x=>String(x.id)===String(f.id))):[];
-  const items=[];
+  const items=[]; let oth=0, curOth=0;                   // fertilizer, seed etc. in the programs, and the plan lines they replace
   if(progs.length){
+    const lines=progs.flatMap(p=>cpFieldLines(p,f.id)).filter(l=>String(l.product||'').trim()), O=csOther(plan,lines), used=new Set();
+    curOth=acres?O.remove.reduce((s,r)=>s+calcRowTotal(r,f.acres),0)/acres:0;
     progs.forEach(p=>cpFieldLines(p,f.id).forEach(l=>{
       if(!String(l.product||'').trim())return;
       const pr=cpPriceLine(l);
+      if(pr.other){const d=O.stay.find(r=>!used.has(r)&&csDup(r,l));if(d)used.add(d);else oth+=pr.cpa;return;}
       items.push({product:l.product,vendor:pr.q?pr.q.vendor:'',pass:l.pass,cpa:pr.cpa,groups:pr.ai.map(a=>a.group).filter(Boolean),noQuote:!pr.q,
         oldQuote:!!(pr.q&&chemQuoteOld(pr.q)),rate:`${cpNum(l.rate)} ${pr.ru}`,ac:acres,prog:p.name});
     }));
@@ -8039,7 +8100,7 @@ function csFieldChem(f,sc){
   const sprayRows=plan.filter(csIsSprayFee), curFee=acres?sprayRows.reduce((s,r)=>s+calcRowTotal(r,f.acres),0)/acres:0;
   const fees=progs.flatMap(p=>cpFieldFees(p,f.id));
   const fee=fees.length?fees.reduce((s,x)=>s+x.fee,0):(progs.length?(acres?sprayRows.filter(r=>!r.customFee).reduce((s,r)=>s+calcRowTotal(r,f.acres),0)/acres:0):curFee);
-  return {f,acres,progs,items,hasPlan,curCpa,fee,curFee,cpa:items.reduce((s,i)=>s+i.cpa,0),
+  return {f,acres,progs,items,hasPlan,oth,curOth,curCpa,fee,curFee,cpa:items.reduce((s,i)=>s+i.cpa,0),
     passes:new Set(items.map(i=>i.pass||'(no pass)')).size,groups:new Set(items.flatMap(i=>i.groups))};
 }
 // Per-acre rebates: every acre of a field that uses a covered product. Flat rebates: spread by acres over those fields.
@@ -8057,13 +8118,13 @@ function csRebates(rows){
 function csCalc(sc){
   const rows=(S.fields||[]).map(f=>csFieldChem(f,sc)), reb=csRebates(rows);
   const ents={}; CHEM_ENTS.forEach(e=>ents[e.k]={ac:0,chem:0,passAc:0,groups:new Set(),cost:0,bu:0});
-  let chem=0,rebT=0,net=0,fee=0;
+  let chem=0,rebT=0,net=0,fee=0,oth=0,othChg=0;
   const notes={uncovered:[],overlap:[],budget:[],noQuote:0,oldQuote:new Set(),wrongEnt:[]};
   rows.forEach(x=>{
     const rb=byFieldGet(reb.byField,x.f.id), k=csFieldEnt(x.f);
-    chem+=x.cpa*x.acres; rebT+=rb; fee+=x.fee*x.acres;
+    chem+=x.cpa*x.acres; rebT+=rb; fee+=x.fee*x.acres; oth+=x.oth*x.acres; othChg+=(x.oth-x.curOth)*x.acres;
     // full cost with this scenario's chem (and custom application) in place of the plan's (a field on a crop budget keeps its budget)
-    const full=getFullCostPerAcre(x.f)*x.acres+(x.hasPlan?(x.cpa-x.curCpa+x.fee-x.curFee)*x.acres:0)-rb;
+    const full=getFullCostPerAcre(x.f)*x.acres+(x.hasPlan?(x.cpa-x.curCpa+x.oth-x.curOth+x.fee-x.curFee)*x.acres:0)-rb;
     net+=getFieldRevPA(x.f)*x.acres-full;
     if(k){const E=ents[k];E.ac+=x.acres;E.chem+=x.cpa*x.acres-rb;E.passAc+=x.passes*x.acres;
       x.groups.forEach(g=>{if(String(g)[0]==='H')E.groups.add(g);});E.cost+=full;E.bu+=x.acres*(fYield(x.f)||0);}
@@ -8077,7 +8138,7 @@ function csCalc(sc){
       if(wrong.length)notes.wrongEnt.push(`${x.f.name} (${cpEnt(k).name}) is on ${wrong.map(p=>p.name).join(' + ')}`);
     }
   });
-  return {chem,rebT,net,fee,ents,reb,notes,prods:csProducts(rows)};
+  return {chem,rebT,net,fee,oth,othChg,ents,reb,notes,prods:csProducts(rows)};
 }
 function byFieldGet(m,id){return m.get(String(id))||0;}
 // Product use by enterprise: {ent:{productKey:{name,ac,cost,apps,rates:Set,passes:Set,fields}}}
@@ -8145,6 +8206,7 @@ function renderInputsScenarios(cont){
     +row('Per-acre & flat rebates',c=>c.rebT?`−${cpMoney(c.rebT,0)}<div style="font-size:10px;color:var(--g400)">${c.reb.list.map(x=>chemEsc(x.r.name)).join(', ')}</div>`:'—')
     +row('<b>Net chem $</b>',(c,i)=>`<b>${cpMoney(c.chem-c.rebT,0)}</b>${i?diff(c.chem-c.rebT,base.chem-base.rebT,'low'):''}`)
     +(calc.some(c=>c.fee>0.5)?row('Custom application $ <span style="color:var(--g400);font-size:10px">(not in chem $)</span>',(c,i)=>`${c.fee>0.5?cpMoney(c.fee,0):'—'}${i?diff(c.fee,base.fee,'low'):''}`):'')
+    +(calc.some(c=>c.oth>0.5||Math.abs(c.othChg)>0.5)?row('Fertilizer, seed & other in programs <span style="color:var(--g400);font-size:10px">(not in chem $)</span>',(c,i)=>`${c.oth>0.5?cpMoney(c.oth,0):'—'}${i?diff(c.othChg,0,'low'):''}`):'')
     +sec('Net chem $ per acre');
   ents.forEach(e=>{body+=row(`${e.name} <span style="color:var(--g400);font-size:10px">${cpAc(base.ents[e.k].ac)} ac</span>`,(c,i)=>{const E=c.ents[e.k];const v=E.ac?E.chem/E.ac:0;
     const b=base.ents[e.k].ac?base.ents[e.k].chem/base.ents[e.k].ac:0;const d=v-b;
@@ -8191,6 +8253,7 @@ function renderInputsScenarios(cont){
   cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}${undo}
     <div class="alert alert-info" style="margin-bottom:12px;font-size:12px">
       A scenario is a set of programs. Check the programs to include. Each field in a checked program gets that program's chem cost <b>in place of</b> its current chem lines; fields in no program keep their current plan.
+      Fertilizer, seed and other products in a program replace only the same product in the same pass; the rest of the field's lines stay.
       Yields don't change between scenarios. Nothing changes your field plans until you click <b>Send to fields</b> on a scenario.
     </div>
     <div class="card">
@@ -8221,11 +8284,13 @@ function csToggle(id,pid,on){const o=csFind(id);if(!o)return;
 
 /* ════════════════════════════════════════════════════
    SEND TO FIELD PLANS — a scenario's programs replace the planned chem lines on their fields.
-   Never touched: lines marked ✓ applied, lines pinned 📌 keep, and every non-chem line.
+   Fertilizer, seed and other program lines replace only the same product in the same pass (see csOther).
+   Never touched: lines marked ✓ applied, lines pinned 📌 keep, and every other non-chem line.
    A field with no application plan yet is skipped (its costs come from the crop budget).
    The plans as they were are saved in S.chemLastSend so the send can be undone.
 ════════════════════════════════════════════════════ */
-const CS_GL_DEFAULT={'CHEM HERB':'457','GLYPHOSATE':'456','CHEM FUNG':'456','CHEM INSECT':'456','ADJUVANT':'457','WATER CONDITIONER':'460'};
+const CS_GL_DEFAULT={'CHEM HERB':'457','GLYPHOSATE':'456','CHEM FUNG':'456','CHEM INSECT':'456','ADJUVANT':'457','WATER CONDITIONER':'460',
+  'N FERTILIZER':'459','FERTILIZER NON-N':'459','N STAB':'459','PGR':'456','SEED':'455'};
 function csGl(cat){
   const n={};(S.fields||[]).forEach(f=>getFieldPlan(f.id).forEach(r=>{if(r.category===cat&&r.glCode)n[r.glCode]=(n[r.glCode]||0)+1;}));
   const best=Object.entries(n).sort((a,b)=>b[1]-a[1])[0];
@@ -8233,13 +8298,13 @@ function csGl(cat){
 }
 // A program line as an Application Plan row, priced so its $/ac matches the program.
 function csLineToRow(l,f,progName,id){
-  const pr=cpPriceLine(l), q=pr.q, base=CHEM_RU_BASE[pr.form][pr.ru];
-  let purchUnit, uom, cost=0, vendor='', cat=/fung/i.test(l.pass||'')?'CHEM FUNG':'CHEM HERB';
+  const pr=cpPriceLine(l), q=pr.q;
+  let purchUnit=1/pr.per, uom=q?String(q.unit||'GAL').toUpperCase():pr.unit, cost=0,   // the Registry's own unit, so the line matches logged purchases
+    vendor='', cat=/fung/i.test(l.pass||'')?'CHEM FUNG':'CHEM HERB';
   if(q){
-    vendor=q.vendor||''; cost=Math.round(chemNet(q).net*10000)/10000; uom=String(q.unit||'GAL').toUpperCase();
-    const amt=chemUnitAmount(q.unit,pr.form); purchUnit=amt?amt/base:(+q.purchUnit||1);
-    if(isChemType(q.type)||q.type==='WATER CONDITIONER')cat=q.type;
-  } else {uom=pr.form==='dry'?'LB':'GAL';purchUnit=1/base;}
+    vendor=q.vendor||''; cost=Math.round(chemNet(q).net*10000)/10000;
+    if(q.type)cat=q.type;
+  }
   return {id,category:cat,vendor,product:l.product,glCode:csGl(cat),rate:+l.rate||0,purchUnit:Math.round(purchUnit*1e6)/1e6,
     costPerUnit:cost,uom,appliedAcres:+f.acres||0,dateApplied:'',isActual:false,notes:`Program: ${progName}`,pass:l.pass||'',fromProgram:progName};
 }
@@ -8258,17 +8323,21 @@ function csSendPlan(sc){
     const plan=getFieldPlan(f.id), acres=+f.acres||0;
     if(!plan.length){out.push({f,noPlan:true,progs:ps});return;}
     const isChem=r=>CS_CHEM_CATS.includes(r.category);
-    const remove=plan.filter(r=>isChem(r)&&!r.isActual&&!r.keep), stay=plan.filter(r=>isChem(r)&&(r.isActual||r.keep));
+    const lines=ps.flatMap(p=>cpFieldLines(p,f.id)).filter(l=>String(l.product||'').trim()&&+l.rate>0), O=csOther(plan,lines);
+    const remove=[...plan.filter(r=>isChem(r)&&!r.isActual&&!r.keep),...O.remove], stay=[...plan.filter(r=>isChem(r)&&(r.isActual||r.keep)),...O.stay];
     const used=new Set(), add=[], skipped=[];
     ps.forEach(p=>cpFieldLines(p,f.id).forEach(l=>{
       if(!String(l.product||'').trim()||!(+l.rate>0))return;
       // already there as an applied or pinned line in the same pass → don't add it twice
-      const dup=stay.find(r=>!used.has(r)&&chemNorm(csStrip2nd(r.product))===chemNorm(l.product)&&(r.pass||'')===(l.pass||''));
+      const dup=stay.find(r=>!used.has(r)&&csDup(r,l));
       if(dup){used.add(dup);skipped.push({l,r:dup});return;}
       add.push({l,prog:p.name,cpa:cpPriceLine(l).cpa,noQuote:!cpQuote(l)});
     }));
     const tot=rows=>rows.reduce((s,r)=>s+calcRowTotal(r,f.acres),0);
-    const oldCpa=acres?tot(plan.filter(isChem))/acres:0;
+    const oldCpa=acres?tot([...plan.filter(isChem),...O.remove,...O.stay])/acres:0;
+    // fertilizer etc. of a kind being added that stays on the plan under another name or pass: worth a look
+    const cats=new Set(add.map(a=>cpQuote(a.l)).filter(cpIsOther).map(q=>q.type));
+    const left=plan.filter(r=>cats.has(r.category)&&!r.customFee&&!O.remove.includes(r)&&!O.stay.includes(r));
     const newCpa=acres?(tot(stay)/acres+add.reduce((s,a)=>s+a.cpa,0)):0;
     // Custom application: program fee lines from an earlier send always go; custom spraying lines you entered go only when a pass here has a fee.
     // Applied ✓ and pinned 📌 lines stay, and a fee already there as applied/pinned on the same pass isn't added again.
@@ -8276,7 +8345,7 @@ function csSendPlan(sc){
     const feeRemove=plan.filter(r=>csIsSprayFee(r)&&!r.isActual&&!r.keep&&(r.customFee||fees.length));
     const feeStay=plan.filter(r=>csIsSprayFee(r)&&(r.isActual||r.keep));
     const feeAdd=fees.filter(x=>!feeStay.some(r=>(r.pass||'')===x.pass));
-    out.push({f,progs:ps,remove,stay,add,skipped,oldCpa,newCpa,fees:feeAdd,feeRemove,
+    out.push({f,progs:ps,left,remove,stay,add,skipped,oldCpa,newCpa,fees:feeAdd,feeRemove,
       oldFee:acres?tot(feeRemove)/acres:0,newFee:feeAdd.reduce((s,x)=>s+x.fee,0)});
   });
   return out;
@@ -8292,6 +8361,7 @@ function csSendModal(id){
       ${x.remove.length?`<div><span style="color:#b91c1c">Removes ${x.remove.length}:</span> ${nm(x.remove.map(r=>r.product))}</div>`:''}
       <div><span style="color:var(--gm)">Adds ${x.add.length}:</span> ${nm(x.add.map(a=>`${a.l.product} ${cpNum(a.l.rate)} ${cpPriceLine(a.l).ru}`))}</div>
       ${x.stay.length?`<div style="color:var(--g400)">Leaves: ${x.stay.map(r=>`${chemEsc(r.product)} ${r.isActual?'(applied)':'(📌)'}`).join(', ')}</div>`:''}
+      ${x.left.length?`<div style="color:#b45309">Also stays on the plan: ${x.left.map(r=>`${chemEsc(r.product)}${r.pass?` (${chemEsc(csPassShort(r.pass))})`:''}`).join(', ')}</div>`:''}
       ${x.skipped.length?`<div style="color:var(--g400)">Not added again (already there): ${nm(x.skipped.map(s=>s.l.product))}</div>`:''}
       ${x.feeRemove.length||x.fees.length?`<div>Custom application: ${x.feeRemove.length?`<span style="color:#b91c1c">removes</span> ${nm(x.feeRemove.map(r=>`${r.product}${r.pass?' ('+csPassShort(r.pass)+')':''}`))}${x.fees.length?'; ':''}`:''}${x.fees.length?`<span style="color:var(--gm)">adds</span> ${x.fees.map(y=>`${chemEsc(csPassShort(y.pass))} ${cpMoney(y.fee)}/ac`).join(', ')}`:''}</div>`:''}
     </td>
@@ -8301,11 +8371,12 @@ function csSendModal(id){
   const noQ=go.reduce((s,x)=>s+x.add.filter(a=>a.noQuote).length,0);
   openModal(`
     <div style="font-size:12px;margin-bottom:8px">Planned chem lines on these fields are replaced with the scenario's program lines.
-      <b>Applied ✓ lines, pinned 📌 lines, and fertilizer, seed and other lines are left alone.</b> The one exception: when a program pass is custom applied, its fee replaces the field's planned custom spraying line. You can undo this afterward.</div>
+      Fertilizer, seed and other products in the program replace only the same product in the same pass.
+      <b>Applied ✓ lines, pinned 📌 lines and all other lines are left alone.</b> When a program pass is custom applied, its fee replaces the field's planned custom spraying line. Lines in amber stay as well: make sure they aren't the same product under another name. You can undo this afterward.</div>
     ${skip.length?`<div class="alert alert-warn" style="font-size:12px">Skipped, no application plan yet: ${nm(skip.map(x=>x.f.name))}. Start a plan for these fields first.</div>`:''}
     ${noQ?`<div class="alert alert-warn" style="font-size:12px">${noQ} line${noQ===1?'':'s'} have no quote and will go in at $0.</div>`:''}
     ${wrong.length?`<div class="alert alert-warn" style="font-size:12px;color:#b91c1c"><b>Wrong crop?</b> ${nm(wrong)}. Uncheck the field on that program before sending if this isn't intended.</div>`:''}
-    <div class="table-scroll" style="max-height:52vh;overflow:auto"><table><thead><tr><th>Field</th><th>Changes</th><th class="tr">Chem $/ac</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="table-scroll" style="max-height:52vh;overflow:auto"><table><thead><tr><th>Field</th><th>Changes</th><th class="tr">$/ac of these lines</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div style="display:flex;gap:8px;margin-top:12px">
       <button class="btn btn-p" onclick="csSendApply('${id}')" ${go.length?'':'disabled'}>Send to ${go.length} field plan${go.length===1?'':'s'}</button>
       <button class="btn btn-o" onclick="closeModal()">Cancel</button></div>`,
@@ -8353,9 +8424,10 @@ function buyNeeds(sc){
     e.qty+=qty; if(!e.q&&q)e.q=q; need.set(k,e);
   };
   const fromPlan=f=>getFieldPlan(f.id).forEach(r=>{
-    if(!CS_CHEM_CATS.includes(r.category)||r.isActual)return;
+    if(!(CS_CHEM_CATS.includes(r.category)||(r.fromProgram&&!r.customFee))||r.isActual)return;
     const name=csStrip2nd(r.product), qs=cpQuotes(name);
-    add(name,r.vendor,r.uom||'GAL',calcRowUnits(r,f.acres),qs.find(x=>chemNorm(x.vendor)===chemNorm(r.vendor))||null);
+    const q=qs.find(x=>chemNorm(x.vendor)===chemNorm(r.vendor))||null;
+    add(name,r.vendor,cpIsOther(q)?cpRates(name,q).unit:r.uom||'GAL',calcRowUnits(r,f.acres),q);
   });
   (S.fields||[]).forEach(f=>{
     const ps=sc?(S.chemPrograms||[]).filter(p=>(sc.programIds||[]).includes(p.id)&&cpProgFields(p).some(x=>String(x.id)===String(f.id))):[];
@@ -8363,9 +8435,7 @@ function buyNeeds(sc){
     ps.forEach(p=>cpFieldLines(p,f.id).forEach(l=>{
       if(!String(l.product||'').trim())return;
       const pr=cpPriceLine(l), q=pr.q, ac=+f.acres||0;
-      if(q){const amt=chemUnitAmount(q.unit,pr.form);
-        add(l.product,q.vendor,q.unit,amt?pr.base*ac/amt:(+l.rate||0)/(+q.purchUnit||1)*ac,q);}
-      else add(l.product,'',pr.form==='dry'?'LB':'GAL',pr.base*ac,null);
+      add(l.product,q?q.vendor:'',pr.unit,pr.units*ac,q);
     }));
   });
   return [...need.values()];
@@ -8418,7 +8488,7 @@ function renderInputsBuy(cont){
   cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
     <div class="card">
       <div class="ch"><div><div class="ct">Buy list — ${chemEsc(S.settings?.year||'')}</div>
-        <div class="cs">Herbicide, fungicide, insecticide and adjuvants, after carry-in (Inventory tab) and what you've bought (Purchases tab), rounded up to whole containers</div></div>
+        <div class="cs">Herbicide, fungicide, insecticide and adjuvants, plus any fertilizer or other products in your programs, after carry-in (Inventory tab) and what you've bought (Purchases tab), rounded up to whole containers</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <select class="fi" style="width:240px" onchange="window._buySrc=this.value;renderInputsPage()">
             <option value="">Field plans (planned lines, not yet applied)</option>
@@ -8456,8 +8526,7 @@ function cpPrintHtml(p){
   // product totals across the program's fields (field exceptions included)
   const need=new Map();
   fields.forEach(f=>cpFieldLines(p,f.id).forEach(l=>{if(!String(l.product||'').trim())return;const pr=cpPriceLine(l),q=pr.q;
-    const amt=q?chemUnitAmount(q.unit,pr.form):null, unit=q&&amt?String(q.unit).toUpperCase():(pr.form==='dry'?'LB':'GAL');
-    const qty=amt?pr.base*(+f.acres||0)/amt:pr.base*(+f.acres||0);
+    const unit=pr.unit, qty=pr.units*(+f.acres||0);
     const k=chemNorm(l.product)+'|'+unit; const e=need.get(k)||{name:l.product,unit,qty:0,q};e.qty+=qty;need.set(k,e);}));
   const needRows=[...need.values()].map(n=>{let c='';if(n.q&&+n.q.container>0&&String(n.q.containerUnit||n.q.unit).toUpperCase()===n.unit)c=`${Math.ceil(n.qty/+n.q.container-1e-9)} × ${+n.q.container} ${n.unit.toLowerCase()}`;
     return `<tr><td>${chemEsc(n.name)}</td><td class="tr">${q2(n.qty)} ${n.unit.toLowerCase()}</td><td>${c}</td></tr>`;}).join('');
