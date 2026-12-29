@@ -96,6 +96,55 @@ select.fi{cursor:pointer}
 .pf{height:100%;border-radius:3px}
 .pf.g{background:var(--gl)}.pf.a{background:var(--am)}.pf.r{background:#ef4444}
 .table-scroll{overflow-x:auto}
+/* Inputs & Inventory — compact (spreadsheet) rows. Toggle in the top bar; .cx = left out when compact, .cs-only = only when compact */
+.cs-only{display:none}
+#page-inputs.cpt .cs-only{display:inline}
+#page-inputs.cpt .cx{display:none!important}
+#page-inputs.cpt .topbar{padding:5px 14px}
+#page-inputs.cpt .topbar h1{font-size:14px}
+#page-inputs.cpt #inputs-sub{display:none}
+#page-inputs.cpt .tbr{gap:4px}
+#page-inputs.cpt .btn{padding:3px 8px;font-size:11px}
+#page-inputs.cpt .page-content{padding:8px 12px}
+#page-inputs.cpt .card{padding:8px 10px;margin-bottom:8px}
+#page-inputs.cpt .ch{margin-bottom:6px;align-items:center}
+#page-inputs.cpt .ct{font-size:12px}
+#page-inputs.cpt .cs{font-size:10.5px;margin-top:0}
+#page-inputs.cpt .alert{padding:4px 9px;font-size:11px!important;margin-bottom:6px!important}
+#page-inputs.cpt .hlp{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#page-inputs.cpt .hlp.open{white-space:normal}
+#page-inputs.cpt .mg{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px!important}
+#page-inputs.cpt .mc{padding:3px 9px;display:flex;align-items:baseline;gap:6px}
+#page-inputs.cpt .ml{margin:0;font-size:9.5px}
+#page-inputs.cpt .mv{font-size:13px}
+#page-inputs.cpt .ms{margin:0;font-size:10px}
+#page-inputs.cpt .fi{padding:1px 4px!important;font-size:11px!important;border-radius:3px}
+#page-inputs.cpt table{font-size:11px;line-height:1.25}
+#page-inputs.cpt th{padding:3px 5px;font-size:9.5px;letter-spacing:0}
+#page-inputs.cpt td{padding:1px 5px;border-bottom:1px solid var(--g200);border-right:1px solid var(--g100)}
+#page-inputs.cpt td .fi{padding:0 2px!important;height:18px;border-color:transparent;background:transparent}
+#page-inputs.cpt td input.fi{border-color:var(--g200);background:#fff}
+#page-inputs.cpt td input[type=checkbox]{margin:0;width:12px;height:12px;vertical-align:middle}
+#page-inputs.cpt td .fi:hover,#page-inputs.cpt td .fi:focus{border-color:var(--gl);background:#fff}
+#page-inputs.cpt td .btn{padding:0 5px;font-size:10px;line-height:16px}
+#page-inputs.cpt td .ie{padding:0 2px;min-width:0}
+#page-inputs.cpt td .b{padding:0 4px;font-size:9px}
+#page-inputs.cpt:not([data-tab=scenarios]) td>div:not([style*=flex]){display:inline;margin:0 0 0 5px!important}
+#page-inputs.cpt .rt td{white-space:nowrap}
+#page-inputs.cpt .rt .clip{max-width:215px;min-width:0!important;overflow:hidden;text-overflow:ellipsis}
+#page-inputs.cpt .rt .clip2{max-width:110px;min-width:0!important;overflow:hidden;text-overflow:ellipsis}
+#page-inputs.cpt .rt td{padding:1px 4px;min-width:0!important}
+#page-inputs.cpt .rt th{white-space:normal!important;padding:3px 4px;vertical-align:bottom;line-height:1.15}
+#page-inputs.cpt .rt td select.fi{appearance:none;-webkit-appearance:none;width:auto!important;cursor:pointer}
+#page-inputs.cpt .rt .ty{width:104px!important}
+@media(min-width:641px){
+  #page-inputs.cpt .table-scroll{max-height:calc(100vh - 62px);overflow:auto}
+  #page-inputs.cpt .table-scroll thead th{position:sticky;top:0;z-index:3}
+  #page-inputs.cpt[data-tab=registry] .table-scroll{max-height:max(320px,calc(100vh - 150px))}
+  #page-inputs.cpt .rt tbody tr{background:#fff}
+  #page-inputs.cpt .rt tbody td:nth-child(2){position:sticky;left:0;z-index:2;background:inherit}
+  #page-inputs.cpt .rt thead th:nth-child(2){left:0;z-index:4}
+}
 input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm)}
 .cat-group-hdr{background:var(--g100)!important;cursor:pointer;user-select:none}
 .cat-group-hdr:hover td{background:var(--g200)!important}
@@ -6464,10 +6513,15 @@ function renderInputsPage(){
   const cont=document.getElementById('inputs-content');
   if(!tbr||!cont)return;
   if(!window._inputsTab) window._inputsTab='registry';
-  const cur=window._inputsTab;
+  const cur=window._inputsTab, page=document.getElementById('page-inputs'), view=cur+'|'+(window._cpCur||'');
+  const cpt=inCompact(); page.classList.toggle('cpt',cpt); page.dataset.tab=cur;
+  // tables scroll on their own when compact: an edit redraws the page, so put them back where they were
+  const pos=page.dataset.view===view?[...cont.querySelectorAll('.table-scroll')].map(t=>[t.scrollTop,t.scrollLeft]):[];
+  page.dataset.view=view;
   const tabs=[['registry','Registry'],['compare','Compare products'],['programs','Programs'],['scenarios','Compare scenarios'],['buy','Buy list'],['purchases','Purchases'],['summary','Purchase Summary'],['inventory','Inventory']];
   if((S.inputPlans||[]).length||cur==='plans') tabs.push(['plans','Old plan builder']);
-  tbr.innerHTML=tabs.map(([k,l])=>`<button class="btn ${cur===k?'btn-p':'btn-o'}" onclick="window._inputsTab='${k}';renderInputsPage()">${l}</button>`).join('');
+  tbr.innerHTML=tabs.map(([k,l])=>`<button class="btn ${cur===k?'btn-p':'btn-o'}" onclick="window._inputsTab='${k}';renderInputsPage()">${l}</button>`).join('')
+    +`<button class="btn btn-o" title="${cpt?'Bigger text and more room between rows':'Small text and tight rows, like a spreadsheet'}" onclick="inSetCompact(${!cpt})">${cpt?'🔍 Larger rows':'☰ Compact rows'}</button>`;
   if(cur==='registry') renderInputsRegistry(cont);
   else if(cur==='compare') renderInputsCompare(cont);
   else if(cur==='programs') renderInputsPrograms(cont);
@@ -6477,7 +6531,16 @@ function renderInputsPage(){
   else if(cur==='plans') renderInputsPlans(cont);
   else if(cur==='summary') renderInputsSummary(cont);
   else if(cur==='inventory') renderInputsInventory(cont);
+  const ts=cont.querySelectorAll('.table-scroll'); pos.forEach(([y,x],i)=>{if(ts[i]){ts[i].scrollTop=y;ts[i].scrollLeft=x;}});
 }
+// Row size on this device: compact unless switched off (phones start with the larger rows)
+function inCompact(){
+  if(window._inCpt!=null)return window._inCpt;
+  let v=null; try{v=localStorage.getItem('fpm_inputs_compact');}catch(e){}
+  return v==null?window.innerWidth>640:v==='1';
+}
+function inSetCompact(on){window._inCpt=on;try{localStorage.setItem('fpm_inputs_compact',on?'1':'0');}catch(e){} renderInputsPage();}
+document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('#page-inputs.cpt .hlp');if(h&&!e.target.closest('.ie,button'))h.classList.toggle('open');});
 
 /* ────────────────────────────────────────────────────
    REGISTRY — inline editing, sortable, searchable
@@ -6679,17 +6742,17 @@ function renderInputsRegistry(cont){
     const ru=chemRateUnits(p.unit);
     const totAi=ai?ai.reduce((s,a)=>s+a.lb,0):0;
     let actCell, perLb='', perOz='';
-    const mkUnit=t=>`<span style="font-size:10px;color:#b45309" title="Dry products are sold by the lb or oz">${t} — price is per <span class="ie" onclick="regEditSelect('${p.id}','unit','LB')">LB</span> or <span class="ie" onclick="regEditSelect('${p.id}','unit','OZ')">OZ</span>?</span>`;
+    const mkUnit=t=>`<span style="font-size:10px;color:#b45309" title="Dry products are sold by the lb or oz: which is this price per?"><span class="cx">${t} — price is </span>per <span class="ie" onclick="regEditSelect('${p.id}','unit','LB')">LB</span> or <span class="ie" onclick="regEditSelect('${p.id}','unit','OZ')">OZ</span>?</span>`;
     if(chem){
       const oz=chemAiPerUnit(lbl,'OZ');
-      if(oz)perOz=oz.map(a=>`<div>${chemLbTxt(a.lb)}</div>`).join('')+(oz.length>1?`<div style="font-size:10px;color:var(--g400)">${chemLbTxt(oz.reduce((s,a)=>s+a.lb,0))} total</div>`:'')+`<div style="font-size:10px;color:var(--g400)">per ${lbl.form==='dry'?'dry oz':'fl oz'}</div>`;
+      if(oz)perOz=oz.map(a=>`<div class="${oz.length>1?'cx':''}">${chemLbTxt(a.lb)}</div>`).join('')+(oz.length>1?`<div style="font-size:10px;color:var(--g400)">${chemLbTxt(oz.reduce((s,a)=>s+a.lb,0))} total</div>`:'')+`<div class="cx" style="font-size:10px;color:var(--g400)">per ${lbl.form==='dry'?'dry oz':'fl oz'}</div>`;
       actCell=lbl&&(lbl.actives||[]).length
-        ? `<span class="ie" style="font-size:11px" onclick="chemLabelModal('${p.id}')">${lbl.actives.map(a=>`${chemEsc(a.name)} ${chemStrengthTxt(lbl,a)}${(a.group||chemGroup(a.name))?` <span class="b bx" style="font-size:9px;padding:0 4px">${chemEsc(a.group||chemGroup(a.name))}</span>`:''}`).join('<br>')}</span>${lbl.check?`<div style="font-size:10px;color:#b45309">⚠ not confirmed: ${chemEsc(lbl.check)}</div>`:''}`
+        ? `<span class="ie" style="font-size:11px" onclick="chemLabelModal('${p.id}')">${lbl.actives.map(a=>`${chemEsc(a.name)} ${chemStrengthTxt(lbl,a)}${(a.group||chemGroup(a.name))?` <span class="b bx" style="font-size:9px;padding:0 4px">${chemEsc(a.group||chemGroup(a.name))}</span>`:''}`).join('<br class="cx"><span class="cs-only"> + </span>')}</span>${lbl.check?`<div style="font-size:10px;color:#b45309" title="Not confirmed: ${chemEsc(lbl.check)}">⚠<span class="cx"> not confirmed: ${chemEsc(lbl.check)}</span></div>`:''}`
         : !chemWantsLabel(p) ? `<span style="font-size:11px;color:var(--g400)">no active${known&&known.none?': '+chemEsc(known.none):''}</span>`
         : `<span class="ie" style="font-size:11px;color:#b45309" onclick="chemLabelModal('${p.id}')">＋ add label info</span>${known&&(known.why||known.unk)?`<div style="font-size:10px;color:#b45309">⚠ ${chemEsc(known.why||known.unk)}</div>`:''}`;
       if(ai&&n.net>0)perLb=ai.length===1
-        ? `<b>$${(n.net/ai[0].lb).toFixed(2)}</b><div style="font-size:10px;color:var(--g400)">per lb ${chemEsc(ai[0].name)}${ai[0].basis==='ae'?' ae':''}</div>`
-        : `<b>$${(n.net/totAi).toFixed(2)}</b><div style="font-size:10px;color:var(--g400)">per lb total active</div>`;
+        ? `<b>$${(n.net/ai[0].lb).toFixed(2)}</b><div class="cx" style="font-size:10px;color:var(--g400)">per lb ${chemEsc(ai[0].name)}${ai[0].basis==='ae'?' ae':''}</div>`
+        : `<b>$${(n.net/totAi).toFixed(2)}</b><div class="cx" style="font-size:10px;color:var(--g400)">per lb total active</div>`;
       else if(lbl&&!ai)perLb=lbl.form==='dry'&&!['LB','OZ','TON'].includes(String(p.unit||'').toUpperCase())
         ? mkUnit(`priced per ${chemEsc(String(p.unit||'').toLowerCase())}`)
         : `<span style="font-size:10px;color:var(--g400)" title="Price unit doesn't match a ${lbl.form} product">check unit</span>`;
@@ -6700,7 +6763,7 @@ function renderInputsRegistry(cont){
     rows+=`<tr ${p.selected?'style="background:#f0fdf4"':''} id="reg-row-${p.id}">
       <td class="tc"><input type="checkbox" ${p.selected?'checked':''} onchange="regToggleSelected('${p.id}',this.checked)" title="Use this quote in plans"></td>
       <td style="min-width:150px"><span class="ie" style="font-weight:${first?600:400};padding-left:${first?0:12}px" onclick="regEditCell('${p.id}','name',this)">${first?'':'↳ '}${chemEsc(p.name)}</span></td>
-      <td><select class="fi" style="font-size:11px;padding:2px 4px;width:112px" onchange="regEditSelect('${p.id}','type',this.value)">
+      <td><select class="fi ty" style="font-size:11px;padding:2px 4px;width:112px" onchange="regEditSelect('${p.id}','type',this.value)">
         ${(REG_TYPES.includes(p.type)||!p.type?REG_TYPES:[p.type,...REG_TYPES]).map(t=>`<option ${p.type===t?'selected':''}>${t}</option>`).join('')}</select></td>
       <td style="min-width:110px"><span class="ie" onclick="regEditCell('${p.id}','vendor',this)">${chemEsc(p.vendor)||'—'}</span></td>
       <td style="white-space:nowrap"><span class="ie" onclick="regEditCell('${p.id}','quoteDate',this,'date')">${quoted}</span>${chemQuoteOld(p)?`<div>${chemQuoteOldTag(p)}</div>`:''}</td>
@@ -6709,14 +6772,14 @@ function renderInputsRegistry(cont){
         <select class="fi" style="font-size:11px;padding:1px 2px;width:58px" onchange="regEditSelect('${p.id}','unit',this.value)">
         ${['GAL','QT','LB','OZ','TON','BAG','UNIT','SEED','ACRES'].map(u=>`<option ${(p.unit||'GAL')===u?'selected':''}>${u}</option>`).join('')}</select></td>
       <td class="tr" style="white-space:nowrap" title="${chemEsc(n.notes.join(' · ')||'No discounts or rebates')}">${n.notes.length?`<b style="color:var(--gm)">$${n.net.toFixed(2)}</b><div style="font-size:10px;color:var(--gm)">−${((1-n.net/(+p.price||1))*100).toFixed(1)}%</div>`:`$${n.net.toFixed(2)}`}
-        ${p.programsIncluded?`<div style="font-size:10px;color:var(--gm)" title="The dealer's price already has the programs in it, so no rebates are taken off">programs in price</div>`:''}<div><span class="ie" style="font-size:10px;color:var(--g400)" onclick="chemTermsModal('${p.id}')">${(+p.prepayPct||0)+(+p.earlyPayPct||0)||p.programsIncluded?'terms':'＋ terms'}</span></div></td>
+        ${p.programsIncluded?`<div style="font-size:10px;color:var(--gm)" title="The dealer's price already has the programs in it, so no rebates are taken off">programs in price</div>`:''}<div><span class="ie" style="font-size:10px;color:var(--g400)" title="Prepay, early-pay and program terms" onclick="chemTermsModal('${p.id}')">${(+p.prepayPct||0)+(+p.earlyPayPct||0)||p.programsIncluded?'terms':'＋<span class="cx"> terms</span>'}</span></div></td>
       <td>${ru?`<select class="fi" style="font-size:11px;padding:2px 4px;width:62px" onchange="regEditSelect('${p.id}','purchUnit',+this.value)" title="Unit your rate is written in">
           ${ru.map(([l,v])=>`<option value="${v}" ${(+p.purchUnit||0)===v?'selected':''}>${l}</option>`).join('')}${ru.some(([,v])=>v===(+p.purchUnit||0))?'':`<option selected value="${+p.purchUnit||1}">${+p.purchUnit||1}/unit</option>`}</select>`
         :`<span class="ie" onclick="regEditCell('${p.id}','purchUnit',this,'number')" title="Rate units per priced unit">${p.purchUnit||1}</span>`}</td>
-      <td style="min-width:150px">${actCell}</td>
+      <td class="clip" style="min-width:150px" title="${chemEsc(lbl?(lbl.actives||[]).map(a=>a.name+' '+chemStrengthTxt(lbl,a)).join(' + '):'')}">${actCell}</td>
       <td class="tr" style="white-space:nowrap;font-size:11px">${perOz}</td>
       <td class="tr" style="white-space:nowrap">${perLb}</td>
-      <td style="min-width:110px"><span class="ie" onclick="regEditCell('${p.id}','notes',this)" style="font-size:11px;color:var(--g400)">${chemEsc(p.notes)||'—'}</span></td>
+      <td class="clip2" style="min-width:110px" title="${chemEsc(p.notes)}"><span class="ie" onclick="regEditCell('${p.id}','notes',this)" style="font-size:11px;color:var(--g400)">${chemEsc(p.notes)||'—'}</span></td>
       <td class="tc"><button class="btn btn-r btn-s" onclick="regDelete('${p.id}')">✕</button></td>
     </tr>`;
   });
@@ -6752,11 +6815,11 @@ function renderInputsRegistry(cont){
           <button class="btn btn-p" onclick="chemQuoteModal()">📝 Enter a quote</button>
         </div>
       </div>
-      <div class="alert alert-info" style="margin-bottom:10px;font-size:11px">
+      <div class="alert alert-info hlp" style="margin-bottom:10px;font-size:11px">
         Check <b>✓</b> on the quote you'll buy from; its <b>net price</b> (after prepay, early-pay and rebates) flows into this year's planned applications.
         <b>Rate in</b> is the unit your per-acre rate is written in (fl oz, pt, oz, lb). Add <b>label info</b> to chemicals to see pounds of active per ounce and the price per pound. <b>ae</b> = acid equivalent; a premix's price is per lb of all its actives together.
       </div>
-      <div class="table-scroll"><table>
+      <div class="table-scroll"><table class="rt">
         <thead><tr><th class="tc" title="Use this quote">✓</th>${sortHdr('Product','name')}${sortHdr('Type','type')}${sortHdr('Vendor','vendor')}${sortHdr('Quoted','quoteDate')}
           <th>Container</th>${sortHdr('List price','price','tr')}${sortHdr('Net price','net','tr')}<th>Rate in</th>${sortHdr('Active ingredients','active')}<th class="tr">lb active per oz</th>${sortHdr('$ per lb active','perLb','tr')}<th>Notes / returns</th><th></th></tr></thead>
         <tbody>${rows}</tbody></table></div>
@@ -6870,7 +6933,7 @@ function renderInputsCompare(cont){
   const canFill=need.filter(p=>{const k=chemKnown(p.name);return k&&(k.actives||k.pick);}).length;
   const msg=window._regMsg; window._regMsg='';
   cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
-    <div class="alert alert-info" style="margin-bottom:12px;font-size:12px">Products with the same active ingredients, priced at the <b>same pounds of active per acre</b> from each quote's net price. Every quote in the Registry with label info is here.
+    <div class="alert alert-info hlp" style="margin-bottom:12px;font-size:12px">Products with the same active ingredients, priced at the <b>same pounds of active per acre</b> from each quote's net price. Every quote in the Registry with label info is here.
       Same actives doesn't always mean same label: check safener, crop, timing and rate limits before switching. Per-acre and flat rebates aren't in these prices.</div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><label class="fl" style="margin:0">Containing</label>
       <select class="fi" style="width:220px" onchange="window._cmpAct=this.value;renderInputsPage()"><option value="">Any active ingredient</option>${acts.map(a=>`<option ${a===act?'selected':''}>${chemEsc(a)}</option>`).join('')}</select></div>
@@ -7241,8 +7304,10 @@ function regAddNew(){
   });
   window._regSearch=''; window._regTypeFilter='ALL'; window._regSort={col:'name',dir:1};
   save(); renderInputsPage();
-  // Scroll to bottom so user sees new row
-  setTimeout(()=>{ const t=document.querySelector('#inputs-content .table-scroll'); if(t) t.scrollTop=t.scrollHeight; },100);
+  // The list is sorted by name, so go to the new row wherever it landed
+  const id=S.products[S.products.length-1].id;
+  setTimeout(()=>{const r=document.getElementById('reg-row-'+id);if(r)r.scrollIntoView({block:'center'});},100);
+
 }
 
 function regImportFromAppPlans(){
@@ -7795,7 +7860,7 @@ function renderInputsPrograms(cont){
       ${hidden.map(e=>{const n=S.chemPrograms.filter(p=>p.ent===e.k).length;return `No fields are ${chemEsc(e.name)} in ${chemEsc(yr)}${n?` (${n} program${n===1?'':'s'} kept, not used)`:''}`;}).join(' · ')}.
       <span class="ie" onclick="window._cpShowEmpty=${window._cpShowEmpty?'false':'true'};renderInputsPage()">${window._cpShowEmpty?'Hide':'Show'}</span></div>`:'');
   cont.innerHTML=head+`
-    <div class="alert alert-info" style="margin-bottom:12px;font-size:12px">
+    <div class="alert alert-info hlp" style="margin-bottom:12px;font-size:12px">
       Build a program for each enterprise and try as many versions as you like. Any product in the Registry can go in: chemicals, additives, fertilizer, stabilizers, seed. Prices come from the <b>net price</b> of each product's ✓ quote in the Registry.
       Programs are a sandbox for ${chemEsc(yr)}. <b>Nothing here changes your field application plans</b> until you put programs in a scenario on <b>Compare scenarios</b> and click <b>Send to fields</b>.
     </div>
@@ -8380,7 +8445,7 @@ function renderInputsScenarios(cont){
       <span>Last sent to field plans: <b>${chemEsc(u.scenario)}</b>, ${new Date(u.at).toLocaleString()} (${Object.keys(u.plans).length} fields)</span>
       <button class="btn btn-o btn-s" onclick="csUndoSend()">Undo that send</button></div>`:'';
   cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}${undo}
-    <div class="alert alert-info" style="margin-bottom:12px;font-size:12px">
+    <div class="alert alert-info hlp" style="margin-bottom:12px;font-size:12px">
       A scenario is a set of programs. Check the programs to include. Each field in a checked program gets that program's chem cost <b>in place of</b> its current chem lines; fields in no program keep their current plan.
       Fertilizer, seed and other products in a program replace only the same product in the same pass; the rest of the field's lines stay.
       Yields don't change between scenarios. Nothing changes your field plans until you click <b>Send to fields</b> on a scenario.
@@ -8810,7 +8875,7 @@ function renderInputsInventory(cont){
       <div class="ch"><div><div class="ct">Carry-in — on hand at the start of ${chemEsc(yr)}</div>
         <div class="cs">What's in your shed now from last year. The Buy list subtracts it.</div></div>
         <div style="display:flex;gap:8px"><button class="btn btn-o" onclick="impModal('inventory')" title="Paste the block Claude made from your count sheet">🤖 Import from Claude</button><button class="btn btn-p" onclick="invAdd()">+ Add product</button></div></div>
-      <div class="alert alert-info" style="margin-bottom:10px;font-size:11px">
+      <div class="alert alert-info hlp" style="margin-bottom:10px;font-size:11px">
         Enter the count in any unit (gal, qt, lb, oz); it's matched to the product's quote unit. <b>$/unit</b> is what you paid for it; leave it blank to value it at this year's quote.
         Carry-in can't be returned, so it gets used first.</div>
       <div class="table-scroll"><table>
@@ -9120,7 +9185,7 @@ function renderInputsPurchases(cont){
       <div class="ch"><div><div class="ct">Purchases — ${chemEsc(yr)} crop year</div>
         <div class="cs">One entry per vendor invoice or credit memo. Click a row to open it.</div></div>
         <div style="display:flex;gap:8px"><button class="btn btn-o" onclick="impModal('invoice')" title="Paste the block Claude made from an invoice">🤖 Import from Claude</button><button class="btn btn-p" onclick="purAdd('inv')">+ Invoice</button><button class="btn btn-o" onclick="purAdd('ret')">+ Return</button></div></div>
-      <div class="alert alert-info" style="margin-bottom:10px;font-size:11px">
+      <div class="alert alert-info hlp" style="margin-bottom:10px;font-size:11px">
         Enter each line as it's on the invoice: quantity, unit and the line $. Seed and fertilizer lines are logged too; freight and tax go on an <b>other</b> line so the total matches.
         <b>Rebates & programs</b> are estimated from the Registry's counted rebates (per-acre and flat programs are spread over the amount your field plans use); type over the estimate once you know the real amount.
         Returns are credited at this year's average price unless you type the credit. <b>Where</b> tracks prepaid product still at the dealer.
