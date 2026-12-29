@@ -214,7 +214,7 @@ body.cpdrag,body.cpdrag *{cursor:grabbing!important;user-select:none!important;-
 @media(min-width:641px){
   #page-inputs.cpt .table-scroll{max-height:calc(100vh - 62px);overflow:auto}
   #page-inputs.cpt .table-scroll thead th{position:sticky;top:0;z-index:3}
-  #page-inputs.cpt[data-tab=registry] .table-scroll{max-height:max(320px,calc(100vh - 150px))}
+  #page-inputs.cpt[data-tab=registry] .table-scroll{max-height:max(320px,calc(100vh - 186px))}
   #page-inputs.cpt .rt tbody tr{background:#fff}
   #page-inputs.cpt .rt tbody td:nth-child(2){position:sticky;left:0;z-index:2;background:inherit}
   #page-inputs.cpt .rt thead th:nth-child(2){left:0;z-index:4}
@@ -266,6 +266,19 @@ body.cpdrag,body.cpdrag *{cursor:grabbing!important;user-select:none!important;-
 .pd-t{width:100%;margin:10px 0 4px;font-size:13px}
 .pd-t td{padding:4px 2px;border-bottom:1px solid var(--g200)}
 .pd-t tr:last-child td{font-weight:700;font-size:15px;color:var(--gm);border-bottom:none}
+/* Registry heads-up notes */
+#page-inputs .hub{border:1px solid #d9c48a;border-radius:10px;background:#fffaeb;margin-bottom:8px;overflow:hidden}
+#page-inputs .hub-h{display:flex;gap:12px;align-items:center;padding:5px 12px;font-size:12.5px;color:#5c4510;cursor:pointer}
+#page-inputs .hub-h b{color:#3f2f08}
+.hu-r{display:flex;gap:10px;align-items:center;padding:4px 12px;border-top:1px solid #eee0b6;font-size:12px;line-height:1.35;color:var(--g900)}
+.hu-r>.t{flex:1;min-width:0}
+.hu-k{flex:none;width:46px;text-align:center;font-size:10.5px;font-weight:700;border-radius:9px;padding:1px 0}
+.hu-k.save{background:#c9ebd4;color:#14532d}.hu-k.fix{background:#fbd5c5;color:#8a2c0d}.hu-k.check{background:#d6e4fb;color:#1e3a8a}
+.hu-b{border:1px solid #c3d0c8;background:#fff;color:var(--gd);font:inherit;font-size:11px;font-weight:600;border-radius:6px;padding:1px 8px;cursor:pointer;white-space:nowrap}
+.hu-b:hover{background:#e3f1e8}
+.hu-b.q{border-color:transparent;background:none;color:#7b8580;font-weight:400}
+.hu-i{border:none;background:none;cursor:pointer;font-size:11px;line-height:1;padding:0 3px;margin-left:3px;vertical-align:1px}
+@media(max-width:640px){#page-inputs[data-tab=registry] .ch{flex-wrap:wrap}.hu-r{flex-wrap:wrap}.hu-r>.t{flex-basis:75%}}
 input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm)}
 .cat-group-hdr{background:var(--g100)!important;cursor:pointer;user-select:none}
 .cat-group-hdr:hover td{background:var(--g200)!important}
@@ -1499,6 +1512,7 @@ const DEFAULTS = {
   chemScenarios:[],
   chemLabels:{},
   stdRates:{},
+  regHidden:{},
   inventory:[],
   profitWatch:{corn:{targetType:'margin',targetVal:0,basis:0,enabled:true,notes:''},soyComm:{targetType:'margin',targetVal:0,basis:0,enabled:true,notes:''},soyNgmo:{targetType:'margin',targetVal:0,basis:0,enabled:true,notes:''},soyRenwick:{targetType:'margin',targetVal:0,basis:0,enabled:true,notes:''}},
 };
@@ -1683,6 +1697,7 @@ function mergeDefaults(loaded,skipBackup){
   if(!loaded.contracts) loaded.contracts=JSON.parse(JSON.stringify(DEFAULTS.contracts));
   if(!loaded.equipment) loaded.equipment=[];
   if(!loaded.chemLabels||typeof loaded.chemLabels!=='object') loaded.chemLabels={};  // product label data (actives, strength) — shared across years
+  if(!loaded.regHidden||typeof loaded.regHidden!=='object') loaded.regHidden={};  // Registry heads-ups you've hidden: key → what it looked like then
   if(!loaded.stdRates||typeof loaded.stdRates!=='object') loaded.stdRates={};  // your standard per-acre rate by product name — shared across years
   if(Array.isArray(loaded.appCategories)&&!loaded.appCategories.includes('ADJUVANT')) loaded.appCategories.push('ADJUVANT');
   if(!loaded.loans) loaded.loans=JSON.parse(JSON.stringify(DEFAULTS.loans));
@@ -6884,6 +6899,127 @@ function stdSet(pid,k,v){
   S.stdRates[n]=cur; save(); renderInputsPage();
 }
 const inDot=q=>chemQuoteOld(q)?`<span class="qdot" title="${chemQuoteOld(q)==='old'?'Quoted before '+chemCutoffTxt():'No quote date'}: get this season's price"></span>`:'';
+/* ── Heads-up notes: looks over each product's ✓ quote and says what's worth your attention.
+   kind: fix = a number is probably wrong, save = the same thing is cheaper elsewhere, check = worth a look.
+   Dollars only count what the Buy list says you still have to buy. ── */
+const regSameUnit=(r,p)=>String(r.uom||'').toUpperCase()===String(p.unit||'').toUpperCase()||+r.purchUnit===+p.purchUnit;   // the line's price is per the same unit as the quote's
+const labelOff=(r,p,form)=>{const u=String(r.uom||'').toUpperCase();return !!u&&u!==String(p.unit||'').toUpperCase()&&chemUnitAmount(u,form)==null;};
+function regNotes(){
+  const out=[], groups=new Map(), old=[], ton=[], label=[], names=new Set((S.products||[]).map(p=>chemNorm(p.name)));
+  (S.products||[]).forEach(p=>{const n=chemNorm(p.name);if(n)(groups.get(n)||groups.set(n,[]).get(n)).push(p);});
+  const lines=new Map(); (S.fields||[]).forEach(f=>getFieldPlan(f.id).forEach(r=>{if(r.isActual||!(+r.rate>0))return;const n=chemNorm(csStrip2nd(r.product));(lines.get(n)||lines.set(n,[]).get(n)).push({r,f,ac:+r.appliedAcres||+f.acres||0});}));
+  const plans=stdPlanRates(), fams=cmpFamilies(), stock=purCalc().stats;
+  const per=p=>`${cpMoney(chemNet(p).net)}/${chemEsc(String(p.unit||'unit').toLowerCase())}`, who=p=>chemEsc(p.vendor||'the other quote');
+  const catches=p=>{const a=[]; if(chemQuoteOld(p))a.push(chemQuoteOld(p)==='old'?'that quote is old':'that quote has no date');
+    (S.chemRebates||[]).filter(r=>r.counted&&r.requirement&&['pct','perUnit'].includes(r.kind)&&chemRebateHits(r,p)).forEach(r=>a.push(`it counts on ${chemEsc(r.name)} (${chemEsc(r.requirement)})`));
+    return a.length?` Keep in mind ${a.join(', and ')}.`:'';};
+  const add=(p,kind,rule,sig,text,o={})=>out.push({key:rule+'|'+chemNorm(p.name),sig:String(sig),kind,rule,name:p.name,n:chemNorm(p.name),id:p.id,text,amt:0,act:'',...o});
+  groups.forEach((g,n)=>{
+    const one=csStrip2nd(g[0].name); if(one!==g[0].name&&names.has(chemNorm(one)))return;      // "(2nd)" = second pass of a product already listed
+    const ticked=g.filter(p=>p.selected), open=lines.get(n)||[];
+    const p=ticked[0]||supSort(g,cpRates(g[0].name,g[0]).unit)[0], R=cpRates(p.name,p), net=chemNet(p).net, form=cpForm(p.name,p);
+    // Still to buy, in this quote's price unit: planned lines less what's on hand. A line's label can be left over from another
+    // product (e.g. "seed" on a herbicide); when its rate converts the same way as this quote's, it's the same priced unit.
+    const pu=String(p.unit||'').toUpperCase(), toP=(q,r)=>{const u=String(r.uom||pu).toUpperCase(), a=chemUnitAmount(u,form), b=chemUnitAmount(pu,form);
+      return u===pu||+r.purchUnit===+p.purchUnit?q:a&&b?q*a/b:null;};
+    let need=0; open.forEach(({r,f})=>{need+=toP(calcRowUnits(r,f.acres),r)||0;});
+    const ib=invBase(p.name,1,p.unit), e=stock.get(ib.k), hand=e?Math.max(0,e.onHand)/ib.amt:0;
+    const have=hand>0, owned=have&&need>0&&need<=hand; need=Math.max(0,need-hand);
+    if(ticked.length>1)add(p,'fix','two',ticked.map(x=>x.id),`has ${ticked.length} quotes checked. Check only the one you're buying from.`,{act:'find'});
+    if(!ticked.length&&open.length)add(p,'check','none',p.id,`is in your plans but no quote is checked, so the cheapest (${who(p)}, ${per(p)}) is used.`,{act:'use',to:p.id});
+    if(!(net>0)){if(ticked.length||open.length)add(p,'fix','price',p.id,`has no price${p.vendor?' from '+chemEsc(p.vendor):''}, so it counts as $0.`,{act:'price'});return;}
+    const std=stdCost(p,stdRate(p.name,plans));
+    if(std.bad)add(p,'fix','unit',p.id+p.unit,`is priced per ${chemEsc(String(p.unit||'?').toLowerCase())}, which doesn't fit its rate. Its cost per acre can't be trusted until the unit is right.`,{act:'find'});
+    else if(/^read as \$\/ton/.test(R.warn||''))ton.push(p);
+    if(!std.bad&&!cpIsOther(p)&&open.some(({r})=>labelOff(r,p,form)))label.push(p);
+    if(!ticked.length)return;
+    if(!owned&&need>0&&chemQuoteOld(p))old.push(p);
+    // same product, cheaper supplier
+    const alt=g.filter(x=>x!==p).map(x=>({x,v:supNetIn(x,R.unit)})).filter(a=>a.v!=null).sort((a,b)=>a.v-b.v)[0];
+    let saved=0;
+    if(alt&&!owned&&alt.v<net*.99){
+      const d=net-alt.v, $=need>0?d*need:0, sig=[p.id,alt.x.id,net.toFixed(2),alt.v.toFixed(2)].join();
+      if(alt.v<net*.5)add(p,'check','typo',sig,`is ${per(p)} from ${who(p)}, but ${who(alt.x)} shows ${per(alt.x)}. That's less than half, so one of them may have a wrong price or unit.`,{act:'open'});
+      else if(!(need>0)||$>=10){saved=$||1e-9;add(p,'save','cheaper',sig,`is checked at ${per(p)} from ${who(p)}. ${who(alt.x)} is ${per(alt.x)}${$?`, about <b>${cpMoney($,0)}</b> less on the ${cpNum(need)} ${chemEsc(R.unit.toLowerCase())} you still need`:''}.${catches(alt.x)}`,{amt:$,act:'use',to:alt.x.id});}
+    }
+    // same actives in the same proportions under another name
+    const F=fams.find(f=>f.rows.some(c=>c.p===p)), B=F&&!F.basis&&F.blends.find(b=>b.rows.some(c=>c.p===p)), me=B&&B.rows.find(c=>c.p===p);
+    const gen=me&&me.perLb!=null&&B.rows.find(c=>c.perLb!=null&&chemNorm(c.p.name)!==n);
+    if(gen&&!owned&&gen.perLb<me.perLb*.98){
+      const amt=chemUnitAmount(p.unit,me.l.form), $=need>0&&amt?(me.perLb-gen.perLb)*need*amt*me.base:0;
+      if($>=25&&$>saved*1.05||(!$&&!saved))add(p,'save','generic',[p.id,gen.p.id,me.perLb.toFixed(2),gen.perLb.toFixed(2)].join(),
+        `has the same actives as <b>${chemEsc(gen.p.name)}</b>${gen.p.vendor?' from '+chemEsc(gen.p.vendor):''}, which costs ${cpMoney(gen.perLb)} per lb of active against ${cpMoney(me.perLb)}${$?`: about <b>${cpMoney($,0)}</b> less on what you still need`:''}. Check the label before switching.${me.l.check||gen.l.check?' A strength here isn\'t confirmed yet.':''}${catches(gen.p)}`,{amt:$,act:'compare',to:F.rows[0].acts[0].name});
+    }
+    // plan lines that don't carry this price (skipped once you own some: those use your average cost)
+    if(open.length&&!have){
+      const off=open.filter(({r})=>chemNorm(r.product)===n&&regSameUnit(r,p)&&Math.abs((+r.costPerUnit||0)-net)>net*.01);
+      if(off.length){const ac=off.reduce((t,x)=>t+x.ac,0), v=[...new Set(off.map(x=>x.r.vendor).filter(x=>x&&chemNorm(x)!==chemNorm(p.vendor)))], c=[...new Set(off.map(x=>cpMoney(x.r.costPerUnit)))];
+        add(p,'check','plan',[p.id,net.toFixed(2),...c,...v].join(),`is checked at ${per(p)}${p.vendor?' from '+chemEsc(p.vendor):''}, but ${cpAc(ac)} planned acres still use ${c.length>2?'other prices':c.join(' and ')}${v.length?' from '+v.map(chemEsc).join(' and '):''}.`,{act:'plans'});}
+    }
+  });
+  const list=a=>a.slice(0,6).map(p=>chemEsc(p.name)).join(', ')+(a.length>6?` and ${a.length-6} more`:'');
+  const many=(a,kind,rule,one,more)=>{if(a.length)out.push({key:rule,sig:a.map(p=>p.id).sort().join(),kind,rule,name:'',n:'',ids:new Set(a.map(p=>chemNorm(p.name))),text:a.length===1?`<b>${list(a)}</b> ${one}`:`<b>${a.length} products</b> ${more} ${list(a)}.`,amt:0,act:{old:'old',label:'label'}[rule]||''});};
+  many(ton,'fix','ton',"looks priced by the ton, but its unit says something else. If you pay by the ton, change the unit to ton.","look priced by the ton, but their unit says something else. If you pay by the ton, change the unit to ton:");
+  many(label,'check','label',"has the wrong unit on some planned lines, so the Buy list splits it up. The costs are right; only the unit's name is off.","have the wrong unit on some planned lines, so the Buy list splits them up. The costs are right; only the unit's name is off:");
+  many(old,'check','old',"still needs to be bought, and its quote is old or has no date.","you still need to buy have a quote that's old or has no date:");
+  const rank={fix:0,save:1,check:2};
+  out.sort((a,b)=>rank[a.kind]-rank[b.kind]||b.amt-a.amt||a.name.localeCompare(b.name));
+  out.forEach(x=>x.hidden=(S.regHidden||{})[x.key]===x.sig);
+  return out;
+}
+function regNoteRow(x,modal){
+  const c=modal?'closeModal();':'', k=chemEsc(JSON.stringify(x.key)), b=(t,f)=>`<button class="hu-b" onclick="${c}${f}">${t}</button>`;
+  const act={use:()=>b('Use this quote',`regToggleSelected('${x.to}',true)`),price:()=>b('Enter price',`chemTermsModal('${x.id}')`),open:()=>b('Show quotes',`regFind('${x.id}')`),find:()=>b('Show it',`regFind('${x.id}')`),
+    compare:()=>b('Compare',`window._cmpAct=${chemEsc(JSON.stringify(x.to||''))};window._inputsTab='compare';renderInputsPage()`),plans:()=>b('Update plans',`regPushPlans('${x.id}')`),
+    label:()=>b('Fix units','regFixLabels()'),
+    old:()=>b('List them',`window._regTypeFilter='OLD CHEM QUOTES';renderInputsPage()`)}[x.act];
+  return `<div class="hu-r"><span class="hu-k ${x.kind}">${{fix:'Fix',save:'Save',check:'Check'}[x.kind]}</span><span class="t">${x.name?`<b>${chemEsc(x.name)}</b> `:''}${x.text}</span>${act?act():''}<button class="hu-b q" title="${x.hidden?'Show this note again':'Hide this note. It comes back if the prices change.'}" onclick="${c}regHide(${k},${!x.hidden})">${x.hidden?'Unhide':'Hide'}</button></div>`;
+}
+function huOpen(){if(window._huOpen==null){try{window._huOpen=localStorage.getItem('fpm_reg_notes')!=='0';}catch(e){window._huOpen=true;}} return window._huOpen;}
+function huSetOpen(on){window._huOpen=on;try{localStorage.setItem('fpm_reg_notes',on?'1':'0');}catch(e){} renderInputsPage();}
+function regNotesCard(notes){
+  const on=notes.filter(x=>!x.hidden), hid=notes.length-on.length, amt=new Map(); on.forEach(x=>amt.set(x.n,Math.max(amt.get(x.n)||0,x.amt)));   // one saving per product
+  if(!notes.length)return '';
+  const tot=[...amt.values()].reduce((a,b)=>a+b,0), open=huOpen(), all=window._huAll, show=(window._huHid?notes:on), rows=all?show:show.slice(0,4);
+  return `<div class="hub"><div class="hub-h" onclick="huSetOpen(${!open})"><span>${open?'▾':'▸'} 💡 <b>${on.length?`${on.length} thing${on.length===1?'':'s'} to look at`:'Nothing new to look at'}</b>${tot>=1?`, up to about <b>${cpMoney(tot,0)}</b> to save on what you still need to buy`:''}</span></div>
+    ${open?rows.map(x=>regNoteRow(x)).join('')+(show.length>4||hid?`<div class="hu-r">${show.length>4?`<button class="hu-b q" onclick="window._huAll=${!all};renderInputsPage()">${all?'Show fewer':`Show all ${show.length}`}</button>`:''}${hid?`<button class="hu-b q" onclick="window._huHid=${!window._huHid};renderInputsPage()">${window._huHid?'Leave out':'Show'} ${hid} hidden</button>`:''}</div>`:''):''}</div>`;
+}
+function regHide(key,on){
+  const x=regNotes().find(n=>n.key===key); if(!x)return; if(!S.regHidden)S.regHidden={};
+  if(on)S.regHidden[key]=x.sig; else delete S.regHidden[key];
+  save(); renderInputsPage();
+}
+const regNotesFor=(notes,name)=>{const n=chemNorm(name);return notes.filter(x=>!x.hidden&&(x.n===n||(x.rule==='ton'&&x.ids.has(n))));};   // old quotes already carry a dot
+function regWhy(pid){
+  const p=(S.products||[]).find(x=>x.id===pid); if(!p)return;
+  openModal(regNotesFor(regNotes(),p.name).map(x=>regNoteRow(x,true)).join('')||'Nothing to look at.',`Heads up: ${chemEsc(p.name)}`);
+}
+function regFind(pid){
+  const p=(S.products||[]).find(x=>x.id===pid); if(!p)return;
+  window._regTypeFilter='ALL';window._regSearch='';(window._supOpen||(window._supOpen=new Set())).add('reg|'+chemNorm(p.name)); renderInputsPage();
+  const r=document.getElementById('reg-row-'+pid); if(r){r.scrollIntoView({block:'center'});r.style.outline='2px solid var(--gm)';r.style.outlineOffset='-2px';setTimeout(()=>{r.style.outline='';},2500);}
+}
+// Planned lines whose unit name is left over from another product: use the quote's unit. Only where the rate already converts the same way, so no cost changes.
+function regFixLabels(){
+  const hit=[]; let left=0;
+  (S.fields||[]).forEach(f=>getFieldPlan(f.id).forEach(r=>{if(r.isActual||!(+r.rate>0))return;
+    const p=cpQuote({product:csStrip2nd(r.product)}); if(!p||cpIsOther(p)||!labelOff(r,p,cpForm(p.name,p)))return;
+    if(stdCost(p,stdRate(p.name,new Map())).bad||!chemUnitAmount(p.unit,cpForm(p.name,p)))return;
+    if(+r.purchUnit===+p.purchUnit)hit.push({r,p}); else left++;}));
+  if(!hit.length){regMsg('These lines also convert their rate differently from the Registry, so fix them on the field plan page.');renderInputsPage();return;}
+  if(!confirm(`Correct the unit on ${hit.length} planned line${hit.length===1?'':'s'}? Rates and costs don't change.`))return;
+  hit.forEach(({r,p})=>{r.uom=p.unit;});
+  regMsg(`Unit corrected on ${hit.length} planned line${hit.length===1?'':'s'}.${left?` ${left} more convert differently from the Registry, so fix those on the field plan page.`:''}`); save(); renderInputsPage();
+}
+// Put the ✓ quote's supplier and net price on every planned (not applied) line for the product
+function regPushPlans(pid){
+  const p=(S.products||[]).find(x=>x.id===pid); if(!p)return; const net=Math.round(chemNet(p).net*10000)/10000, hit=[];
+  (S.fields||[]).forEach(f=>getFieldPlan(f.id).forEach(r=>{if(!r.isActual&&chemNorm(r.product)===chemNorm(p.name)&&regSameUnit(r,p)&&(chemNorm(r.vendor)!==chemNorm(p.vendor)||+r.costPerUnit!==net))hit.push({f,r});}));
+  const nf=new Set(hit.map(h=>h.f.id)).size;
+  if(!hit.length||!confirm(`Change ${p.name} to ${p.vendor||'this quote'} at ${cpMoney(net)}/${String(p.unit||'').toLowerCase()} on ${hit.length} planned line${hit.length===1?'':'s'} in ${nf} field${nf===1?'':'s'}? Applied lines stay as they are.`))return;
+  hit.forEach(({r})=>{if(p.vendor)r.vendor=p.vendor;r.costPerUnit=net;}); purPricePlans();
+  regMsg(`${chemEsc(p.name)} updated on ${hit.length} planned line${hit.length===1?'':'s'} in ${nf} field${nf===1?'':'s'}.`); save(); renderInputsPage();
+}
 function regMore(){if(window._regMore==null){try{window._regMore=localStorage.getItem('fpm_reg_more')==='1';}catch(e){window._regMore=false;}} return window._regMore;}
 function regSetMore(on){window._regMore=on;try{localStorage.setItem('fpm_reg_more',on?'1':'0');}catch(e){} renderInputsPage();}
 function renderInputsRegistry(cont){
@@ -6899,7 +7035,7 @@ function renderInputsRegistry(cont){
     const matchT=tf==='ALL'||(tf==='ALL CHEM'?isChemType(p.type):tf==='OLD CHEM QUOTES'?!!chemQuoteOld(p):p.type===tf);
     return matchQ&&matchT;
   });
-  const {col,dir}=window._regSort, plans=stdPlanRates(), more=regMore();
+  const {col,dir}=window._regSort, plans=stdPlanRates(), more=regMore(), notes=regNotes();
   const order=(a,b)=>{
     if(col==='price')return dir*((+a.price||0)-(+b.price||0));
     if(col==='net')return dir*(chemNet(a).net-chemNet(b).net);
@@ -6958,7 +7094,7 @@ function renderInputsRegistry(cont){
     const rateTip=!sr?'Type the rate you would normally run':sr.src==='typed'?'Your standard rate. Clear it to go back to the rate in your plans':sr.src==='plan'?'The rate on the most planned acres this year. Type over it to set your own':'The rate in your program. Type over it to set your own';
     rows+=`<tr class="${sub?'sup':band%2?'':'odd'}" id="reg-row-${p.id}">
       <td class="tc"><input type="checkbox" ${p.selected?'checked':''} onchange="regToggleSelected('${p.id}',this.checked)" title="Use this quote in plans"></td>
-      <td style="min-width:150px">${first&&!flat&&!window._supAll?supArrow(supK,nq,supOpen(supK)):''}<span class="ie" style="font-weight:${first?700:400};padding-left:${first?0:12}px" onclick="regEditCell('${p.id}','name',this)">${first?'':'↳ '}${chemEsc(p.name)}</span></td>
+      <td style="min-width:150px">${first&&!flat&&!window._supAll?supArrow(supK,nq,supOpen(supK)):''}<span class="ie" style="font-weight:${first?700:400};padding-left:${first?0:12}px" onclick="regEditCell('${p.id}','name',this)">${first?'':'↳ '}${chemEsc(p.name)}</span>${first&&!sub&&regNotesFor(notes,p.name).length?`<button class="hu-i" title="${chemEsc(regNotesFor(notes,p.name).map(x=>x.rule==='ton'?'Looks priced by the ton, but the unit says something else':x.text.replace(/<[^>]*>/g,'').replace(/&#39;/g,"'").replace(/&amp;/g,'&')).join('\n'))}" onclick="regWhy('${p.id}')">${regNotesFor(notes,p.name).some(x=>x.kind==='fix')?'⚠️':'💡'}</button>`:''}</td>
       <td>${sub?'':`<select class="fi ty" style="padding:2px 4px;width:112px" onchange="regEditSelect('${p.id}','type',this.value)">
         ${(REG_TYPES.includes(p.type)||!p.type?REG_TYPES:[p.type,...REG_TYPES]).map(t=>`<option ${p.type===t?'selected':''}>${t}</option>`).join('')}</select>`}</td>
       <td><span class="ie" onclick="regEditCell('${p.id}','vendor',this)">${chemEsc(p.vendor)||'—'}</span></td>
@@ -6994,6 +7130,7 @@ function renderInputsRegistry(cont){
       <div class="mc ${missingLbl+unconf?'amber':''}" style="cursor:pointer" title="Fill them in from the labels" onclick="lblFillModal()"><div class="ml">Products missing label info</div><div class="mv">${missingLbl}</div><div class="ms">${unconf?unconf+' more to confirm · ':''}click to fill from labels</div></div>
       <div class="mc ${oldQ?'amber':''}" style="cursor:pointer" title="Show them" onclick="window._regTypeFilter='OLD CHEM QUOTES';renderInputsPage()"><div class="ml">Chem quotes before ${chemCutoffTxt()}</div><div class="mv">${oldQ}</div><div class="ms">${oldQ?'old or undated · click to list':'all current'}</div></div>
     </div>
+    ${regNotesCard(notes)}
     ${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
     <div class="card">
       <div class="ch">
