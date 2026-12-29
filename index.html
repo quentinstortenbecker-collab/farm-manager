@@ -189,6 +189,19 @@ tr.sup td{background:#f8fafc}
 #page-inputs[data-tab=programs] .fpick label:focus-within{outline:2px solid var(--gl)}
 #page-inputs[data-tab=programs] .fpick input{position:absolute;opacity:0;width:0;height:0}
 #page-inputs[data-tab=programs] .fpick .ac{font-weight:400;opacity:.75}
+/* Programs, compact: tightest rows (Larger rows keeps the roomier ones) */
+#page-inputs.cpt[data-tab=programs] .ppt{font-size:12px;line-height:1.2}
+#page-inputs.cpt[data-tab=programs] .ppt td{padding:0 8px;height:20px}
+#page-inputs.cpt[data-tab=programs] .ppt th{padding:2px 8px;font-size:10px}
+#page-inputs.cpt[data-tab=programs] .ppt td input.fi,#page-inputs.cpt[data-tab=programs] .ppt td select.fi{height:18px;font-size:12px!important}
+#page-inputs.cpt[data-tab=programs] .ppt td .pgh{padding:0 6px;font-size:11px;line-height:16px}
+#page-inputs.cpt[data-tab=programs] .ppt td .ie{padding:0 3px}
+#page-inputs.cpt[data-tab=programs] .ppt .b{font-size:9px;line-height:13px}
+#page-inputs.cpt[data-tab=programs] .pph{padding:2px 12px}
+#page-inputs.cpt[data-tab=programs] .pph .ptot{font-size:13px}
+#page-inputs.cpt[data-tab=programs] .pp{margin-bottom:9px}
+#page-inputs.cpt[data-tab=programs] .ppf{padding:0 8px}
+#page-inputs.cpt[data-tab=programs] .ppf .pgh{font-size:11px;padding:1px 5px}
 @media(min-width:641px){
   #page-inputs.cpt .table-scroll{max-height:calc(100vh - 62px);overflow:auto}
   #page-inputs.cpt .table-scroll thead th{position:sticky;top:0;z-index:3}
