@@ -98,6 +98,9 @@ select.fi{cursor:pointer}
 .table-scroll{overflow-x:auto}
 /* Inputs & Inventory — compact (spreadsheet) rows. Toggle in the top bar; .cx = left out when compact, .cs-only = only when compact */
 .cs-only{display:none}
+.sup-ar{color:var(--gm);font-size:11px;font-weight:600;min-width:0;padding:1px 4px;margin-right:3px;user-select:none;white-space:nowrap}
+tr.sup td{background:#f8fafc}
+#page-inputs.cpt .rt tbody tr.sup td:nth-child(2){background:#f8fafc}
 #page-inputs.cpt .cs-only{display:inline}
 #page-inputs.cpt .cx{display:none!important}
 #page-inputs.cpt .topbar{padding:5px 14px}
@@ -6707,6 +6710,29 @@ function chemResync(which){
 function chemRebateTargets(r){return r?(S.products||[]).filter(p=>chemRebateHits(r,p)):[];}
 function regMsg(t){window._regMsg=t;}
 
+/* ── All suppliers' prices: the ▸ arrow beside a product in the Registry, Programs and Buy list ── */
+const supOpen=k=>!!(window._supOpen&&window._supOpen.has(k));
+function supToggle(k){const o=window._supOpen||(window._supOpen=new Set());o.has(k)?o.delete(k):o.add(k);renderInputsPage();}
+function supArrow(k,n,open){
+  return n>1?`<span class="ie sup-ar" title="${open?'Hide the other suppliers':`Show all ${n} quotes for this product`}" onclick="supToggle(${chemEsc(JSON.stringify(k))})">${open?'▾':'▸'}${n}</span>`:'';
+}
+// A quote's net price restated per the unit another price is in (gal vs qt, lb vs ton); null when they can't be compared
+function supNetIn(q,unit){
+  const u=cpRates(q.name,q).unit, net=chemNet(q).net; unit=String(unit||'').toUpperCase(); if(!(net>0))return null;
+  if(u===unit)return net;
+  const f=cpForm(q.name,q), a=chemUnitAmount(u,f), b=chemUnitAmount(unit,f);
+  return a&&b?net/a*b:null;
+}
+// Quotes for a product, cheapest first (in the first quote's unit); ones that can't be compared or have no price go last
+function supSort(qs,unit){
+  const v=new Map(qs.map(q=>[q,supNetIn(q,unit)??Infinity]));
+  return [...qs].sort((a,b)=>v.get(a)===v.get(b)?String(a.vendor).localeCompare(String(b.vendor)):v.get(a)-v.get(b));
+}
+function supDiff(d,unit){
+  if(d==null)return '';
+  return Math.abs(d)<.005?'<span style="font-size:10px;color:var(--g400)">same</span>':`<span style="font-size:10px;color:${d<0?'var(--gm)':'#b45309'}">${d<0?'−':'+'}${cpMoney(Math.abs(d))}${unit||''}</span>`;
+}
+
 function renderInputsRegistry(cont){
   if(!S.products) S.products=[];
   if(!S.chemRebates) S.chemRebates=[];
@@ -6721,7 +6747,7 @@ function renderInputsRegistry(cont){
     return matchQ&&matchT;
   });
   const {col,dir}=window._regSort;
-  prods=[...prods].sort((a,b)=>{
+  const order=(a,b)=>{
     if(col==='price')return dir*((+a.price||0)-(+b.price||0));
     if(col==='net')return dir*(chemNet(a).net-chemNet(b).net);
     if(col==='active'||col==='perLb'){                 // same actives together, cheapest per lb first; no label info goes last
@@ -6731,13 +6757,26 @@ function renderInputsRegistry(cont){
     }
     const c=dir*String(a[col]||'').localeCompare(String(b[col]||''));
     return c||String(a.name).localeCompare(String(b.name))||chemNet(a).net-chemNet(b).net;
-  });
+  };
+  prods=[...prods].sort(order);
+  const shown=prods.length, flat=tf==='OLD CHEM QUOTES', subs=new Set();
+  if(!flat){                                             // one row per product: the ✓ quote, else the cheapest; the arrow opens the rest
+    const by=new Map(); prods.forEach(p=>{const n=chemNorm(p.name);by.has(n)?by.get(n).push(p):by.set(n,[p]);});
+    prods=[...by.values()].map(g=>g.find(p=>p.selected)||supSort(g,cpRates(g[0].name,g[0]).unit)[0]).sort(order).flatMap(p=>{
+      if(!window._supAll&&!supOpen('reg|'+chemNorm(p.name)))return [p];
+      const rest=supSort(cpQuotes(p.name).filter(x=>x!==p),cpRates(p.name,p).unit); rest.forEach(x=>subs.add(x));
+      return [p,...rest];
+    });
+  }
+  let lead=null;
   const sortHdr=(label,key,cls='')=>{const on=col===key;
     return `<th class="${cls}" style="cursor:pointer;user-select:none;white-space:nowrap" onclick="regSort('${key}')">${label} <span style="font-size:9px;opacity:${on?1:.4}">${on?(dir===1?'▲':'▼'):'↕'}</span></th>`;};
   const seen=new Set();
   let rows='';
   prods.forEach(p=>{
-    const first=!seen.has(chemNorm(p.name)); seen.add(chemNorm(p.name));
+    const first=!seen.has(chemNorm(p.name)); seen.add(chemNorm(p.name)); if(!subs.has(p))lead=p;
+    const supK='reg|'+chemNorm(p.name), nq=cpQuotes(p.name).length, leadUnit=lead?cpRates(lead.name,lead).unit:'';
+    const mine=subs.has(p)?supNetIn(p,leadUnit):null, ref=mine!=null?supNetIn(lead,leadUnit):null;
     const lbl=chemLabel(p.name), known=chemKnown(p.name), chem=isChemType(p.type)||chemWantsLabel(p)||!!lbl, n=chemNet(p), ai=chemAiPerUnit(lbl,p.unit);
     const ru=chemRateUnits(p.unit);
     const totAi=ai?ai.reduce((s,a)=>s+a.lb,0):0;
@@ -6760,9 +6799,9 @@ function renderInputsRegistry(cont){
         perLb=mkUnit(`dry product priced per ${chemEsc(String(p.unit||'').toLowerCase())}`);
     } else actCell=`<span class="ie" style="font-size:11px" onclick="regEditCell('${p.id}','ai',this)">${chemEsc(p.ai)||'—'}</span>`;
     const quoted=p.quoteDate?new Date(p.quoteDate+'T12:00:00').toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'}):'—';
-    rows+=`<tr ${p.selected?'style="background:#f0fdf4"':''} id="reg-row-${p.id}">
+    rows+=`<tr ${p.selected?'style="background:#f0fdf4"':''} ${subs.has(p)?'class="sup"':''} id="reg-row-${p.id}">
       <td class="tc"><input type="checkbox" ${p.selected?'checked':''} onchange="regToggleSelected('${p.id}',this.checked)" title="Use this quote in plans"></td>
-      <td style="min-width:150px"><span class="ie" style="font-weight:${first?600:400};padding-left:${first?0:12}px" onclick="regEditCell('${p.id}','name',this)">${first?'':'↳ '}${chemEsc(p.name)}</span></td>
+      <td style="min-width:150px">${first&&!flat&&!window._supAll?supArrow(supK,nq,supOpen(supK)):''}<span class="ie" style="font-weight:${first?600:400};padding-left:${first?0:12}px" onclick="regEditCell('${p.id}','name',this)">${first?'':'↳ '}${chemEsc(p.name)}</span></td>
       <td><select class="fi ty" style="font-size:11px;padding:2px 4px;width:112px" onchange="regEditSelect('${p.id}','type',this.value)">
         ${(REG_TYPES.includes(p.type)||!p.type?REG_TYPES:[p.type,...REG_TYPES]).map(t=>`<option ${p.type===t?'selected':''}>${t}</option>`).join('')}</select></td>
       <td style="min-width:110px"><span class="ie" onclick="regEditCell('${p.id}','vendor',this)">${chemEsc(p.vendor)||'—'}</span></td>
@@ -6771,7 +6810,7 @@ function renderInputsRegistry(cont){
       <td class="tr" style="white-space:nowrap"><span class="ie" onclick="regEditCell('${p.id}','price',this,'number')">$${(+p.price||0).toFixed(2)}</span>
         <select class="fi" style="font-size:11px;padding:1px 2px;width:58px" onchange="regEditSelect('${p.id}','unit',this.value)">
         ${['GAL','QT','LB','OZ','TON','BAG','UNIT','SEED','ACRES'].map(u=>`<option ${(p.unit||'GAL')===u?'selected':''}>${u}</option>`).join('')}</select></td>
-      <td class="tr" style="white-space:nowrap" title="${chemEsc(n.notes.join(' · ')||'No discounts or rebates')}">${n.notes.length?`<b style="color:var(--gm)">$${n.net.toFixed(2)}</b><div style="font-size:10px;color:var(--gm)">−${((1-n.net/(+p.price||1))*100).toFixed(1)}%</div>`:`$${n.net.toFixed(2)}`}
+      <td class="tr" style="white-space:nowrap" title="${chemEsc(n.notes.join(' · ')||'No discounts or rebates')}">${n.notes.length?`<b style="color:var(--gm)">$${n.net.toFixed(2)}</b><div style="font-size:10px;color:var(--gm)">−${((1-n.net/(+p.price||1))*100).toFixed(1)}%</div>`:`$${n.net.toFixed(2)}`}${mine!=null&&ref!=null?` ${supDiff(mine-ref,leadUnit!==String(p.unit||'').toUpperCase()?'/'+leadUnit.toLowerCase():'')}`:''}
         ${p.programsIncluded?`<div style="font-size:10px;color:var(--gm)" title="The dealer's price already has the programs in it, so no rebates are taken off">programs in price</div>`:''}<div><span class="ie" style="font-size:10px;color:var(--g400)" title="Prepay, early-pay and program terms" onclick="chemTermsModal('${p.id}')">${(+p.prepayPct||0)+(+p.earlyPayPct||0)||p.programsIncluded?'terms':'＋<span class="cx"> terms</span>'}</span></div></td>
       <td>${ru?`<select class="fi" style="font-size:11px;padding:2px 4px;width:62px" onchange="regEditSelect('${p.id}','purchUnit',+this.value)" title="Unit your rate is written in">
           ${ru.map(([l,v])=>`<option value="${v}" ${(+p.purchUnit||0)===v?'selected':''}>${l}</option>`).join('')}${ru.some(([,v])=>v===(+p.purchUnit||0))?'':`<option selected value="${+p.purchUnit||1}">${+p.purchUnit||1}/unit</option>`}</select>`
@@ -6805,7 +6844,8 @@ function renderInputsRegistry(cont){
             oninput="window._regSearch=this.value;renderInputsPage();const e=document.getElementById('reg-search');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}" style="width:210px">
           <select class="fi" onchange="window._regTypeFilter=this.value;renderInputsPage()" style="width:150px">
             ${cats.map(c=>`<option ${c===tf?'selected':''}>${c}</option>`).join('')}</select>
-          <span style="font-size:11px;color:var(--g400)">${prods.length} of ${S.products.length} shown</span>
+          <span style="font-size:11px;color:var(--g400)">${shown} of ${S.products.length} quotes</span>
+          ${flat?'':`<button class="btn btn-o btn-s" title="${window._supAll?'Back to one row per product':'Open every product to all its quotes'}" onclick="window._supAll=${!window._supAll};renderInputsPage()">${window._supAll?'▾ One row per product':'▸ Show all suppliers'}</button>`}
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-o" onclick="regImportFromAppPlans()">📥 Import from app plans</button>
@@ -6816,7 +6856,7 @@ function renderInputsRegistry(cont){
         </div>
       </div>
       <div class="alert alert-info hlp" style="margin-bottom:10px;font-size:11px">
-        Check <b>✓</b> on the quote you'll buy from; its <b>net price</b> (after prepay, early-pay and rebates) flows into this year's planned applications.
+        Each product shows the ✓ quote, or the cheapest if none is checked. Click <b>▸</b> beside a product to see every supplier's price. Check <b>✓</b> on the quote you'll buy from; its <b>net price</b> (after prepay, early-pay and rebates) flows into this year's planned applications.
         <b>Rate in</b> is the unit your per-acre rate is written in (fl oz, pt, oz, lb). Add <b>label info</b> to chemicals to see pounds of active per ounce and the price per pound. <b>ae</b> = acid equivalent; a premix's price is per lb of all its actives together.
       </div>
       <div class="table-scroll"><table class="rt">
@@ -7253,6 +7293,7 @@ function regEditCell(id,field,el,type){
   iePop(el,LBL[field]||`Edit ${field}`,cur,(nv)=>{
     const oldVal=p[field];
     p[field]=type==='number'?(parseFloat(nv)||0):nv;
+    if(field==='name')(window._supOpen||(window._supOpen=new Set())).add('reg|'+chemNorm(nv));   // keep the row in sight if that product already has quotes
     // If a SELECTED vendor's price actually changed, flow it to planned app lines.
     if(field==='price' && p.selected && (+p.price||0)!==(+oldVal||0)){
       const res=syncSelectedPriceToPlans(p);
@@ -7303,6 +7344,7 @@ function regAddNew(){
     season:yr,ai:'',notes:'',selected:false
   });
   window._regSearch=''; window._regTypeFilter='ALL'; window._regSort={col:'name',dir:1};
+  (window._supOpen||(window._supOpen=new Set())).add('reg|new product');
   save(); renderInputsPage();
   // The list is sorted by name, so go to the new row wherever it landed
   const id=S.products[S.products.length-1].id;
@@ -7752,7 +7794,7 @@ function cpRates(name,q){
     else if(pu>1&&pu!==2000)opts.unit=1/pu;
     if(liq)opts.gal=liq.wt/2000;
     opts.lb=1/2000; opts.ton=1/1;
-    return {form,opts,def:Object.keys(opts)[0],unit:'TON',known:false,liq,warn:u==='TON'?'':`Registry unit says ${u.toLowerCase()}, read as $/ton — change it to TON`};
+    return {form,opts,def:Object.keys(opts)[0],unit:'TON',known:false,liq,warn:u==='TON'?'':`read as $/ton — set Registry unit to TON`};
   }
   const own=q.type==='SEED'&&u==='GAL'?'bag':u.toLowerCase();   // imported seed is often labelled GAL
   if(pu>1)opts[q.type==='SEED'?'seeds':'unit']=1/pu;
@@ -7878,22 +7920,30 @@ function cpEditorHtml(prog){
       const pr=cpPriceLine(l); passCpa+=pr.cpa;
       const qs=cpQuotes(l.product), lbl=chemLabel(l.product);
       const ruOpts=pr.rus.map(u=>`<option ${u===pr.ru?'selected':''}>${u}</option>`).join('');
-      const qSel=qs.length?`<select class="fi" style="font-size:11px;padding:2px 4px;max-width:190px" onchange="cpSetLine(${pi},${li},'quoteId',this.value)">
+      const qSel=qs.length?`<select class="fi" style="font-size:11px;padding:2px 4px;width:165px" onchange="cpSetLine(${pi},${li},'quoteId',this.value)">
           ${qs.map(q=>`<option value="${q.id}" ${pr.q&&pr.q.id===q.id?'selected':''}>${chemEsc(q.vendor||'?')}${q.container?' · '+(+q.container)+' '+chemEsc(String(q.containerUnit||q.unit||'').toLowerCase()):''}${q.selected?' ✓':''}</option>`).join('')}</select>`
         :(String(l.product||'').trim()?`<span class="ie" style="font-size:11px;color:#b45309" onclick="chemQuoteModal(${chemEsc(JSON.stringify(l.product))})">＋ enter a quote</span>`:'');
       const ai=pr.ai.length?pr.ai.map(a=>`${chemEsc(a.name)} <b>${a.lb.toFixed(3)}</b> ${cpGroupBadge(a.group)}`).join('<br>')
         :(pr.q&&chemWantsLabel(pr.q)&&!lbl?`<span class="ie" style="font-size:11px;color:#b45309" onclick="chemLabelModal('${pr.q.id}')">＋ label info</span>`:'');
       const premix=lbl&&(lbl.actives||[]).length>1&&!pr.other;
+      const supK='cp|'+l.id, open=supOpen(supK)&&qs.length>1;
+      const sup=open?supSort(qs,pr.unit).filter(q=>q!==pr.q).map(q=>{
+        const x=cpPriceLine({...l,ru:pr.ru,quoteId:q.id}), ok=x.ru===pr.ru&&x.net>0;
+        return `<tr class="sup"><td colspan="2"></td>
+          <td style="font-size:11px">${chemEsc(q.vendor||'?')}${q.container?` · ${+q.container} ${chemEsc(String(q.containerUnit||q.unit||'').toLowerCase())}`:''}${q.selected?' ✓':''}</td>
+          <td class="tr" style="white-space:nowrap">${x.net>0?`${cpMoney(x.net)}<span style="font-size:10px;color:var(--g400)">/${chemEsc(x.unit.toLowerCase())}</span>`:'no price'}${chemQuoteOld(q)?` ${chemQuoteOldTag(q)}`:''}</td>
+          <td class="tr" style="white-space:nowrap">${ok?`${cpMoney(x.cpa)} ${+l.rate>0?supDiff(x.cpa-pr.cpa):''}`:'—'}</td><td></td>
+          <td><button class="btn btn-o btn-s" title="Price this line from ${chemEsc(q.vendor||'this quote')}" onclick="cpSetLine(${pi},${li},'quoteId','${q.id}')">Use</button></td></tr>`;}).join(''):'';
       return `<tr>
         <td><input class="fi" list="cp-prods" value="${chemEsc(l.product)}" placeholder="Product" style="width:190px" onchange="cpSetLine(${pi},${li},'product',this.value)"></td>
         <td style="white-space:nowrap"><input class="fi" type="number" step="any" min="0" value="${l.rate===''||l.rate==null?'':+l.rate}" style="width:84px;text-align:right" onchange="cpSetLine(${pi},${li},'rate',this.value)">
           <select class="fi" style="font-size:11px;padding:2px 2px;width:56px" onchange="cpSetLine(${pi},${li},'ru',this.value)">${ruOpts}</select></td>
-        <td>${qSel}</td>
+        <td style="white-space:nowrap">${supArrow(supK,qs.length,open)}${qSel}</td>
         <td class="tr" style="white-space:nowrap">${pr.q?`${cpMoney(pr.net)}<span style="font-size:10px;color:var(--g400)">/${chemEsc(pr.unit.toLowerCase())}</span>`:''}${pr.q&&chemQuoteOld(pr.q)?`<div>${chemQuoteOldTag(pr.q)}</div>`:''}</td>
         <td class="tr" style="white-space:nowrap"><b>${cpMoney(pr.cpa)}</b>${pr.warn?`<div style="font-size:10px;color:#b45309">${chemEsc(pr.warn)}</div>`:''}${pr.liq?`<div style="font-size:10px;color:var(--g400)" title="Typical weight, used to turn gallons into tons">at ${pr.liq.wt} lb/gal</div>`:''}${pr.q&&pr.ru==='unit'?`<div style="font-size:10px;color:var(--g400)">${+pr.q.purchUnit} units per ${chemEsc(pr.unit.toLowerCase())}, from the Registry</div>`:''}</td>
         <td style="font-size:11px;min-width:150px">${ai}</td>
         <td style="white-space:nowrap">${premix?`<button class="btn btn-o btn-s" title="Compare this premix to buying the actives separately" onclick="cpCheckFromLine(${pi},${li})">⚖ Tank mix?</button>`:''}
-          <button class="btn btn-r btn-s" onclick="cpDelLine(${pi},${li})">✕</button></td></tr>`;}).join('');
+          <button class="btn btn-r btn-s" onclick="cpDelLine(${pi},${li})">✕</button></td></tr>${sup}`;}).join('');
     return `<div style="margin-bottom:16px">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
         <select class="fi" style="width:210px;font-weight:600" onchange="cpSetPass(${pi},this.value)">${passOpts(ps.name)}</select>
@@ -8644,18 +8694,32 @@ function buyList(sc){
     const hc=Math.min((carry[hk]||0)/b.amt,n.qty), hb=Math.min((bought[hk]||0)/b.amt,n.qty-hc), have=hc+hb;
     if(carry[hk])carry[hk]-=hc*b.amt; if(bought[hk])bought[hk]-=hb*b.amt;   // same product from two vendors: count it once
     const toBuy=Math.max(0,n.qty-have), q=n.q;
-    let cont=0, contTxt='';
-    if(q&&+q.container>0){
-      const cu=String(q.containerUnit||q.unit||'').toUpperCase(), form=cpForm(n.name,q);
-      const a=chemUnitAmount(cu,form), b=chemUnitAmount(n.unit,form);
-      cont=cu===n.unit?+q.container:(a&&b?+q.container*a/b:0);
-      contTxt=`${+q.container} ${cu.toLowerCase()}`;
-    }
-    const containers=cont&&toBuy>0?Math.ceil(toBuy/cont-1e-9):0;
-    const buyQty=cont?containers*cont:toBuy, net=q?chemNet(q).net:0;
-    return {...n,have,carry:hc,bought:hb,toBuy,cont,contTxt,containers,buyQty,net,cost:buyQty*net};
+    const box=buyBox(n,toBuy,q), net=q?chemNet(q).net:0;
+    return {...n,have,carry:hc,bought:hb,toBuy,...box,net,cost:box.buyQty*net};
   });
   return rows;
+}
+// How much to buy in a quote's container size
+function buyBox(n,toBuy,q){
+  let cont=0, contTxt='';
+  if(q&&+q.container>0){
+    const cu=String(q.containerUnit||q.unit||'').toUpperCase(), form=cpForm(n.name,q);
+    const a=chemUnitAmount(cu,form), b=chemUnitAmount(n.unit,form);
+    cont=cu===n.unit?+q.container:(a&&b?+q.container*a/b:0);
+    contTxt=`${+q.container} ${cu.toLowerCase()}`;
+  }
+  const containers=cont&&toBuy>0?Math.ceil(toBuy/cont-1e-9):0;
+  return {cont,contTxt,containers,buyQty:cont?containers*cont:toBuy};
+}
+// The other suppliers' quotes under a Buy list line: same amount to buy, in their container size and price
+function buyOthers(r,q2){
+  const u=r.unit.toLowerCase();
+  return supSort(cpQuotes(r.name),r.unit).filter(q=>q!==r.q).map(q=>{
+    const b=buyBox(r,r.toBuy,q), net=supNetIn(q,r.unit), cost=net!=null?b.buyQty*net:null;
+    return `<tr class="sup"><td colspan="5" style="padding-left:24px">${chemEsc(q.vendor||'?')}${q.selected?' ✓':''}</td>
+      <td>${b.contTxt||'—'}</td><td class="tr">${b.containers||'—'}</td><td class="tr">${r.toBuy>0?`${q2(b.buyQty)} ${u}`:''}</td>
+      <td class="tr">${net!=null?`${cpMoney(net)}/${u}`:+q.price>0?`${cpMoney(chemNet(q).net)}/${chemEsc(String(q.unit||'').toLowerCase())}`:'no price'}${chemQuoteOld(q)?` ${chemQuoteOldTag(q)}`:''}</td>
+      <td class="tr" style="white-space:nowrap">${r.toBuy>0&&cost!=null?`${cpMoney(cost,0)} ${r.cost?supDiff(cost-r.cost):''}`:'—'}</td></tr>`;}).join('');
 }
 function renderInputsBuy(cont){
   const scs=S.chemScenarios||[], src=window._buySrc||'';
@@ -8667,8 +8731,9 @@ function renderInputsBuy(cont){
   const blocks=Object.entries(byV).map(([v,rs])=>{
     const sub=rs.reduce((s,r)=>s+r.cost,0); total+=sub;
     return `<tr><td colspan="9" style="background:var(--g50);font-weight:600">${chemEsc(v)}</td><td class="tr" style="background:var(--g50);font-weight:600">${cpMoney(sub,0)}</td></tr>`+
-      rs.map(r=>`<tr style="${r.toBuy<=0?'color:var(--g400)':''}">
-        <td>${chemEsc(r.name)}</td>
+      rs.map(r=>{const others=cpQuotes(r.name).filter(q=>q!==r.q).length, supK=`buy|${chemNorm(r.name)}|${chemNorm(r.vendor)}|${r.unit}`, open=others>0&&supOpen(supK);
+        return `<tr style="${r.toBuy<=0?'color:var(--g400)':''}">
+        <td>${supArrow(supK,others?others+1:0,open)}${chemEsc(r.name)}</td>
         <td class="tr">${q2(r.qty)} ${r.unit.toLowerCase()}</td>
         <td class="tr">${r.carry>1e-9?q2(r.carry)+' '+r.unit.toLowerCase():'—'}</td>
         <td class="tr">${r.bought>1e-9?q2(r.bought)+' '+r.unit.toLowerCase():'—'}</td>
@@ -8677,7 +8742,7 @@ function renderInputsBuy(cont){
         <td class="tr">${r.containers?`<b>${r.containers}</b>`:'—'}</td>
         <td class="tr">${r.toBuy>0?q2(r.buyQty)+' '+r.unit.toLowerCase():''}</td>
         <td class="tr">${r.net?cpMoney(r.net)+'/'+r.unit.toLowerCase():''}${r.q&&chemQuoteOld(r.q)?`<div>${chemQuoteOldTag(r.q)}</div>`:''}</td>
-        <td class="tr">${r.cost?cpMoney(r.cost,0):''}</td></tr>`).join('');}).join('');
+        <td class="tr">${r.cost?cpMoney(r.cost,0):''}</td></tr>${open?buyOthers(r,q2):''}`;}).join('');}).join('');
   const msg=window._regMsg; window._regMsg='';
   cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
     <div class="card">
