@@ -6508,15 +6508,50 @@ const ACTIVE_GROUPS={
   'lambda-cyhalothrin':'I3A','gamma-cyhalothrin':'I3A','bifenthrin':'I3A','zeta-cypermethrin':'I3A','esfenvalerate':'I3A','deltamethrin':'I3A','permethrin':'I3A',
   'chlorpyrifos':'I1B','acephate':'I1B','chlorantraniliprole':'I28','imidacloprid':'I4A','thiamethoxam':'I4A','clothianidin':'I4A','sulfoxaflor':'I4C','flupyradifurone':'I4D',
 };
-// Label strengths checked against EPA / specimen labels (Nov 2026). Offered as a one-click fill when the name matches.
+// Strengths read off the labels (Dec 2026; the ones marked Nov were checked earlier). First match wins.
+//   check = filled, but shown as unconfirmed until you check the jug · pick = the name fits more than one product
+//   none = no pesticide active · unk = couldn't be confirmed, enter it from the jug
+// Salts and acids are given as acid equivalent (basis 'ae') so brands with different salts compare.
 const KNOWN_LABELS=[
-  {match:/authority\s*mtz/i, src:'Authority MTZ DF (EPA 279-3340)', form:'dry', actives:[['sulfentrazone',18],['metribuzin',27]]},
-  {match:/sulfen.?met/i,     src:'Willowood Sulfen-Met DF',        form:'dry', actives:[['sulfentrazone',18],['metribuzin',27]]},
+  {match:/authority\s*mtz/i, src:'Authority MTZ DF (EPA 279-3340), checked Nov', form:'dry', actives:[['sulfentrazone',18],['metribuzin',27]]},
+  {match:/sulfen.?met/i,     src:'Willowood Sulfen-Met (EPA 87290-70)', form:'dry', actives:[['sulfentrazone',18],['metribuzin',27]]},
   {match:/veltyma/i,         src:'Veltyma (EPA 7969-409)',         form:'liquid', actives:[['pyraclostrobin',1.67],['mefentrifluconazole',1.67]]},
-  {match:/dual\s*ii/i,       src:'Dual II Magnum (EPA 100-818)',   form:'liquid', actives:[['s-metolachlor',7.64]]},
-  {match:/atrazine\s*4l/i,   src:'Atrazine 4L',                    form:'liquid', actives:[['atrazine',4]]},
-  {match:/mesotrione/i,      src:'Mesotrione 4SC (4 lb/gal)',      form:'liquid', actives:[['mesotrione',4]]},
-  {match:/stinger/i,         src:'Stinger (3 lb ae/gal)',          form:'liquid', actives:[['clopyralid',3]]},
+  {match:/dual\s*ii\s*mag/i, src:'Dual II Magnum (EPA 100-818)',   form:'liquid', actives:[['s-metolachlor',7.64]]},
+  {match:/dual\s*ii/i,       src:'Dual II Magnum (EPA 100-818)',   form:'liquid', actives:[['s-metolachlor',7.64]], check:'name says Dual II; strength is from Dual II Magnum'},
+  {match:/atrazine\s*4l/i,   src:'Atrazine 4L, checked Nov',               form:'liquid', actives:[['atrazine',4]]},
+  {match:/willow+ood\s*mesotrione/i, src:'Willowood Mesotrione 4SC (EPA 87290-62)', form:'liquid', actives:[['mesotrione',4]]},
+  {match:/^[^+\/]*mesotrione[^+\/]*$/i, src:'Mesotrione 4SC (4 lb/gal)', form:'liquid', actives:[['mesotrione',4]], check:'generic: check the jug says 4 lb/gal'},
+  {match:/stinger(?!\s*hl)/i, src:'Stinger (EPA 62719-73)',        form:'liquid', actives:[['clopyralid',3,'ae']]},
+  {match:/anthem\s*maxx/i,   src:'Anthem Maxx (EPA 279-3468)',     form:'liquid', actives:[['pyroxasulfone',4.174],['fluthiacet-methyl',0.126]]},
+  {match:/(battle\s*star|flexstar)(?!.*\bgt\b)/i, src:'Albaugh fomesafen 22.1% SC (EPA 42750-229)', form:'liquid', actives:[['fomesafen',1.88,'ae']]},
+  {match:/volley\s*atz.*(lite.*nxt|nxt.*lite)/i, src:'Volley ATZ Lite NXT (EPA 62719-670-55467)', form:'liquid', actives:[['acetochlor',4.3],['atrazine',1.7]]},
+  {match:/enlist\s*(one|1)\b/i, src:'Enlist One (EPA 62719-695)',  form:'liquid', actives:[['2,4-d',3.8,'ae']]},
+  {match:/(first\s*rate|cloransulam)/i, src:'Willowood Cloransulam 84% (EPA 87290-87)', form:'dry', actives:[['cloransulam',84]]},
+  {match:/outlook/i,         src:'Outlook (EPA 7969-156)',         form:'liquid', actives:[['dimethenamid-p',6]]},
+  {match:/^[^+\/]*metribuzin\s*75/i, src:'Metribuzin 75DF (EPA 66222-106)', form:'dry', actives:[['metribuzin',75]]},
+  {match:/treflan(?!.*(tr|\dg))/i, src:'Treflan 4EC (EPA 5905-532)', form:'liquid', actives:[['trifluralin',4]]},
+  {match:/lambda[\s-]*cy(?!h)/i, src:'Lambda-Cy EC (EPA 70506-121) and Willowood Lambda-Cy 1EC (EPA 87290-24)', form:'liquid', actives:[['lambda-cyhalothrin',1]]},
+  {match:/glypho\s*5/i,      src:'Glypho 5 (EPA 84229-68 and 94730-12): 5.4 lb salt = 4.0 lb acid', form:'liquid', actives:[['glyphosate',4,'ae']]},
+  {match:/ag\s*saver.*53/i,  src:'AgSaver Glyphosate 53.8% (EPA 83772-12): 5.4 lb salt = 4.0 lb acid', form:'liquid', actives:[['glyphosate',4,'ae']], check:'name says 53.6%; the AgSaver label says 53.8%'},
+  {match:/^[^+\/]*cletho?d[a-z]*\s*2/i, src:'Clethodim 2E (EPA 42750-72)', form:'liquid', actives:[['clethodim',2]], check:'generic: this label says 2.0 lb/gal, at least one other 2EC says 2.1'},
+  {match:/^[^+\/]*sulfentrazone[^+\/]*$/i, src:'Sulfentrazone 4L (EPA 42750-357)', form:'liquid', actives:[['sulfentrazone',4]], check:'generic: check the jug says 4 lb/gal'},
+  {match:/^[^+\/]*bifenthrin[^+\/]*$/i, src:'Willowood Bifenthrin 2EC (EPA 87290-54)', form:'liquid', actives:[['bifenthrin',2]], check:'generic: check the jug says 2 lb/gal'},
+  {match:/liberty.*generic|glufosinate(?!-?p\b)/i, src:'Willowood Glufosinate 280SL (EPA 87290-41)', form:'liquid', actives:[['glufosinate',2.34]], check:'generic: check the jug says 24.5% / 2.34 lb/gal'},
+  {match:/centuro\s*a.?pro/i, src:'Centuro A-PRO (EPA 84886-7)',   form:'liquid', actives:[['pronitridine',4.58]]},
+  {match:/centuro/i,         src:'Centuro (EPA 84886-5)',          form:'liquid', actives:[['pronitridine',1.495]]},
+  {match:/megagro\s*l\b/i,   src:'MegaGro L (EPA 90866-13); weight 1.05 g/mL from the SDS', form:'liquid', strength:'pct', density:8.76, actives:[['iba (indolebutyric acid)',0.85],['kinetin',0.15]]},
+  {match:/delaro\s*complete/i, src:'Delaro Complete (EPA 264-1207)', form:'liquid', actives:[['prothioconazole',1.47],['trifloxystrobin',1.29],['fluopyram',1.07]]},
+  {match:/delaro/i, why:'Delaro 325 SC and Delaro Complete are different products', pick:[
+    {src:'Delaro Complete (EPA 264-1207)', form:'liquid', actives:[['prothioconazole',1.47],['trifloxystrobin',1.29],['fluopyram',1.07]]},
+    {src:'Delaro 325 SC (Canadian label, 175 + 150 g/L)', form:'liquid', actives:[['prothioconazole',1.46],['trifloxystrobin',1.25]], check:'from the Canadian label; the US jug may read slightly higher'}]},
+  {match:/instinct/i, why:'Instinct II and Instinct NXTGEN are different strengths', pick:[
+    {src:'Instinct NXTGEN', form:'liquid', actives:[['nitrapyrin',2.5]]},
+    {src:'Instinct II (EPA 62719-657)', form:'liquid', actives:[['nitrapyrin',1.58]]}]},
+  {match:/contans/i, unk:'living fungus (biological): label strength not confirmed, and $ per lb means little for it'},
+  {match:/precisive/i, none:'surfactant / drift adjuvant (Precision Labs)'},
+  {match:/ripara/i,    none:'oil + surfactant adjuvant (Precision Labs)'},
+  {match:/taragon/i,   none:'water conditioner / surfactant (Precision Labs)'},
+  {match:/\bams\b/i,   none:'ammonium sulfate, no pesticide active'},
 ];
 const chemNorm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,' ');
 const chemEsc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -6524,6 +6559,18 @@ const isChemType=t=>CHEM_TYPES.includes(t);
 // Dry formulations by name: DF (dry flowable), WDG/WG/DG (granules), SG, WP/WSP, "Dry" — sold by the lb, rates in dry oz.
 const chemLooksDry=name=>/(\d|\b)(DF|WDG|WG|DG|SG|WSP|WP|DRY)\b/i.test(String(name||''));
 function chemLabel(name){return (S.chemLabels||{})[chemNorm(name)]||null;}
+function chemKnown(name){return KNOWN_LABELS.find(k=>k.match.test(String(name||'')))||null;}
+// Products that should have label info: chemicals, stabilizers and growth regulators, but not adjuvants.
+function chemWantsLabel(p){
+  if(p.type==='ADJUVANT'||(chemKnown(p.name)||{}).none)return false;
+  return isChemType(p.type)||p.type==='N STAB'||p.type==='PGR';
+}
+function chemLabelFrom(k){
+  return {form:k.form,strength:k.form==='dry'?'pct':(k.strength||'lbgal'),density:k.density||null,
+    actives:k.actives.map(([name,amt,basis])=>({name,amt,group:chemGroup(name),...(basis?{basis}:{})})),source:k.src,...(k.check?{check:k.check}:{})};
+}
+const chemStrengthTxt=(l,a)=>`${a.amt}${l.form==='dry'||l.strength==='pct'?'%':' lb/gal'}${a.basis==='ae'?' ae':''}`;
+const chemLbTxt=x=>x>=0.1?x.toFixed(3):x>=0.001?x.toFixed(4):x.toPrecision(2);
 function chemGroup(active){return ACTIVE_GROUPS[chemNorm(active)]||'';}
 
 // How much product one priced unit is: gallons (liquid) or pounds (dry).
@@ -6543,7 +6590,7 @@ function chemAiPerUnit(lbl,unit){
     if(lbl.form==='dry') perBase=(+a.amt||0)/100;
     else if(lbl.strength==='pct') perBase=(+a.amt||0)/100*(+lbl.density||0);
     else perBase=+a.amt||0;
-    return {name:a.name,group:a.group||chemGroup(a.name),lb:perBase*amt};
+    return {name:a.name,group:a.group||chemGroup(a.name),basis:a.basis||'',lb:perBase*amt};
   });
   return out.some(a=>a.lb>0)?out:null;
 }
@@ -6617,29 +6664,33 @@ function renderInputsRegistry(cont){
   let rows='';
   prods.forEach(p=>{
     const first=!seen.has(chemNorm(p.name)); seen.add(chemNorm(p.name));
-    const chem=isChemType(p.type), lbl=chemLabel(p.name), n=chemNet(p), ai=chemAiPerUnit(lbl,p.unit);
+    const lbl=chemLabel(p.name), known=chemKnown(p.name), chem=isChemType(p.type)||chemWantsLabel(p)||!!lbl, n=chemNet(p), ai=chemAiPerUnit(lbl,p.unit);
     const ru=chemRateUnits(p.unit);
     const totAi=ai?ai.reduce((s,a)=>s+a.lb,0):0;
-    let actCell, perLb='';
+    let actCell, perLb='', perOz='';
+    const mkUnit=t=>`<span style="font-size:10px;color:#b45309" title="Dry products are sold by the lb or oz">${t} — price is per <span class="ie" onclick="regEditSelect('${p.id}','unit','LB')">LB</span> or <span class="ie" onclick="regEditSelect('${p.id}','unit','OZ')">OZ</span>?</span>`;
     if(chem){
+      const oz=chemAiPerUnit(lbl,'OZ');
+      if(oz)perOz=oz.map(a=>`<div>${chemLbTxt(a.lb)}</div>`).join('')+(oz.length>1?`<div style="font-size:10px;color:var(--g400)">${chemLbTxt(oz.reduce((s,a)=>s+a.lb,0))} total</div>`:'')+`<div style="font-size:10px;color:var(--g400)">per ${lbl.form==='dry'?'dry oz':'fl oz'}</div>`;
       actCell=lbl&&(lbl.actives||[]).length
-        ? `<span class="ie" style="font-size:11px" onclick="chemLabelModal('${p.id}')">${lbl.actives.map(a=>`${chemEsc(a.name)} ${a.amt}${lbl.form==='dry'||lbl.strength==='pct'?'%':' lb/gal'}${(a.group||chemGroup(a.name))?` <span class="b bx" style="font-size:9px;padding:0 4px">${a.group||chemGroup(a.name)}</span>`:''}`).join('<br>')}</span>`
-        : `<span class="ie" style="font-size:11px;color:#b45309" onclick="chemLabelModal('${p.id}')">＋ add label info</span>`;
+        ? `<span class="ie" style="font-size:11px" onclick="chemLabelModal('${p.id}')">${lbl.actives.map(a=>`${chemEsc(a.name)} ${chemStrengthTxt(lbl,a)}${(a.group||chemGroup(a.name))?` <span class="b bx" style="font-size:9px;padding:0 4px">${chemEsc(a.group||chemGroup(a.name))}</span>`:''}`).join('<br>')}</span>${lbl.check?`<div style="font-size:10px;color:#b45309">⚠ not confirmed: ${chemEsc(lbl.check)}</div>`:''}`
+        : !chemWantsLabel(p) ? `<span style="font-size:11px;color:var(--g400)">no active${known&&known.none?': '+chemEsc(known.none):''}</span>`
+        : `<span class="ie" style="font-size:11px;color:#b45309" onclick="chemLabelModal('${p.id}')">＋ add label info</span>${known&&(known.why||known.unk)?`<div style="font-size:10px;color:#b45309">⚠ ${chemEsc(known.why||known.unk)}</div>`:''}`;
       if(ai&&n.net>0)perLb=ai.length===1
-        ? `<b>$${(n.net/ai[0].lb).toFixed(2)}</b><div style="font-size:10px;color:var(--g400)">per lb ${chemEsc(ai[0].name)}</div>`
+        ? `<b>$${(n.net/ai[0].lb).toFixed(2)}</b><div style="font-size:10px;color:var(--g400)">per lb ${chemEsc(ai[0].name)}${ai[0].basis==='ae'?' ae':''}</div>`
         : `<b>$${(n.net/totAi).toFixed(2)}</b><div style="font-size:10px;color:var(--g400)">per lb total active</div>`;
       else if(lbl&&!ai)perLb=lbl.form==='dry'&&!['LB','OZ','TON'].includes(String(p.unit||'').toUpperCase())
-        ? `<span class="ie" style="font-size:10px;color:#b45309" title="Dry products are sold by the lb" onclick="regEditSelect('${p.id}','unit','LB')">priced per ${chemEsc(String(p.unit||'').toLowerCase())} — make it per LB</span>`
+        ? mkUnit(`priced per ${chemEsc(String(p.unit||'').toLowerCase())}`)
         : `<span style="font-size:10px;color:var(--g400)" title="Price unit doesn't match a ${lbl.form} product">check unit</span>`;
-      else if(!lbl&&chemLooksDry(p.name)&&!['LB','OZ','TON'].includes(String(p.unit||'').toUpperCase()))
-        perLb=`<span class="ie" style="font-size:10px;color:#b45309" title="DF, WG and similar are dry: sold by the lb, applied in dry oz" onclick="regEditSelect('${p.id}','unit','LB')">dry product priced per ${chemEsc(String(p.unit||'').toLowerCase())} — make it per LB</span>`;
+      else if(!lbl&&chemWantsLabel(p)&&chemLooksDry(p.name)&&!['LB','OZ','TON'].includes(String(p.unit||'').toUpperCase()))
+        perLb=mkUnit(`dry product priced per ${chemEsc(String(p.unit||'').toLowerCase())}`);
     } else actCell=`<span class="ie" style="font-size:11px" onclick="regEditCell('${p.id}','ai',this)">${chemEsc(p.ai)||'—'}</span>`;
     const quoted=p.quoteDate?new Date(p.quoteDate+'T12:00:00').toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'}):'—';
     rows+=`<tr ${p.selected?'style="background:#f0fdf4"':''} id="reg-row-${p.id}">
       <td class="tc"><input type="checkbox" ${p.selected?'checked':''} onchange="regToggleSelected('${p.id}',this.checked)" title="Use this quote in plans"></td>
       <td style="min-width:150px"><span class="ie" style="font-weight:${first?600:400};padding-left:${first?0:12}px" onclick="regEditCell('${p.id}','name',this)">${first?'':'↳ '}${chemEsc(p.name)}</span></td>
       <td><select class="fi" style="font-size:11px;padding:2px 4px;width:112px" onchange="regEditSelect('${p.id}','type',this.value)">
-        ${REG_TYPES.map(t=>`<option ${p.type===t?'selected':''}>${t}</option>`).join('')}</select></td>
+        ${(REG_TYPES.includes(p.type)||!p.type?REG_TYPES:[p.type,...REG_TYPES]).map(t=>`<option ${p.type===t?'selected':''}>${t}</option>`).join('')}</select></td>
       <td style="min-width:110px"><span class="ie" onclick="regEditCell('${p.id}','vendor',this)">${chemEsc(p.vendor)||'—'}</span></td>
       <td style="white-space:nowrap"><span class="ie" onclick="regEditCell('${p.id}','quoteDate',this,'date')">${quoted}</span>${chemQuoteOld(p)?`<div>${chemQuoteOldTag(p)}</div>`:''}</td>
       <td style="white-space:nowrap"><span class="ie" onclick="regEditCell('${p.id}','container',this,'number')">${p.container?(+p.container)+' '+(p.containerUnit||p.unit||'').toLowerCase():'—'}</span></td>
@@ -6652,15 +6703,16 @@ function renderInputsRegistry(cont){
           ${ru.map(([l,v])=>`<option value="${v}" ${(+p.purchUnit||0)===v?'selected':''}>${l}</option>`).join('')}${ru.some(([,v])=>v===(+p.purchUnit||0))?'':`<option selected value="${+p.purchUnit||1}">${+p.purchUnit||1}/unit</option>`}</select>`
         :`<span class="ie" onclick="regEditCell('${p.id}','purchUnit',this,'number')" title="Rate units per priced unit">${p.purchUnit||1}</span>`}</td>
       <td style="min-width:150px">${actCell}</td>
+      <td class="tr" style="white-space:nowrap;font-size:11px">${perOz}</td>
       <td class="tr" style="white-space:nowrap">${perLb}</td>
       <td style="min-width:110px"><span class="ie" onclick="regEditCell('${p.id}','notes',this)" style="font-size:11px;color:var(--g400)">${chemEsc(p.notes)||'—'}</span></td>
       <td class="tc"><button class="btn btn-r btn-s" onclick="regDelete('${p.id}')">✕</button></td>
     </tr>`;
   });
-  if(!rows)rows=`<tr><td colspan="13" style="text-align:center;color:var(--g400);padding:28px">No products match. Enter a quote, add a product, or import from your application plans.</td></tr>`;
+  if(!rows)rows=`<tr><td colspan="14" style="text-align:center;color:var(--g400);padding:28px">No products match. Enter a quote, add a product, or import from your application plans.</td></tr>`;
   const names=new Set((S.products||[]).map(p=>chemNorm(p.name)));
-  const chemNames=new Set((S.products||[]).filter(p=>isChemType(p.type)).map(p=>chemNorm(p.name)));
-  const missingLbl=[...chemNames].filter(n=>!chemLabel(n)).length;
+  const chemNames=new Set((S.products||[]).filter(chemWantsLabel).map(p=>chemNorm(p.name)));
+  const missingLbl=[...chemNames].filter(n=>!chemLabel(n)).length, unconf=[...names].filter(n=>(chemLabel(n)||{}).check).length;
   const oldQ=S.products.filter(p=>chemQuoteOld(p)).length;
   const msg=window._regMsg; window._regMsg='';
   cont.innerHTML=`
@@ -6668,7 +6720,7 @@ function renderInputsRegistry(cont){
       <div class="mc"><div class="ml">Products</div><div class="mv">${names.size}</div></div>
       <div class="mc"><div class="ml">Vendor quotes</div><div class="mv">${S.products.length}</div></div>
       <div class="mc green"><div class="ml">Selected quotes</div><div class="mv">${S.products.filter(p=>p.selected).length}</div></div>
-      <div class="mc ${missingLbl?'amber':''}"><div class="ml">Chem products missing label info</div><div class="mv">${missingLbl}</div></div>
+      <div class="mc ${missingLbl+unconf?'amber':''}" style="cursor:pointer" title="Fill them in from the labels" onclick="lblFillModal()"><div class="ml">Products missing label info</div><div class="mv">${missingLbl}</div><div class="ms">${unconf?unconf+' more to confirm · ':''}click to fill from labels</div></div>
       <div class="mc ${oldQ?'amber':''}" style="cursor:pointer" title="Show them" onclick="window._regTypeFilter='OLD CHEM QUOTES';renderInputsPage()"><div class="ml">Chem quotes before ${chemCutoffTxt()}</div><div class="mv">${oldQ}</div><div class="ms">${oldQ?'old or undated · click to list':'all current'}</div></div>
     </div>
     ${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
@@ -6683,6 +6735,7 @@ function renderInputsRegistry(cont){
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-o" onclick="regImportFromAppPlans()">📥 Import from app plans</button>
+          <button class="btn btn-o" onclick="lblFillModal()" title="Fill in actives and strength from the product labels">🏷 Fill from labels</button>
           <button class="btn btn-o" onclick="regAddNew()">+ Add product</button>
           <button class="btn btn-o" onclick="impModal('quote')" title="Paste the block Claude made from a dealer's quote">🤖 Import from Claude</button>
           <button class="btn btn-p" onclick="chemQuoteModal()">📝 Enter a quote</button>
@@ -6690,11 +6743,11 @@ function renderInputsRegistry(cont){
       </div>
       <div class="alert alert-info" style="margin-bottom:10px;font-size:11px">
         Check <b>✓</b> on the quote you'll buy from; its <b>net price</b> (after prepay, early-pay and rebates) flows into this year's planned applications.
-        <b>Rate in</b> is the unit your per-acre rate is written in (fl oz, pt, oz, lb). Add <b>label info</b> to chemicals to see the price per pound of active ingredient.
+        <b>Rate in</b> is the unit your per-acre rate is written in (fl oz, pt, oz, lb). Add <b>label info</b> to chemicals to see pounds of active per ounce and the price per pound. <b>ae</b> = acid equivalent; a premix's price is per lb of all its actives together.
       </div>
       <div class="table-scroll"><table>
         <thead><tr><th class="tc" title="Use this quote">✓</th>${sortHdr('Product','name')}${sortHdr('Type','type')}${sortHdr('Vendor','vendor')}${sortHdr('Quoted','quoteDate')}
-          <th>Container</th>${sortHdr('List price','price','tr')}${sortHdr('Net price','net','tr')}<th>Rate in</th><th>Active ingredients</th><th class="tr">$ per lb active</th><th>Notes / returns</th><th></th></tr></thead>
+          <th>Container</th>${sortHdr('List price','price','tr')}${sortHdr('Net price','net','tr')}<th>Rate in</th><th>Active ingredients</th><th class="tr">lb active per oz</th><th class="tr">$ per lb active</th><th>Notes / returns</th><th></th></tr></thead>
         <tbody>${rows}</tbody></table></div>
     </div>
     ${chemRebatesCard()}`;
@@ -6704,21 +6757,23 @@ function renderInputsRegistry(cont){
 function chemLabelModal(pid){
   const p=(S.products||[]).find(x=>x.id===pid); if(!p)return;
   const cur=chemLabel(p.name)||{form:chemLooksDry(p.name)||(chemUnitAmount(p.unit,'dry')!=null&&chemUnitAmount(p.unit,'liquid')==null)?'dry':'liquid',strength:'lbgal',density:'',actives:[]};
-  window._lblDraft={pid,name:p.name,form:cur.form,strength:cur.strength||'lbgal',density:cur.density||'',source:cur.source||'',
+  window._lblDraft={pid,name:p.name,form:cur.form,strength:cur.strength||'lbgal',density:cur.density||'',source:cur.source||'',check:cur.check||'',
     actives:(cur.actives||[]).map(a=>({...a}))};
   if(!window._lblDraft.actives.length)window._lblDraft.actives.push({name:'',amt:'',group:''});
   chemLabelRender();
 }
 function chemLabelRender(){
   const d=window._lblDraft, p=(S.products||[]).find(x=>x.id===d.pid); if(!p)return;
-  const known=KNOWN_LABELS.find(k=>k.match.test(d.name));
+  const known=chemKnown(d.name), opts=known?(known.pick||(known.actives?[known]:[])):[];
   const unitTxt=d.form==='dry'?'% by weight':d.strength==='pct'?'% by weight':'lb per gallon';
   const lbl={form:d.form,strength:d.strength,density:d.density,actives:d.actives.filter(a=>a.name&&+a.amt>0)};
-  const ai=chemAiPerUnit(lbl,p.unit), n=chemNet(p);
+  const ai=chemAiPerUnit(lbl,p.unit), oz=chemAiPerUnit(lbl,'OZ'), n=chemNet(p);
   const look=encodeURIComponent(d.name+' specimen label active ingredient');
   openModal(`
-    ${known?`<div class="alert alert-info" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <span>Label data on file for <b>${chemEsc(known.src)}</b>.</span><button class="btn btn-p btn-s" onclick="chemLabelUseKnown()">Use it</button></div>`:''}
+    ${d.check?`<div class="alert alert-warn">⚠ Not confirmed: ${chemEsc(d.check)}. Check the jug; saving marks it confirmed.</div>`:''}
+    ${known&&(known.why||known.unk||known.none)?`<div class="alert alert-warn">${chemEsc(known.why||known.unk||('No pesticide active: '+known.none))}</div>`:''}
+    ${opts.map((k,i)=>`<div class="alert alert-info" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <span>Label data on file for <b>${chemEsc(k.src)}</b>.</span><button class="btn btn-p btn-s" onclick="chemLabelUseKnown(${i})">Use it</button></div>`).join('')}
     <div class="fr fr3">
       <div class="fg"><label class="fl">Form</label><select class="fi" onchange="window._lblDraft.form=this.value;chemLabelRender()">
         <option value="liquid" ${d.form==='liquid'?'selected':''}>Liquid</option><option value="dry" ${d.form==='dry'?'selected':''}>Dry (DF, WG, granule)</option></select></div>
@@ -6726,10 +6781,11 @@ function chemLabelRender(){
         <option value="lbgal" ${d.strength!=='pct'?'selected':''}>lb per gallon</option><option value="pct" ${d.strength==='pct'?'selected':''}>% only</option></select></div>`:'<div></div>'}
       ${d.form==='liquid'&&d.strength==='pct'?`<div class="fg"><label class="fl">Product weight (lb/gal, from SDS)</label><input class="fi" type="number" step="any" value="${chemEsc(d.density)}" onchange="window._lblDraft.density=this.value;chemLabelRender()"></div>`:'<div></div>'}
     </div>
-    <table style="margin:4px 0 8px"><thead><tr><th>Active ingredient</th><th class="tr">${unitTxt}</th><th>Group</th><th></th></tr></thead><tbody>
+    <table style="margin:4px 0 8px"><thead><tr><th>Active ingredient</th><th class="tr">${unitTxt}</th><th title="ai = active ingredient, ae = acid equivalent (glyphosate, 2,4-D, clopyralid)">Basis</th><th>Group</th><th></th></tr></thead><tbody>
     ${d.actives.map((a,i)=>`<tr>
       <td><input class="fi" list="chem-actives" value="${chemEsc(a.name)}" onchange="chemLabelSet(${i},'name',this.value)" placeholder="e.g. sulfentrazone" style="width:190px"></td>
       <td class="tr"><input class="fi" type="number" step="any" value="${chemEsc(a.amt)}" onchange="chemLabelSet(${i},'amt',this.value)" style="width:90px;text-align:right"></td>
+      <td><select class="fi" style="width:58px" onchange="chemLabelSet(${i},'basis',this.value)"><option value="">ai</option><option value="ae" ${a.basis==='ae'?'selected':''}>ae</option></select></td>
       <td><input class="fi" value="${chemEsc(a.group||chemGroup(a.name))}" onchange="chemLabelSet(${i},'group',this.value)" style="width:60px" title="Site of action, e.g. H14, F11, I3A"></td>
       <td><button class="btn btn-r btn-s" onclick="window._lblDraft.actives.splice(${i},1);chemLabelRender()">✕</button></td></tr>`).join('')}
     </tbody></table>
@@ -6738,25 +6794,68 @@ function chemLabelRender(){
     <a class="btn btn-o btn-s" style="margin-left:6px" target="_blank" rel="noopener" href="https://www.google.com/search?q=${look}">🔎 Look up the label</a>
     <div class="card" style="margin:12px 0 0;padding:10px 12px;background:var(--g50)">
       <div style="font-size:12px;font-weight:600;margin-bottom:4px">What this works out to (${chemEsc(p.vendor||'selected quote')} net $${n.net.toFixed(2)}/${chemEsc((p.unit||'').toLowerCase())})</div>
+      ${oz?`<div style="font-size:12px;line-height:1.7">${oz.map(a=>`${chemEsc(a.name)}: <b>${chemLbTxt(a.lb)} lb</b> per ${d.form==='dry'?'dry oz':'fl oz'}`).join('<br>')}</div>`:''}
       ${ai?`<div style="font-size:12px;line-height:1.7">${ai.map(a=>`${chemEsc(a.name)}: <b>${a.lb.toFixed(3)} lb</b> per ${chemEsc((p.unit||'').toLowerCase())}${ai.length===1&&n.net>0?` → <b>$${(n.net/a.lb).toFixed(2)} per lb</b>`:''}`).join('<br>')}
         ${ai.length>1&&n.net>0?`<br>Total active ${ai.reduce((s,a)=>s+a.lb,0).toFixed(3)} lb → <b>$${(n.net/ai.reduce((s,a)=>s+a.lb,0)).toFixed(2)} per lb total</b>`:''}</div>`
         :`<div style="font-size:12px;color:var(--g400)">Enter the actives and strength${d.form==='liquid'&&d.strength==='pct'?' and product weight':''}. The price unit (${chemEsc(p.unit||'—')}) must be ${d.form==='dry'?'LB, OZ or TON':'GAL, QT or OZ'}.</div>`}
     </div>
-    <div style="font-size:11px;color:var(--g400);margin-top:8px">Saved once per product name and shared by every vendor quote for <b>${chemEsc(d.name)}</b>, in every crop year.</div>
+    <div style="font-size:11px;color:var(--g400);margin-top:8px">Saved once per product name and shared by every vendor quote for <b>${chemEsc(d.name)}</b>, in every crop year.${d.source?` Source: ${chemEsc(d.source)}.`:''}</div>
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-p" onclick="chemLabelSave()">Save label info</button>
       ${chemLabel(d.name)?`<button class="btn btn-r" onclick="chemLabelClear()">Remove</button>`:''}</div>`,
     `Label info — ${chemEsc(d.name)}`,true);
 }
-function chemLabelSet(i,k,v){const a=window._lblDraft.actives[i];a[k]=v;if(k==='name'&&!a.group)a.group='';chemLabelRender();}
-function chemLabelUseKnown(){
-  const d=window._lblDraft, k=KNOWN_LABELS.find(x=>x.match.test(d.name)); if(!k)return;
-  d.form=k.form; d.strength='lbgal'; d.density=''; d.source=k.src;
-  d.actives=k.actives.map(([name,amt])=>({name,amt,group:chemGroup(name)}));
+function chemLabelSet(i,k,v){const a=window._lblDraft.actives[i];a[k]=v;if(k==='name')a.group='';if(k==='name'||k==='amt')window._lblDraft.source='';chemLabelRender();}
+function chemLabelUseKnown(i){
+  const d=window._lblDraft, k=chemKnown(d.name), o=k&&(k.pick?k.pick[i]:k); if(!o||!o.actives)return;
+  const l=chemLabelFrom(o);
+  Object.assign(d,{form:l.form,strength:l.strength==='pct'&&l.form==='liquid'?'pct':'lbgal',density:l.density||'',source:l.source,check:l.check||'',actives:l.actives});
   chemLabelRender();
+}
+/* ── Fill from labels: every registry product against the labels on file. Nothing is saved until Apply. ── */
+function lblFillModal(){
+  const seen=new Map();
+  (S.products||[]).forEach(p=>{const n=chemNorm(p.name);
+    if(n&&!seen.has(n)&&(chemWantsLabel(p)||isChemType(p.type)||chemLabel(p.name)))seen.set(n,p);});
+  window._lblFill=[...seen.values()].sort((a,b)=>a.name.localeCompare(b.name)).map(p=>{
+    const k=chemKnown(p.name), cur=chemLabel(p.name), opts=k?(k.pick||(k.actives?[k]:[])):[];
+    const pick=opts.length===1?0:-1;
+    return {name:p.name,k,cur,opts,pick,use:!cur&&pick===0,skip:!cur&&!chemWantsLabel(p)};
+  });
+  lblFillRender();
+}
+function lblFillSet(i,f,v){const r=window._lblFill[i];r[f]=v;if(f==='pick')r.use=v>=0;lblFillRender();}
+const lblSame=(a,b)=>{const t=l=>l.form+'|'+(l.actives||[]).map(x=>chemNorm(x.name)+':'+(+x.amt)).sort().join(',');return t(a)===t(b);};
+function lblFillRender(){
+  const R=window._lblFill, act=l=>l.actives.map(a=>`${chemEsc(a.name)} <b>${chemStrengthTxt(l,a)}</b>`).join('<br>');
+  const order=r=>r.skip?3:r.cur&&!r.cur.check?2:r.opts.length===1&&!r.opts[0].check?1:0;
+  const rows=R.map((r,i)=>({r,i})).sort((a,b)=>order(a.r)-order(b.r)||a.i-b.i).map(({r,i})=>{
+    const l=r.pick>=0?chemLabelFrom(r.opts[r.pick]):null, k=r.k||{};
+    const same=l&&r.cur&&lblSame(l,r.cur);
+    let st;
+    if(r.cur)st=same||!l?(r.cur.check?`<span class="b ba">entered, not confirmed</span><div style="font-size:11px;color:#b45309">${chemEsc(r.cur.check)}</div>`:'<span class="b bx">already entered</span>'):'<span class="b ba">yours differs from the label</span>';
+    else if(r.skip)st=`<span class="b bx">no active</span><div style="font-size:11px;color:var(--g400)">${chemEsc(k.none||'adjuvant')}</div>`;
+    else if(l)st=l.check?`<span class="b ba">⚠ not confirmed</span><div style="font-size:11px;color:#b45309">${chemEsc(l.check)}</div>`:'<span class="b bg">✓ from the label</span>';
+    else st=`<span class="b br">can't confirm</span><div style="font-size:11px;color:#b45309">${chemEsc(k.why?k.why+': pick yours':k.unk||'no label on file; click the product in the Registry and enter it from the jug')}</div>`;
+    return `<tr style="${r.use||!l||r.cur?'':'opacity:.55'}"><td class="tc">${l&&!same?`<input type="checkbox" ${r.use?'checked':''} onchange="lblFillSet(${i},'use',this.checked)">`:''}</td>
+      <td><b>${chemEsc(r.name)}</b></td>
+      <td style="font-size:12px">${r.opts.length>1?`<select class="fi" style="font-size:11px" onchange="lblFillSet(${i},'pick',+this.value)"><option value="-1">— which one? —</option>${r.opts.map((o,j)=>`<option value="${j}" ${r.pick===j?'selected':''}>${chemEsc(o.src)}</option>`).join('')}</select><br>`:''}${l?act(l):''}${r.cur&&!same?`<div style="font-size:11px;color:var(--g400)">you have: ${act(r.cur)}</div>`:''}</td>
+      <td style="font-size:11px;color:var(--g400)">${l?chemEsc(l.source):''}</td><td>${st}</td></tr>`;}).join('');
+  const n=R.filter(r=>r.use&&r.pick>=0).length;
+  openModal(`<div class="cs" style="margin-bottom:8px">Strengths read off the product labels. Check them against your jugs: a dealer can sell a different brand of the same generic. Anything you already entered is left alone unless you tick it.</div>
+    ${R.length?`<div class="table-scroll"><table><thead><tr><th></th><th>Product</th><th>Actives</th><th>Label</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div style="color:var(--g400)">No chemical products in the Registry yet.</div>'}
+    <button class="btn btn-p" style="margin-top:12px" onclick="lblFillApply()" ${n?'':'disabled'}>Fill in ${n} product${n===1?'':'s'}</button>`,'Fill from labels',true);
+}
+function lblFillApply(){
+  const use=(window._lblFill||[]).filter(r=>r.use&&r.pick>=0); if(!use.length)return;
+  if(!S.chemLabels)S.chemLabels={};
+  use.forEach(r=>{S.chemLabels[chemNorm(r.name)]={...chemLabelFrom(r.opts[r.pick]),updated:new Date().toLocaleDateString('en-CA')};});
+  const c=use.filter(r=>r.opts[r.pick].check).length;
+  regMsg(`Label info filled in for ${use.length} product${use.length===1?'':'s'}.${c?` ${c} marked ⚠ not confirmed: check the jug, then open the label info and save.`:''}`);
+  window._lblFill=null; save(); closeModal(); renderInputsPage();
 }
 function chemLabelSave(){
   const d=window._lblDraft;
-  const actives=d.actives.filter(a=>String(a.name).trim()&&+a.amt>0).map(a=>({name:chemNorm(a.name),amt:+a.amt,group:String(a.group||chemGroup(a.name)).toUpperCase()}));
+  const actives=d.actives.filter(a=>String(a.name).trim()&&+a.amt>0).map(a=>({name:chemNorm(a.name),amt:+a.amt,group:String(a.group||chemGroup(a.name)).toUpperCase(),...(a.basis==='ae'?{basis:'ae'}:{})}));
   if(!actives.length){alert('Enter at least one active ingredient and its strength.');return;}
   if(d.form==='liquid'&&d.strength==='pct'&&!(+d.density>0)){alert('Enter the product weight in lb per gallon (on the SDS) so the % can be converted.');return;}
   if(!S.chemLabels)S.chemLabels={};
@@ -8495,7 +8594,8 @@ function renderInputsInventory(cont){
       <td class="tr" style="white-space:nowrap">$<input class="fi" type="number" step="any" min="0" value="${own?+i.cost:''}" placeholder="${qc!=null?qc.toFixed(2):''}" style="width:80px;text-align:right" onchange="invSet('${i.id}','cost',this.value)">
         ${!own?`<div style="font-size:10px;color:${qc!=null?'var(--g400)':'#b45309'}">${qc!=null?'using this year\'s quote':'no price'}</div>`:''}</td>
       <td class="tr">${c!=null?cpMoney(v,0):'—'}</td>
-      <td><input class="fi" value="${chemEsc(i.notes||'')}" placeholder="Shed, dealer…" style="width:150px" onchange="invSet('${i.id}','notes',this.value)"></td>
+      <td style="white-space:nowrap"><select class="fi" style="width:78px;font-size:12px" onchange="invSet('${i.id}','loc',this.value)"><option value="">Shed</option><option value="dealer" ${i.loc==='dealer'?'selected':''}>Dealer</option></select>
+        <input class="fi" value="${chemEsc(i.notes||'')}" placeholder="Notes" style="width:150px" onchange="invSet('${i.id}','notes',this.value)"></td>
       <td><button class="btn btn-r btn-s" onclick="invDel('${i.id}')">✕</button></td></tr>`;}).join('');
   const msg=window._regMsg; window._regMsg='';
   const pend=purPendingCarry(), closed=purIsClosed();
@@ -8511,7 +8611,7 @@ function renderInputsInventory(cont){
     <div class="card">
       <div class="ch"><div><div class="ct">Carry-in — on hand at the start of ${chemEsc(yr)}</div>
         <div class="cs">What's in your shed now from last year. The Buy list subtracts it.</div></div>
-        <button class="btn btn-p" onclick="invAdd()">+ Add product</button></div>
+        <div style="display:flex;gap:8px"><button class="btn btn-o" onclick="impModal('inventory')" title="Paste the block Claude made from your count sheet">🤖 Import from Claude</button><button class="btn btn-p" onclick="invAdd()">+ Add product</button></div></div>
       <div class="alert alert-info" style="margin-bottom:10px;font-size:11px">
         Enter the count in any unit (gal, qt, lb, oz); it's matched to the product's quote unit. <b>$/unit</b> is what you paid for it; leave it blank to value it at this year's quote.
         Carry-in can't be returned, so it gets used first.</div>
@@ -8670,7 +8770,7 @@ function purCalc(){
   (S.inventory||[]).forEach(i=>{
     if(!String(i.product||'').trim()||!(+i.qty>0))return;
     const {e,per}=st(i.product,i.unit), c=invCost(i);
-    e.carryQty+=(+i.qty)*per; if(c!=null)e.carryVal+=(+i.qty)*c; else e.carryNoCost=true;
+    e.carryQty+=(+i.qty)*per; if(i.loc==='dealer')e.dealer+=(+i.qty)*per; if(!e.type&&i.type)e.type=i.type; if(c!=null)e.carryVal+=(+i.qty)*c; else e.carryNoCost=true;
   });
   P.filter(v=>v.kind!=='ret').forEach(inv=>(inv.lines||[]).forEach(l=>{
     const a=+l.amt||0, r=l.rebate!==''&&l.rebate!=null&&!isNaN(+l.rebate)?+l.rebate:(est.get(l.id)||0);
@@ -9108,12 +9208,14 @@ function bsSupplies(){
       lines:[{product, type, price (per unit), unit, container, containerUnit, programsIncluded, check}]}
      {kind:'invoice'|'return', vendor, num, date, total,
       lines:[{product, type, qty, unit, amount, where:'dealer'|'shed', check}]}
+     {kind:'inventory', date, lines:[{product, type, qty, unit, price ($ paid per unit), where:'dealer'|'shed', check}]}
+       → this year's carry-in. A count replaces the carry-in already listed for that product.
 ════════════════════════════════════════════════════ */
 const impKey=s=>String(s||'').toLowerCase().replace(/[®™©]/g,'').replace(/[^a-z0-9]+/g,'');
 const impToks=s=>String(s||'').toLowerCase().replace(/[®™©]/g,'').split(/[^a-z0-9.]+/).filter(t=>t&&!['herbicide','fungicide','insecticide','brand','the'].includes(t));
 // Best existing product name for a name off a quote or invoice: exact, same letters, or every word of one inside the other.
 function impMatchName(name){
-  const all=[...new Set((S.products||[]).map(p=>p.name).concat((S.fields||[]).flatMap(f=>getFieldPlan(f.id).map(r=>csStrip2nd(r.product)))).filter(Boolean))];
+  const all=[...new Set((S.products||[]).map(p=>p.name).concat((S.fields||[]).flatMap(f=>getFieldPlan(f.id).map(r=>csStrip2nd(r.product))),(S.inventory||[]).map(i=>i.product)).filter(Boolean))];
   const n=chemNorm(name); let m=all.find(x=>chemNorm(x)===n); if(m)return {name:m,how:'same'};
   const k=impKey(name); m=all.find(x=>impKey(x)===k); if(m)return {name:m,how:'spelling'};
   const t=impToks(name);
@@ -9137,7 +9239,7 @@ const impU=u=>{const x=String(u||'').toUpperCase().trim();return x==='LBS'?'LB':
 // Build the preview model
 function impBuild(docs){
   return docs.map((d,di)=>{
-    const kind=d.kind==='return'?'ret':d.kind==='invoice'?'inv':'quote', vendor=impMatchVendor(d.vendor);
+    const kind=d.kind==='return'?'ret':d.kind==='invoice'?'inv':d.kind==='inventory'?'count':'quote', vendor=kind==='count'?'':impMatchVendor(d.vendor);
     const lines=(d.lines||[]).map((l,li)=>{
       const m=impMatchName(l.product), use=true;
       return {i:li,raw:l,name:m.name||String(l.product||'').trim(),how:m.how,options:m.options||[],use,check:l.check||''};
@@ -9159,9 +9261,85 @@ function impQuoteInfo(doc,l){
     if(price<lo*0.7||price>hi*1.3)flags.push(`other dealers ${cpMoney(lo)}${hi!==lo?'–'+cpMoney(hi):''}`);}
   return {unit,price,same,isNewProduct:!ex.length,flags,selNone:!ex.some(p=>p.selected)};
 }
+// One counted line: unit, the product's key, what's already listed, and what this year's log says.
+function impCountInfo(l,C){
+  const r=l.raw, q=cpQuotes(l.name)[0], dry=cpForm(l.name)==='dry', guess=impU(q&&q.unit)||(dry?'LB':'GAL');
+  const unit=impU(r.unit)||guess, has=r.qty!==''&&r.qty!=null&&!isNaN(+r.qty)&&+r.qty>=0, b=invBase(l.name,1,unit);
+  const price=r.price!==''&&r.price!=null&&+r.price>0?+r.price:null;
+  const old=(S.inventory||[]).filter(i=>String(i.product||'').trim()&&invBase(i.product,1,i.unit).k===b.k);
+  const other=(S.inventory||[]).filter(i=>chemNorm(i.product)===chemNorm(l.name)&&+i.qty>0&&!old.includes(i));
+  const oldQty=old.reduce((s,i)=>s+(+i.qty||0)*invBase(i.product,1,i.unit).amt,0)/b.amt;
+  const paid=old.filter(i=>i.cost!==''&&i.cost!=null&&+i.qty>0), pq=paid.reduce((s,i)=>s+(+i.qty)*invBase(i.product,1,i.unit).amt,0);
+  const keep=price==null&&pq?paid.reduce((s,i)=>s+(+i.qty)*(+i.cost),0)/pq*b.amt:null;      // no price on the sheet: keep the cost already entered
+  const e=C.stats.get(b.k), logged=e?(e.qty-e.retQty-e.applied)/b.amt:0, active=!!e&&(e.qty>1e-9||e.applied>1e-9);
+  const flags=[];
+  if(!has)flags.push('no count — skipped');
+  if(!r.unit)flags.push(`no unit — using ${unit.toLowerCase()}`);
+  if(dry&&['GAL','QT','PT'].includes(unit))flags.push(`dry product counted in ${unit.toLowerCase()}`);
+  if(!dry&&(cpQuotes(l.name).length||chemLabel(l.name))&&unit==='LB'&&isChemType(purType(l.name)))flags.push('liquid product counted in lb');
+  if(other.length)flags.push(`also listed as ${other.map(i=>`${+i.qty} ${String(i.unit).toLowerCase()}`).join(', ')}; that line stays`);
+  const qc=invQuoteCost({product:l.name,unit}), cost=price!=null?price:keep;
+  if(price!=null&&qc>0&&(price<qc*0.5||price>qc*1.5))flags.push(`this year's quote is ${cpMoney(qc)}/${unit.toLowerCase()}`);
+  return {unit,has,k:b.k,per:b.amt,old,oldQty,price,keep,cost,qc,e,logged,active,flags,isNew:!cpQuotes(l.name).length};
+}
+// Carry-in for each ticked line. 'now' = the count is everything on hand today, so this year's bought − applied comes back out.
+function impCountPlan(doc,C){
+  const g=new Map(), out=new Map();
+  doc.lines.filter(l=>l.use&&String(l.name).trim()).forEach(l=>{const x=impCountInfo(l,C);if(!x.has)return;
+    if(!g.has(x.k))g.set(x.k,[]);g.get(x.k).push({l,x,amt:(+l.raw.qty)*x.per});});
+  g.forEach((ls,k)=>{
+    const x=ls[0].x; let short=0;
+    if(x.active&&(doc.modes||{})[k]==='now'){
+      let adj=x.e.qty-x.e.retQty-x.e.applied;
+      const boughtAtDealer=(x.e.dealer-x.old.filter(i=>i.loc==='dealer').reduce((s,i)=>s+(+i.qty||0)*invBase(i.product,1,i.unit).amt,0));
+      if(adj<0)ls[0].amt-=adj;
+      else{[...ls].sort((a,b)=>{const d=y=>String(y.l.raw.where).toLowerCase()==='dealer'?0:1;return (d(a)-d(b))*(boughtAtDealer>1e-9?1:-1);})
+        .forEach(y=>{const t=Math.min(y.amt,adj);y.amt-=t;adj-=t;});short=adj>1e-6?adj:0;}
+    }
+    ls.forEach(y=>out.set(y.l.i,{carry:Math.round(y.amt/y.x.per*1000)/1000,short:short/y.x.per}));
+  });
+  return out;
+}
+function impCountMode(di,k,v){const d=window._imp[di];(d.modes=d.modes||{})[k]=v;impRender();}
+function impCountHtml(doc,nameSel,q2){
+  const C=purCalc(), plan=impCountPlan(doc,C), yr=S.settings?.year||''; let val=0;
+  const rows=doc.lines.map(l=>{
+    const x=impCountInfo(l,C), r=l.raw, u=x.unit.toLowerCase(), p=plan.get(l.i), c=x.cost!=null?x.cost:x.qc;
+    if(p&&c!=null)val+=p.carry*c;
+    const mode=(doc.modes||{})[x.k]||'carry';
+    const flags=[...x.flags,p&&p.short?`the log says ${q2(p.short)} ${u} more than you counted; carry-in set to 0`:'',l.check].filter(Boolean);
+    return `<tr style="${l.use&&doc.on&&x.has?'':'opacity:.45'}">
+      <td class="tc"><input type="checkbox" ${l.use?'checked':''} onchange="impSet(${doc.i},${l.i},'use',this.checked)"></td>
+      <td>${nameSel(doc,l)}${x.isNew?'<div style="font-size:10px;color:var(--g400)">not in the Registry</div>':''}</td>
+      <td style="font-size:11px">${chemEsc(r.type||purType(l.name)||'')}</td>
+      <td class="tr"><b>${x.has?q2(+r.qty):'—'}</b> ${chemEsc(u)}</td>
+      <td class="tr" style="white-space:nowrap">${c!=null?cpMoney(c)+'/'+chemEsc(u):'—'}${x.price==null?`<div style="font-size:10px;color:var(--g400)">${x.keep!=null?'cost you already had':x.qc!=null?"this year's quote":'no price'}</div>`:''}</td>
+      <td style="font-size:11px">${String(r.where||'').toLowerCase()==='dealer'?'At dealer':'In my shed'}</td>
+      <td style="font-size:11px">${p?(p.carry>0?`carry-in <b>${q2(p.carry)} ${chemEsc(u)}</b>`:'no carry-in'):'—'}${x.old.length?`<div style="color:var(--g400)">replaces ${q2(x.oldQty)} ${chemEsc(u)}</div>`:''}
+        ${x.active&&x.has?`<div style="color:#b45309">${q2(x.e.qty/x.per)} bought, ${q2(x.e.applied/x.per)} applied this year. My count is
+          <select class="fi" style="font-size:11px" onchange="impCountMode(${doc.i},'${chemEsc(x.k)}',this.value)"><option value="carry" ${mode==='carry'?'selected':''}>only last year's leftover</option><option value="now" ${mode==='now'?'selected':''}>everything on hand today</option></select></div>`:''}</td>
+      <td style="font-size:11px;color:#b45309">${flags.map(chemEsc).join('<br>')}</td></tr>`;}).join('');
+  return `<div class="cs" style="margin-bottom:4px">Goes in as <b>${chemEsc(yr)}</b> carry-in. Each count replaces the carry-in already listed for that product; products not on the sheet aren't touched.</div>
+    <div class="table-scroll"><table><thead><tr><th></th><th>Product</th><th>Type</th><th class="tr">Counted</th><th class="tr">$/unit</th><th>Where</th><th>What happens</th><th>Check</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr style="font-weight:700"><td colspan="6">Carry-in value of these lines</td><td colspan="2">${cpMoney(val,0)}</td></tr></tfoot></table></div>`;
+}
+// Load one count sheet into this year's carry-in. Returns how many products.
+function impCountApply(doc,date){
+  const C=purCalc(), plan=impCountPlan(doc,C), keys=new Set(), add=[];
+  doc.lines.forEach(l=>{
+    const p=plan.get(l.i); if(!p)return;
+    const x=impCountInfo(l,C), r=l.raw, w=String(r.where||'').trim(), wl=w.toLowerCase(), type=String(r.type||'').toUpperCase();
+    keys.add(x.k); if(!(p.carry>0))return;
+    add.push({id:cpNewId('inv'),product:l.name,qty:p.carry,unit:x.unit,cost:x.cost!=null?Math.round(x.cost*10000)/10000:'',
+      notes:[`Counted ${bsFd(date)}`,w&&wl!=='shed'&&wl!=='dealer'?w:'',l.check?`[check: ${l.check}]`:''].filter(Boolean).join(' · '),
+      ...(wl==='dealer'?{loc:'dealer'}:{}),...(type?{type}:{})});
+  });
+  S.inventory=(S.inventory||[]).filter(i=>!String(i.product||'').trim()||!keys.has(invBase(i.product,1,i.unit).k)).concat(add);
+  return keys.size;
+}
 function impModal(kind){
   window._impKind=kind; window._imp=null;
-  openModal(`<div class="cs" style="margin-bottom:8px">Send Claude a photo, PDF or email of the ${kind==='quote'?'dealer\'s quote':'invoice or credit memo'}. Claude gives you a block starting with <b>FPM-IMPORT</b>: paste all of it here.</div>
+  openModal(`<div class="cs" style="margin-bottom:8px">Send Claude a photo, PDF or email of ${kind==='inventory'?'your':'the'} ${kind==='quote'?'dealer\'s quote':kind==='inventory'?'count sheet, or just type your counts':'invoice or credit memo'}. Claude gives you a block starting with <b>FPM-IMPORT</b>: paste all of it here.</div>
     <textarea id="imp-text" class="fi" style="width:100%;height:220px;font-family:monospace;font-size:11px" placeholder="FPM-IMPORT&#10;{ ... }"></textarea>
     <div id="imp-err" style="color:#dc2626;font-size:12px;margin-top:6px"></div>
     <button class="btn btn-p" style="margin-top:8px" onclick="impPreview()">Preview</button>`,'Import from Claude',true);
@@ -9187,8 +9365,9 @@ function impRender(){
   const html=docs.map(doc=>{
     const d=doc.d, head=`<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 4px">
       <label style="font-weight:600"><input type="checkbox" ${doc.on?'checked':''} onchange="impSet(${doc.i},-1,'on',this.checked)">
-        ${doc.kind==='quote'?'Quote':doc.kind==='ret'?'Return':'Invoice'} — ${chemEsc(doc.vendor)}</label>
-      <span style="font-size:12px;color:var(--g400)">${d.date?bsFd(d.date):'no date'}${d.num?' · #'+chemEsc(d.num):''}${doc.vendor!==String(d.vendor||'').trim()?` · sheet says “${chemEsc(d.vendor)}”`:''}</span></div>`;
+        ${doc.kind==='count'?'Inventory count':`${doc.kind==='quote'?'Quote':doc.kind==='ret'?'Return':'Invoice'} — ${chemEsc(doc.vendor)}`}</label>
+      <span style="font-size:12px;color:var(--g400)">${d.date?bsFd(d.date):'no date'}${d.num?' · #'+chemEsc(d.num):''}${doc.kind!=='count'&&doc.vendor!==String(d.vendor||'').trim()?` · sheet says “${chemEsc(d.vendor)}”`:''}</span></div>`;
+    if(doc.kind==='count')return head+impCountHtml(doc,nameSel,q2);
     if(doc.kind==='quote'){
       const rows=doc.lines.map(l=>{const x=impQuoteInfo(doc,l), r=l.raw, pi=r.programsIncluded!=null?!!r.programsIncluded:!!d.programsIncluded;
         const status=x.isNewProduct?'<span class="b bb">new product</span>':!x.same?'<span class="b bg">new quote</span>':
@@ -9222,12 +9401,14 @@ function impRender(){
     <div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-o" onclick="impModal(window._impKind)">← Paste again</button><button class="btn btn-p" onclick="impApply()">Apply</button></div>`,'Import from Claude — preview',true);
 }
 function impApply(){
-  const docs=(window._imp||[]).filter(d=>d.on); if(!docs.length){closeModal();return;}
-  if(docs.some(d=>d.kind!=='quote')&&purIsClosed()){alert(`${S.settings?.year} is closed. Reopen it on the Inventory tab to add invoices.`);return;}
+  let docs=(window._imp||[]).filter(d=>d.on); if(!docs.length){closeModal();return;}
+  if(docs.some(d=>d.kind!=='quote')&&purIsClosed()){alert(`${S.settings?.year} is closed. Reopen it on the Inventory tab to add invoices or counts.`);return;}
   if(!S.products)S.products=[];
-  let qAdd=0,qUpd=0,inv=0; const touched=[];
+  let qAdd=0,qUpd=0,inv=0,cnt=0; const touched=[];
+  docs=docs.filter(d=>d.kind!=='count').concat(docs.filter(d=>d.kind==='count'));   // counts last, so they see the invoices
   docs.forEach(doc=>{
     const d=doc.d, date=String(d.date||new Date().toISOString().slice(0,10)).slice(0,10);
+    if(doc.kind==='count'){cnt+=impCountApply(doc,date);return;}
     if(doc.kind==='quote'){
       doc.lines.filter(l=>l.use&&String(l.name).trim()).forEach(l=>{
         const x=impQuoteInfo(doc,l), r=l.raw; if(!(x.price>0))return;
@@ -9259,6 +9440,7 @@ function impApply(){
   const r=touched.length?chemResync(touched):{lines:0};
   const n=purReprice();
   cpMsg([qAdd+qUpd?`Quotes: ${qAdd} new, ${qUpd} updated.`:'',inv?`${inv} invoice${inv===1?'':'s'} added to Purchases.`:'',
+    cnt?`${cnt} product${cnt===1?'':'s'} counted into ${S.settings?.year||''} carry-in.`:'',
     (r.lines||n)?`Field plan prices updated on ${Math.max(r.lines||0,n)} line${Math.max(r.lines||0,n)===1?'':'s'}.`:''].filter(Boolean).join(' '));
   window._imp=null; save(); closeModal(); renderInputsPage();
 }

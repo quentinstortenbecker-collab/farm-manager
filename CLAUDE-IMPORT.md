@@ -1,8 +1,8 @@
 # Import from Claude — block format
 
-The user sends a dealer quote or invoice (photo of a handwritten sheet, PDF, email, spreadsheet).
+The user sends a dealer quote, an invoice or an inventory count (photo of a handwritten sheet, PDF, email, spreadsheet).
 Claude reads it and replies with one block the user pastes into **Inputs → Registry → 🤖 Import from Claude**
-(quotes) or **Inputs → Purchases → 🤖 Import from Claude** (invoices). Either box takes either kind.
+(quotes) or **Inputs → Purchases → 🤖 Import from Claude** (invoices) or **Inputs → Inventory → 🤖 Import from Claude** (counts). Any box takes any kind.
 The site shows a preview; nothing is saved until the user presses Apply.
 
 The block is the line `FPM-IMPORT` followed by one JSON object, or a JSON array of them (several dealers at once).
@@ -61,6 +61,29 @@ FPM-IMPORT
 - `where`: `dealer` (prepaid, still at the dealer) or `shed` (picked up). Ask the user if it isn't on the invoice; default dealer.
 - Freight, tax, service charges: one line each with type OTHER, so the lines add up to `total`.
 - `total` is the invoice total as printed; the preview checks the lines against it.
+
+## Inventory (on-hand count)
+
+```
+FPM-IMPORT
+{
+  "kind": "inventory",
+  "date": "2026-12-28",
+  "lines": [
+    {"product": "Atrazine 4L", "type": "CHEM HERB", "qty": 37.5, "unit": "GAL", "price": 15.00, "where": "shed"},
+    {"product": "Metribuzin 75DF", "type": "CHEM HERB", "qty": 12, "unit": "LB", "where": "dealer",
+     "check": "one bag is open, weight guessed"}
+  ]
+}
+```
+
+- Counts load as **carry-in for the crop year that's open on the site**. Tell the user to switch to the right year first.
+- `qty` and `unit` are the total counted (3 × 2.5 gal jugs = 7.5 GAL). Dry products in LB. Zero clears the product's carry-in.
+- `price` is what the user **paid per unit**. Leave it out if unknown: the site keeps the cost already entered, or uses this year's quote.
+- `where`: `shed` (default) or `dealer`. If a product is in both places, give one line for each.
+- A count replaces the carry-in already listed for that product. Products not in the block are left alone.
+- If the product was also bought or applied this year, the preview asks whether the count is only last year's leftover
+  or everything on hand today. Mention it to the user.
 
 ## Claude's checklist before handing over a block
 1. Every price and amount read twice; anything uncertain goes in `check` and is mentioned in the reply.
