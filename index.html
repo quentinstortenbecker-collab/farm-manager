@@ -140,6 +140,55 @@ tr.sup td{background:#f8fafc}
 #page-inputs.cpt .rt th{white-space:normal!important;padding:3px 4px;vertical-align:bottom;line-height:1.15}
 #page-inputs.cpt .rt td select.fi{appearance:none;-webkit-appearance:none;width:auto!important;cursor:pointer}
 #page-inputs.cpt .rt .ty{width:104px!important}
+/* Programs: one card per pass, plain text until you point at it, shaded every other line */
+#page-inputs[data-tab=programs] td{border-right:none}
+#page-inputs[data-tab=programs] .pp{border:1px solid #dfe5e1;border-radius:10px;overflow:hidden;margin-bottom:14px;background:#fff}
+#page-inputs[data-tab=programs] .pph{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 12px;background:#e9f3ed;border-bottom:1px solid #d5e4db}
+#page-inputs[data-tab=programs] .pph .pname{margin-left:-5px;width:auto;max-width:230px;border-color:transparent;background:transparent;font-size:13px!important;font-weight:700;color:var(--gd);cursor:pointer}
+#page-inputs[data-tab=programs] .pph .pname:hover,#page-inputs[data-tab=programs] .pph .pname:focus{background:#fff;border-color:var(--g200)}
+#page-inputs[data-tab=programs] .pph .ptot{font-size:14px;font-weight:700;color:var(--gm)}
+#page-inputs[data-tab=programs] .pph label{font-size:12px;color:var(--g700);display:inline-flex;gap:5px;align-items:center;cursor:pointer;white-space:nowrap}
+#page-inputs[data-tab=programs] .pgh{border:none;background:none;color:#7b8580;font:inherit;font-size:12px;cursor:pointer;padding:2px 7px;border-radius:5px;white-space:nowrap}
+#page-inputs[data-tab=programs] .pgh:hover{background:#d8e8df;color:var(--gd)}
+#page-inputs[data-tab=programs] .pgh.del:hover{background:#fee2e2;color:#991b1b}
+#page-inputs[data-tab=programs] .ppt{table-layout:fixed;min-width:900px;font-size:12.5px;line-height:1.3}
+#page-inputs[data-tab=programs] .ppt th{background:#fff;color:#7b8580;font-size:10.5px;font-weight:600;text-transform:none;letter-spacing:0;padding:5px 8px;border-bottom:1px solid #dfe5e1;position:static}
+#page-inputs[data-tab=programs] .ppt td{padding:2px 8px;border-bottom:1px solid #e6ebe8;border-right:none;vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
+#page-inputs[data-tab=programs] .ppt tr>:first-child{padding-left:12px}
+#page-inputs[data-tab=programs] .ppt tbody tr.odd td{background:#f5f8f6}
+#page-inputs[data-tab=programs] .ppt tbody tr:last-child td{border-bottom:none}
+#page-inputs[data-tab=programs] .ppt tbody tr.ln:hover td{background:#e3f1e8}
+#page-inputs[data-tab=programs] .ppt tr.sup td{background:#fffdf5;border-bottom-color:#f1ecd9;color:var(--g700);font-size:12px}
+#page-inputs[data-tab=programs] .ppt td input.fi,#page-inputs[data-tab=programs] .ppt td select.fi{height:21px;padding:0 4px!important;font-size:12.5px!important;border-color:transparent;background:transparent;border-radius:4px;text-overflow:ellipsis}
+#page-inputs[data-tab=programs] .ppt td input.fi.nm{font-weight:600;width:100%;margin-left:-5px}
+#page-inputs[data-tab=programs] .ppt td input.fi.nm:placeholder-shown,#page-inputs[data-tab=programs] .ppt td input.fi.rt8:placeholder-shown{border-color:#cfd8d3;background:#fff}
+#page-inputs[data-tab=programs] .ppt td input.fi.rt8{width:66px;text-align:right;appearance:textfield;-moz-appearance:textfield}
+#page-inputs[data-tab=programs] .ppt td .fi.rt8::-webkit-inner-spin-button{appearance:none;-webkit-appearance:none;margin:0}
+#page-inputs[data-tab=programs] .ppt td select.fi.ru{width:66px;color:var(--g700)}
+#page-inputs[data-tab=programs] .ppt td select.fi.qs{width:calc(100% - 32px)}
+#page-inputs[data-tab=programs] .ppt td input.fi:hover,#page-inputs[data-tab=programs] .ppt td input.fi:focus,#page-inputs[data-tab=programs] .ppt td select.fi:hover,#page-inputs[data-tab=programs] .ppt td select.fi:focus{border-color:#a9c4b5;background:#fff}
+#page-inputs[data-tab=programs] .ppt .u{font-size:11px;color:#7b8580}
+#page-inputs[data-tab=programs] .ppt .nt{font-size:11px;color:#7b8580}
+#page-inputs[data-tab=programs] .ppt .nt.w{color:#b45309}
+#page-inputs[data-tab=programs] .ppt .sup-ar{margin-right:2px}
+#page-inputs[data-tab=programs] .ppt .b{font-size:9.5px;padding:0 5px}
+#page-inputs[data-tab=programs] .qdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#f0b429;margin-left:5px;vertical-align:1px}
+#page-inputs[data-tab=programs] .ppf{padding:4px 8px;border-top:1px solid #e6ebe8}
+#page-inputs[data-tab=programs] .ppf .pgh{color:var(--gm);font-weight:600}
+#page-inputs[data-tab=programs] .pstat{display:flex;flex-wrap:wrap;gap:8px 34px;padding:10px 2px 12px;margin:0 0 6px!important}
+#page-inputs[data-tab=programs] .pstat .mc{display:block;border:none;background:none;padding:0}
+#page-inputs[data-tab=programs] .pstat .ml{font-size:11px;text-transform:none;letter-spacing:0;margin-bottom:2px;color:#7b8580}
+#page-inputs[data-tab=programs] .pstat .mv{font-size:18px}
+#page-inputs[data-tab=programs] .pstat .ms{font-size:11px;margin-top:3px;color:#7b8580}
+#page-inputs[data-tab=programs] .fpick{margin-bottom:4px;padding:8px 0;border-top:1px solid #e6ebe8;border-bottom:1px solid #e6ebe8}
+#page-inputs[data-tab=programs] .fpick .grp{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:4px 0}
+#page-inputs[data-tab=programs] .fpick .gn{font-size:12px;color:var(--g700);width:150px}
+#page-inputs[data-tab=programs] .fpick label{font-size:12px;white-space:nowrap;cursor:pointer;padding:2px 10px;border-radius:12px;background:#f1f4f2;color:#7b8580}
+#page-inputs[data-tab=programs] .fpick label.on{background:#d8ebdf;color:var(--gd);font-weight:600}
+#page-inputs[data-tab=programs] .fpick label:hover{box-shadow:inset 0 0 0 1px var(--gl)}
+#page-inputs[data-tab=programs] .fpick label:focus-within{outline:2px solid var(--gl)}
+#page-inputs[data-tab=programs] .fpick input{position:absolute;opacity:0;width:0;height:0}
+#page-inputs[data-tab=programs] .fpick .ac{font-weight:400;opacity:.75}
 @media(min-width:641px){
   #page-inputs.cpt .table-scroll{max-height:calc(100vh - 62px);overflow:auto}
   #page-inputs.cpt .table-scroll thead th{position:sticky;top:0;z-index:3}
@@ -7916,51 +7965,57 @@ function cpEditorHtml(prog){
     return list.map(p=>`<option ${p===cur?'selected':''}>${chemEsc(p)}</option>`).join('')+`<option value="__custom">Other name…</option>`;};
   const passes=(prog.passes||[]).map((ps,pi)=>{
     let passCpa=0;
+    const dot=q=>chemQuoteOld(q)?`<span class="qdot" title="${chemQuoteOld(q)==='old'?'Quoted before '+chemCutoffTxt():'No quote date'}: get this season's price"></span>`:'';
+    const qName=q=>`${chemEsc(q.vendor||'?')}${q.container?' · '+(+q.container)+' '+chemEsc(String(q.containerUnit||q.unit||'').toLowerCase()):''}${q.selected?' ✓':''}`;
     const rows=(ps.lines||[]).map((l,li)=>{
       const pr=cpPriceLine(l); passCpa+=pr.cpa;
       const qs=cpQuotes(l.product), lbl=chemLabel(l.product);
       const ruOpts=pr.rus.map(u=>`<option ${u===pr.ru?'selected':''}>${u}</option>`).join('');
-      const qSel=qs.length?`<select class="fi" style="font-size:11px;padding:2px 4px;width:165px" onchange="cpSetLine(${pi},${li},'quoteId',this.value)">
-          ${qs.map(q=>`<option value="${q.id}" ${pr.q&&pr.q.id===q.id?'selected':''}>${chemEsc(q.vendor||'?')}${q.container?' · '+(+q.container)+' '+chemEsc(String(q.containerUnit||q.unit||'').toLowerCase()):''}${q.selected?' ✓':''}</option>`).join('')}</select>`
+      const qSel=qs.length>1?`<select class="fi qs" title="Quote this line is priced from" onchange="cpSetLine(${pi},${li},'quoteId',this.value)">
+          ${qs.map(q=>`<option value="${q.id}" ${pr.q&&pr.q.id===q.id?'selected':''}>${qName(q)}</option>`).join('')}</select>`
+        :qs.length?`<span title="${qName(qs[0])}">${qName(qs[0])}</span>`
         :(String(l.product||'').trim()?`<span class="ie" style="font-size:11px;color:#b45309" onclick="chemQuoteModal(${chemEsc(JSON.stringify(l.product))})">＋ enter a quote</span>`:'');
-      const ai=pr.ai.length?pr.ai.map(a=>`${chemEsc(a.name)} <b>${a.lb.toFixed(3)}</b> ${cpGroupBadge(a.group)}`).join('<br>')
+      const ai=pr.ai.length?pr.ai.map(a=>`${chemEsc(a.name)} ${a.lb.toFixed(3)}${a.group?' '+cpGroupBadge(a.group):''}`).join(', ')
         :(pr.q&&chemWantsLabel(pr.q)&&!lbl?`<span class="ie" style="font-size:11px;color:#b45309" onclick="chemLabelModal('${pr.q.id}')">＋ label info</span>`:'');
+      const notes=[pr.warn&&pr.warn!=='no quote yet'?`<span class="nt w" title="${chemEsc(pr.warn)}">${chemEsc(pr.warn)}</span>`:'',
+        pr.liq?`<span class="nt" title="Typical weight, used to turn gallons into tons">at ${pr.liq.wt} lb/gal</span>`:'',
+        pr.q&&pr.ru==='unit'?`<span class="nt">${+pr.q.purchUnit} units per ${chemEsc(pr.unit.toLowerCase())}, from the Registry</span>`:''].filter(Boolean).join(' · ');
       const premix=lbl&&(lbl.actives||[]).length>1&&!pr.other;
       const supK='cp|'+l.id, open=supOpen(supK)&&qs.length>1;
       const sup=open?supSort(qs,pr.unit).filter(q=>q!==pr.q).map(q=>{
         const x=cpPriceLine({...l,ru:pr.ru,quoteId:q.id}), ok=x.ru===pr.ru&&x.net>0;
         return `<tr class="sup"><td colspan="2"></td>
-          <td style="font-size:11px">${chemEsc(q.vendor||'?')}${q.container?` · ${+q.container} ${chemEsc(String(q.containerUnit||q.unit||'').toLowerCase())}`:''}${q.selected?' ✓':''}</td>
-          <td class="tr" style="white-space:nowrap">${x.net>0?`${cpMoney(x.net)}<span style="font-size:10px;color:var(--g400)">/${chemEsc(x.unit.toLowerCase())}</span>`:'no price'}${chemQuoteOld(q)?` ${chemQuoteOldTag(q)}`:''}</td>
-          <td class="tr" style="white-space:nowrap">${ok?`${cpMoney(x.cpa)} ${+l.rate>0?supDiff(x.cpa-pr.cpa):''}`:'—'}</td><td></td>
-          <td><button class="btn btn-o btn-s" title="Price this line from ${chemEsc(q.vendor||'this quote')}" onclick="cpSetLine(${pi},${li},'quoteId','${q.id}')">Use</button></td></tr>`;}).join(''):'';
-      return `<tr>
-        <td><input class="fi" list="cp-prods" value="${chemEsc(l.product)}" placeholder="Product" style="width:190px" onchange="cpSetLine(${pi},${li},'product',this.value)"></td>
-        <td style="white-space:nowrap"><input class="fi" type="number" step="any" min="0" value="${l.rate===''||l.rate==null?'':+l.rate}" style="width:84px;text-align:right" onchange="cpSetLine(${pi},${li},'rate',this.value)">
-          <select class="fi" style="font-size:11px;padding:2px 2px;width:56px" onchange="cpSetLine(${pi},${li},'ru',this.value)">${ruOpts}</select></td>
+          <td>${supArrow('',0)}${qName(q)}</td>
+          <td class="tr">${x.net>0?`${cpMoney(x.net)}<span class="u">/${chemEsc(x.unit.toLowerCase())}</span>`:'no price'}${dot(q)}</td>
+          <td class="tr">${ok?cpMoney(x.cpa):'—'}</td><td>${ok&&+l.rate>0?`${supDiff(x.cpa-pr.cpa)} <span class="nt">per acre</span>`:''}</td>
+          <td class="tr"><button class="pgh" style="color:var(--gm);font-weight:600" title="Price this line from ${chemEsc(q.vendor||'this quote')}" onclick="cpSetLine(${pi},${li},'quoteId','${q.id}')">Use</button></td></tr>`;}).join(''):'';
+      return `<tr class="ln${li%2?' odd':''}">
+        <td><input class="fi nm" list="cp-prods" value="${chemEsc(l.product)}" title="${chemEsc(l.product)}" placeholder="Type a product" onchange="cpSetLine(${pi},${li},'product',this.value)"></td>
+        <td style="white-space:nowrap"><input class="fi rt8" type="number" step="any" min="0" value="${l.rate===''||l.rate==null?'':+l.rate}" placeholder="rate" onchange="cpSetLine(${pi},${li},'rate',this.value)">
+          <select class="fi ru" onchange="cpSetLine(${pi},${li},'ru',this.value)">${ruOpts}</select></td>
         <td style="white-space:nowrap">${supArrow(supK,qs.length,open)}${qSel}</td>
-        <td class="tr" style="white-space:nowrap">${pr.q?`${cpMoney(pr.net)}<span style="font-size:10px;color:var(--g400)">/${chemEsc(pr.unit.toLowerCase())}</span>`:''}${pr.q&&chemQuoteOld(pr.q)?`<div>${chemQuoteOldTag(pr.q)}</div>`:''}</td>
-        <td class="tr" style="white-space:nowrap"><b>${cpMoney(pr.cpa)}</b>${pr.warn?`<div style="font-size:10px;color:#b45309">${chemEsc(pr.warn)}</div>`:''}${pr.liq?`<div style="font-size:10px;color:var(--g400)" title="Typical weight, used to turn gallons into tons">at ${pr.liq.wt} lb/gal</div>`:''}${pr.q&&pr.ru==='unit'?`<div style="font-size:10px;color:var(--g400)">${+pr.q.purchUnit} units per ${chemEsc(pr.unit.toLowerCase())}, from the Registry</div>`:''}</td>
-        <td style="font-size:11px;min-width:150px">${ai}</td>
-        <td style="white-space:nowrap">${premix?`<button class="btn btn-o btn-s" title="Compare this premix to buying the actives separately" onclick="cpCheckFromLine(${pi},${li})">⚖ Tank mix?</button>`:''}
-          <button class="btn btn-r btn-s" onclick="cpDelLine(${pi},${li})">✕</button></td></tr>${sup}`;}).join('');
-    return `<div style="margin-bottom:16px">
-      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
-        <select class="fi" style="width:210px;font-weight:600" onchange="cpSetPass(${pi},this.value)">${passOpts(ps.name)}</select>
-        <span style="color:var(--gm);font-weight:600">${cpMoney(passCpa)}/ac</span>
-        <label style="font-size:12px;cursor:pointer;white-space:nowrap;margin-left:6px" title="The dealer applies this pass and bills a per-acre fee. The fee goes on the field as its own Custom Work line, not in chem $/ac.">
+        <td class="tr" style="white-space:nowrap">${pr.q?`${cpMoney(pr.net)}<span class="u">/${chemEsc(pr.unit.toLowerCase())}</span>${dot(pr.q)}`:''}</td>
+        <td class="tr" style="white-space:nowrap"><b>${cpMoney(pr.cpa)}</b></td>
+        <td>${[ai,notes].filter(Boolean).join(' · ')}</td>
+        <td class="tr" style="white-space:nowrap">${premix?`<button class="pgh" title="Compare this premix to buying the actives separately" onclick="cpCheckFromLine(${pi},${li})">⚖ Tank mix?</button>`:''}<button class="pgh del" title="Remove this product" onclick="cpDelLine(${pi},${li})">✕</button></td></tr>${sup}`;}).join('');
+    return `<div class="pp">
+      <div class="pph">
+        <select class="fi pname" title="Change the pass" onchange="cpSetPass(${pi},this.value)">${passOpts(ps.name)}</select>
+        <span class="ptot">${cpMoney(passCpa)}/ac</span>
+        <label title="The dealer applies this pass and bills a per-acre fee. The fee goes on the field as its own Custom Work line, not in chem $/ac.">
           <input type="checkbox" ${ps.custom?'checked':''} onchange="cpSetPassKey(${pi},'custom',this.checked)"> Custom applied</label>
         ${ps.custom?`<span style="font-size:12px;white-space:nowrap">$<input class="fi" type="number" step="any" min="0" value="${ps.fee===''||ps.fee==null?'':+ps.fee}" placeholder="0.00" style="width:64px;text-align:right" onchange="cpSetPassKey(${pi},'fee',this.value)">/ac
           by <input class="fi" value="${chemEsc(ps.feeVendor||'')}" placeholder="dealer" style="width:110px" onchange="cpSetPassKey(${pi},'feeVendor',this.value)"></span>`:''}
         <span style="flex:1"></span>
-        ${pi>0?`<button class="btn btn-o btn-s" title="Move up" onclick="cpMovePass(${pi},-1)">↑</button>`:''}
-        ${pi<prog.passes.length-1?`<button class="btn btn-o btn-s" title="Move down" onclick="cpMovePass(${pi},1)">↓</button>`:''}
-        <button class="btn btn-r btn-s" onclick="cpDelPass(${pi})">Remove pass</button>
+        ${pi>0?`<button class="pgh" title="Move this pass up" onclick="cpMovePass(${pi},-1)">↑</button>`:''}
+        ${pi<prog.passes.length-1?`<button class="pgh" title="Move this pass down" onclick="cpMovePass(${pi},1)">↓</button>`:''}
+        <button class="pgh del" onclick="cpDelPass(${pi})">Remove pass</button>
       </div>
-      <div class="table-scroll"><table>
-        <thead><tr><th>Product</th><th>Rate / ac</th><th>Quote</th><th class="tr">Net price</th><th class="tr">$/ac</th><th>Active lb/ac</th><th></th></tr></thead>
-        <tbody>${rows||`<tr><td colspan="7" style="color:var(--g400);text-align:center;padding:8px">No products in this pass yet</td></tr>`}</tbody></table></div>
-      <button class="btn btn-o btn-s" style="margin-top:5px" onclick="cpAddLine(${pi})">+ Add product</button>
+      <div class="table-scroll"><table class="ppt">
+        <colgroup><col style="width:19%"><col style="width:152px"><col style="width:17%"><col style="width:118px"><col style="width:84px"><col><col style="width:142px"></colgroup>
+        <thead><tr><th>Product</th><th>Rate per acre</th><th>Supplier</th><th class="tr">Net price</th><th class="tr">$/ac</th><th>Active lb/ac, notes</th><th></th></tr></thead>
+        <tbody>${rows||`<tr><td colspan="7" style="color:var(--g400);text-align:center;padding:10px">No products in this pass yet</td></tr>`}</tbody></table></div>
+      <div class="ppf"><button class="pgh" onclick="cpAddLine(${pi})">+ Add product</button></div>
     </div>`;}).join('');
   const actList=Object.entries(t.actives).sort((a,b)=>b[1]-a[1]).map(([n,lb])=>`${chemEsc(n)} ${lb.toFixed(3)} ${cpGroupBadge(chemGroup(n))}`).join(' · ');
   return `
@@ -7974,7 +8029,7 @@ function cpEditorHtml(prog){
         <div style="flex:1;min-width:200px"><label class="fl">Notes</label><input class="fi" value="${chemEsc(prog.notes||'')}" style="width:100%" placeholder="e.g. Option A — residual heavy" onchange="cpSetProg('notes',this.value)"></div>
       </div>
       ${cpFieldPickHtml(prog)}
-      <div class="mg" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px">
+      <div class="mg pstat">
         <div class="mc green"><div class="ml">Program cost</div><div class="mv">${cpMoney(t.baseCpa)}/ac</div><div class="ms">${t.otherCpa>0.005?`chem ${cpMoney(t.baseCpa-t.otherCpa)} · fertilizer & other ${cpMoney(t.otherCpa)}`:'at net prices'}</div></div>
         <div class="mc"><div class="ml">Passes</div><div class="mv">${t.passes}</div><div class="ms">trips across the field</div></div>
         <div class="mc"><div class="ml">${cpProgFields(prog).length} fields · ${cpAc(t.acres)} ac</div><div class="mv">${cpMoney(t.total,0)}</div><div class="ms">${(prog.exceptions||[]).length?`avg ${cpMoney(t.avgCpa)}/ac with field exceptions`:'on the checked fields'}</div></div>
@@ -7982,7 +8037,7 @@ function cpEditorHtml(prog){
         ${t.feeCpa?`<div class="mc"><div class="ml">Custom application</div><div class="mv">${cpMoney(t.feeCpa)}/ac</div><div class="ms">${cpMoney(t.feeTotal,0)} on these fields · not in chem $</div></div>`:''}
       </div>
       ${t.wrong.length?`<div class="alert alert-warn" style="margin-bottom:10px;font-size:12px"><b>Check these fields:</b> ${chemEsc(cpWrongTxt(prog,t.wrong))} ${t.wrong.length===1?'is':'are'} checked on this ${chemEsc(e.name)} program but planted to a different crop this year. Uncheck ${t.wrong.length===1?'it':'them'} below if that's not intended.</div>`:''}
-      ${t.oldQuotes?`<div class="alert alert-warn" style="margin-bottom:10px;font-size:12px">${t.oldQuotes} product${t.oldQuotes===1?' is':'s are'} priced from a quote dated before ${chemCutoffTxt()} (or with no date). Enter this season's quote to firm up the cost.</div>`:''}
+      ${t.oldQuotes?`<div class="alert alert-warn" style="margin-bottom:10px;font-size:12px">${t.oldQuotes} product${t.oldQuotes===1?' is':'s are'} priced from a quote dated before ${chemCutoffTxt()} (or with no date). They're marked <span class="qdot" style="margin:0 2px"></span> below. Enter this season's quote to firm up the cost.</div>`:''}
       ${t.missing?`<div class="alert alert-warn" style="margin-bottom:10px;font-size:12px">${t.missing} product${t.missing===1?' has':'s have'} no quote yet, so ${t.missing===1?'it counts':'they count'} as $0. Click <b>＋ enter a quote</b> on the line.</div>`:''}
       ${passes||'<div style="color:var(--g400);padding:8px 0">No passes yet.</div>'}
       <button class="btn btn-o" onclick="cpAddPass()">+ Add a pass</button>
@@ -7998,13 +8053,12 @@ function cpFieldPickHtml(prog){
   const known=new Set(CHEM_ENTS.flatMap(e=>e.crops));
   const other=(S.fields||[]).filter(f=>!known.has(f.crop));
   if(other.length)groups.push({e:{k:'',name:'Other'},fields:other});
-  return `<div style="border:1px solid var(--g200,#e5e7eb);border-radius:8px;padding:8px 10px;margin-bottom:12px">
-    <div style="font-size:11px;font-weight:600;color:var(--g600);margin-bottom:4px">Fields this program goes on <span style="font-weight:400;color:var(--g400)">(${on.size} checked)</span></div>
+  return `<div class="fpick">
+    <div style="font-size:12px;font-weight:600;color:var(--g700)">Fields this program goes on <span style="font-weight:400;color:#7b8580">(${on.size} picked, click to add or remove)</span></div>
     ${groups.map(g=>{const all=g.fields.every(f=>on.has(String(f.id)));
-      return `<div style="display:flex;flex-wrap:wrap;gap:3px 14px;align-items:center;margin:3px 0">
-        <span style="font-size:11px;color:var(--g400);min-width:118px">${chemEsc(g.e.name)}${g.e.k?` <span class="ie" style="font-size:10px" onclick="cpPickGroup('${g.e.k}',${all?'false':'true'})">${all?'none':'all'}</span>`:''}</span>
-        ${g.fields.map(f=>`<label style="font-size:12px;white-space:nowrap;cursor:pointer"><input type="checkbox" ${on.has(String(f.id))?'checked':''} onchange="cpPickField('${f.id}',this.checked)">
-          ${chemEsc(f.name)} <span style="color:var(--g400)">${cpAc(f.acres)}</span></label>`).join('')}</div>`;}).join('')}
+      return `<div class="grp">
+        <span class="gn">${chemEsc(g.e.name)}${g.e.k?` <span class="ie" style="font-size:11px;color:var(--gm)" onclick="cpPickGroup('${g.e.k}',${all?'false':'true'})">${all?'none':'all'}</span>`:''}</span>
+        ${g.fields.map(f=>{const c=on.has(String(f.id));return `<label class="${c?'on':''}"><input type="checkbox" ${c?'checked':''} onchange="cpPickField('${f.id}',this.checked)">${chemEsc(f.name)} <span class="ac">${cpAc(f.acres)}</span></label>`;}).join('')}</div>`;}).join('')}
   </div>`;
 }
 function cpPickField(id,checked){
