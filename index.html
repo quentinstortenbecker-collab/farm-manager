@@ -189,6 +189,15 @@ tr.sup td{background:#f8fafc}
 #page-inputs[data-tab=programs] .fpick label:focus-within{outline:2px solid var(--gl)}
 #page-inputs[data-tab=programs] .fpick input{position:absolute;opacity:0;width:0;height:0}
 #page-inputs[data-tab=programs] .fpick .ac{font-weight:400;opacity:.75}
+#page-inputs[data-tab=programs] .ppt tr>:first-child,#page-inputs.cpt[data-tab=programs] .ppt tr>:first-child{padding-left:24px;position:relative}
+#page-inputs[data-tab=programs] .grip{position:absolute;left:2px;top:0;bottom:0;width:20px;border:none;background:none;color:#b3beb8;font-size:12px;line-height:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:0;border-radius:4px}
+#page-inputs[data-tab=programs] tr.ln:hover .grip,#page-inputs[data-tab=programs] .grip:focus-visible{color:var(--gm)}
+#page-inputs[data-tab=programs] .grip:focus-visible{outline:2px solid var(--gl);outline-offset:-2px}
+#page-inputs[data-tab=programs] .ppt tr.dragging td{opacity:.35}
+#page-inputs[data-tab=programs] .pp.dropin{box-shadow:0 0 0 2px var(--gl)}
+.cpd-line{position:fixed;height:3px;border-radius:2px;background:var(--gm);z-index:600;pointer-events:none;display:none}
+.cpd-tag{position:fixed;z-index:601;pointer-events:none;background:var(--gd);color:#fff;font-size:12px;font-weight:600;padding:3px 10px;border-radius:6px;box-shadow:0 3px 10px rgba(0,0,0,.25);white-space:nowrap}
+body.cpdrag,body.cpdrag *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 /* Programs, compact: tightest rows (Larger rows keeps the roomier ones) */
 #page-inputs.cpt[data-tab=programs] .ppt{font-size:12px;line-height:1.2}
 #page-inputs.cpt[data-tab=programs] .ppt td{padding:0 8px;height:20px}
@@ -8002,8 +8011,8 @@ function cpEditorHtml(prog){
           <td class="tr">${x.net>0?`${cpMoney(x.net)}<span class="u">/${chemEsc(x.unit.toLowerCase())}</span>`:'no price'}${dot(q)}</td>
           <td class="tr">${ok?cpMoney(x.cpa):'—'}</td><td>${ok&&+l.rate>0?`${supDiff(x.cpa-pr.cpa)} <span class="nt">per acre</span>`:''}</td>
           <td class="tr"><button class="pgh" style="color:var(--gm);font-weight:600" title="Price this line from ${chemEsc(q.vendor||'this quote')}" onclick="cpSetLine(${pi},${li},'quoteId','${q.id}')">Use</button></td></tr>`;}).join(''):'';
-      return `<tr class="ln${li%2?' odd':''}">
-        <td><input class="fi nm" list="cp-prods" value="${chemEsc(l.product)}" title="${chemEsc(l.product)}" placeholder="Type a product" onchange="cpSetLine(${pi},${li},'product',this.value)"></td>
+      return `<tr class="ln${li%2?' odd':''}" data-line="${l.id}">
+        <td><button class="grip" title="Drag to move this product (or press ↑ ↓)" aria-label="Move ${chemEsc(l.product||'this product')}" onpointerdown="cpDragStart(event,'${l.id}')" onkeydown="cpGripKey(event,'${l.id}')">⠿</button><input class="fi nm" list="cp-prods" value="${chemEsc(l.product)}" title="${chemEsc(l.product)}" placeholder="Type a product" onchange="cpSetLine(${pi},${li},'product',this.value)"></td>
         <td style="white-space:nowrap"><input class="fi rt8" type="number" step="any" min="0" value="${l.rate===''||l.rate==null?'':+l.rate}" placeholder="rate" onchange="cpSetLine(${pi},${li},'rate',this.value)">
           <select class="fi ru" onchange="cpSetLine(${pi},${li},'ru',this.value)">${ruOpts}</select></td>
         <td style="white-space:nowrap">${supArrow(supK,qs.length,open)}${qSel}</td>
@@ -8011,7 +8020,7 @@ function cpEditorHtml(prog){
         <td class="tr" style="white-space:nowrap"><b>${cpMoney(pr.cpa)}</b></td>
         <td>${[ai,notes].filter(Boolean).join(' · ')}</td>
         <td class="tr" style="white-space:nowrap">${premix?`<button class="pgh" title="Compare this premix to buying the actives separately" onclick="cpCheckFromLine(${pi},${li})">⚖ Tank mix?</button>`:''}<button class="pgh del" title="Remove this product" onclick="cpDelLine(${pi},${li})">✕</button></td></tr>${sup}`;}).join('');
-    return `<div class="pp">
+    return `<div class="pp" data-pi="${pi}">
       <div class="pph">
         <select class="fi pname" title="Change the pass" onchange="cpSetPass(${pi},this.value)">${passOpts(ps.name)}</select>
         <span class="ptot">${cpMoney(passCpa)}/ac</span>
@@ -8188,6 +8197,65 @@ function cpDelPass(pi){const p=cpProg();if(!p)return;const ps=p.passes[pi];
 function cpMovePass(pi,d){const p=cpProg();if(!p)return;const j=pi+d;if(j<0||j>=p.passes.length)return;
   [p.passes[pi],p.passes[j]]=[p.passes[j],p.passes[pi]];cpSave();}
 function cpAddLine(pi){const p=cpProg();if(!p)return;p.passes[pi].lines.push({id:cpNewId('l'),product:'',rate:'',ru:'fl oz'});cpSave();}
+/* ── Drag a product by its grip: up or down in its pass, or into another pass ── */
+function cpFindLine(id){const p=cpProg();if(!p)return null;
+  for(let pi=0;pi<p.passes.length;pi++){const li=(p.passes[pi].lines||[]).findIndex(l=>l.id===id);if(li>=0)return {p,pi,li};}
+  return null;}
+// Put a line before position `to` of pass `tp` (positions as they are now). Returns false when nothing moves.
+function cpMoveLine(id,tp,to){
+  const f=cpFindLine(id); if(!f||!f.p.passes[tp])return false;
+  if(tp===f.pi&&(to===f.li||to===f.li+1))return false;
+  const [l]=f.p.passes[f.pi].lines.splice(f.li,1), dest=f.p.passes[tp].lines||(f.p.passes[tp].lines=[]);
+  if(tp===f.pi&&to>f.li)to--;
+  dest.splice(Math.max(0,Math.min(to,dest.length)),0,l);
+  cpSave(); return true;
+}
+function cpDragStart(ev,id){
+  if(ev.button>0||window._cpDrag)return;
+  const f=cpFindLine(id), grip=ev.currentTarget; if(!f)return;
+  ev.preventDefault(); grip.focus({preventScroll:true});
+  const line=document.createElement('div'), tag=document.createElement('div'), row=grip.closest('tr');
+  line.className='cpd-line'; tag.className='cpd-tag'; tag.textContent=f.p.passes[f.pi].lines[f.li].product||'(no product)';
+  const d=window._cpDrag={id,x:ev.clientX,y:ev.clientY,y0:ev.clientY,on:false,drop:null,raf:0};
+  const place=()=>{
+    const cards=[...document.querySelectorAll('#inputs-content .pp')]; d.drop=null;
+    cards.forEach(c=>c.classList.remove('dropin'));
+    const card=cards.find(c=>{const r=c.getBoundingClientRect();return d.y>=r.top-6&&d.y<=r.bottom+6;});
+    tag.style.left=(d.x+14)+'px'; tag.style.top=(d.y+8)+'px';
+    if(!card){line.style.display='none';return;}
+    // each product's block runs to the next one, so its opened supplier rows move with it
+    const rows=[...card.querySelectorAll('tr.ln')], tops=rows.map(r=>r.getBoundingClientRect().top), body=card.querySelector('tbody').getBoundingClientRect();
+    let to=rows.length; for(let i=0;i<rows.length;i++){const end=i+1<rows.length?tops[i+1]:body.bottom;if(d.y<(tops[i]+end)/2){to=i;break;}}
+    const box=card.querySelector('.table-scroll').getBoundingClientRect(), y=to<rows.length?tops[to]:body.bottom;
+    d.drop={pi:+card.dataset.pi,to}; if(+card.dataset.pi!==f.pi)card.classList.add('dropin');
+    line.style.display='block'; line.style.left=box.left+'px'; line.style.width=box.width+'px'; line.style.top=(Math.max(box.top,Math.min(y,box.bottom))-1.5)+'px';
+  };
+  const tick=()=>{                                          // scroll the page while held near the top or bottom edge
+    const m=70, h=window.innerHeight, v=d.y<m?-(m-d.y)/5:d.y>h-m?(d.y-h+m)/5:0;
+    if(v){window.scrollBy(0,v);place();}
+    d.raf=requestAnimationFrame(tick);};
+  const move=e=>{
+    if(e.pointerId!==ev.pointerId)return; d.x=e.clientX;d.y=e.clientY;
+    if(!d.on){if(Math.abs(d.y-d.y0)<4)return; d.on=true; document.body.append(line,tag); document.body.classList.add('cpdrag'); row.classList.add('dragging'); d.raf=requestAnimationFrame(tick);}
+    place();};
+  const end=drop=>{
+    cancelAnimationFrame(d.raf); line.remove(); tag.remove(); document.body.classList.remove('cpdrag'); row.classList.remove('dragging');
+    document.querySelectorAll('.pp.dropin').forEach(c=>c.classList.remove('dropin'));
+    window.removeEventListener('pointermove',move); window.removeEventListener('pointerup',up); window.removeEventListener('pointercancel',cancel); window.removeEventListener('keydown',key,true);
+    window._cpDrag=null;
+    if(drop&&d.on&&d.drop)cpMoveLine(id,d.drop.pi,d.drop.to);};
+  const up=e=>{if(e.pointerId===ev.pointerId)end(true);}, cancel=e=>{if(e.pointerId===ev.pointerId)end(false);};
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(false);}};
+  window.addEventListener('pointermove',move); window.addEventListener('pointerup',up); window.addEventListener('pointercancel',cancel); window.addEventListener('keydown',key,true);
+}
+function cpGripKey(ev,id){
+  const up=ev.key==='ArrowUp'; if(!up&&ev.key!=='ArrowDown')return; ev.preventDefault();
+  const f=cpFindLine(id); if(!f)return; const n=f.p.passes[f.pi].lines.length;
+  let moved=false;                                          // past the end of a pass → into the next one
+  if(up)moved=f.li>0?cpMoveLine(id,f.pi,f.li-1):f.pi>0&&cpMoveLine(id,f.pi-1,(f.p.passes[f.pi-1].lines||[]).length);
+  else moved=f.li<n-1?cpMoveLine(id,f.pi,f.li+2):f.pi<f.p.passes.length-1&&cpMoveLine(id,f.pi+1,0);
+  if(moved){const g=document.querySelector(`#inputs-content tr[data-line="${id}"] .grip`);if(g)g.focus();}
+}
 function cpDelLine(pi,li){const p=cpProg();if(!p)return;p.passes[pi].lines.splice(li,1);cpSave();}
 function cpSetLine(pi,li,k,v){
   const p=cpProg();if(!p)return;const l=p.passes[pi].lines[li];if(!l)return;
