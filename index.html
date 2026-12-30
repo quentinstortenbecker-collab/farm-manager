@@ -171,6 +171,7 @@ tr.sup td{background:#f8fafc}
 #page-inputs[data-tab=programs] .ppt .nt{font-size:11px;color:#7b8580}
 #page-inputs[data-tab=programs] .ppt .nt.w{color:#b45309}
 #page-inputs[data-tab=programs] .ppt tr.ln-cheap td{padding:0 8px 4px 30px}
+#page-inputs[data-tab=programs] .cp-stock{font-size:11px;font-weight:600;color:var(--gm);line-height:1.35}
 #page-inputs[data-tab=programs] .cp-cheap{font-size:11px;font-weight:600;color:#92400e;line-height:1.35}
 #page-inputs[data-tab=programs] .cp-cheap.old{font-weight:400;color:#7b8580}
 #page-inputs[data-tab=programs] .ppt .sup-ar{margin-right:2px}
@@ -7753,7 +7754,7 @@ function renderInputsPrograms(cont){
 }
 
 function cpEditorHtml(prog){
-  const t=cpTotals(prog), e=cpEnt(prog.ent), fams=cmpFamilies();
+  const t=cpTotals(prog), e=cpEnt(prog.ent), fams=cmpFamilies(), linked=cpLinked(prog).length>0, cover=cpCover([prog,...cpLinked(prog)]);
   const passOpts=cur=>{const list=cpPassNames();if(cur&&!list.includes(cur))list.unshift(cur);
     return list.map(p=>`<option ${p===cur?'selected':''}>${chemEsc(p)}</option>`).join('')+`<option value="__custom">Other name…</option>`;};
   const passes=(prog.passes||[]).map((ps,pi)=>{
@@ -7775,7 +7776,7 @@ function cpEditorHtml(prog){
         pr.q&&pr.ru==='unit'?`<span class="nt">${+pr.q.purchUnit} units per ${chemEsc(pr.unit.toLowerCase())}, from the Registry</span>`:''].filter(Boolean).join(' · ');
       const premix=lbl&&(lbl.actives||[]).length>1&&!pr.other;
       const supK='cp|'+l.id, open=supOpen(supK)&&qs.length>1;
-      const cheap=cpCheaper(pr,l,fams);
+      const stock=String(l.product||'').trim()?cpStockOf(cover,l.product,pr.unit):null, cheap=stock&&stock.full?[]:cpCheaper(pr,l,fams);   // nothing left to buy, so no cheaper-supplier note
       const sup=open?supSort(qs,pr.unit).filter(q=>q!==pr.q).map(q=>{
         const x=cpPriceLine({...l,ru:pr.ru,quoteId:q.id}), ok=x.ru===pr.ru&&x.net>0;
         return `<tr class="sup"><td colspan="2"></td>
@@ -7791,7 +7792,7 @@ function cpEditorHtml(prog){
         <td class="tr" style="white-space:nowrap">${pr.q?`${cpMoney(pr.net)}<span class="u">/${chemEsc(pr.unit.toLowerCase())}</span>${dot(pr.q)}`:''}</td>
         <td class="tr" style="white-space:nowrap"><b>${cpMoney(pr.cpa)}</b></td>
         <td>${[ai,notes].filter(Boolean).join(' · ')}</td>
-        <td class="tr" style="white-space:nowrap">${premix?`<button class="pgh" title="Compare this premix to buying the actives separately" onclick="cpCheckFromLine(${pi},${li})">⚖ Tank mix?</button>`:''}<button class="pgh del" title="Remove this product" onclick="cpDelLine(${pi},${li})">✕</button></td></tr>${cheap.length?`<tr class="ln-cheap${li%2?' odd':''}"><td colspan="7">${cpCheaperHtml(cheap,qs.length>1?supK:'')}</td></tr>`:''}${sup}`;}).join('');
+        <td class="tr" style="white-space:nowrap">${premix?`<button class="pgh" title="Compare this premix to buying the actives separately" onclick="cpCheckFromLine(${pi},${li})">⚖ Tank mix?</button>`:''}<button class="pgh del" title="Remove this product" onclick="cpDelLine(${pi},${li})">✕</button></td></tr>${cheap.length||stock?`<tr class="ln-cheap${li%2?' odd':''}"><td colspan="7">${cpStockHtml(stock,pr.unit,linked)}${cpCheaperHtml(cheap,qs.length>1?supK:'')}</td></tr>`:''}${sup}`;}).join('');
     return `<div class="pp" data-pi="${pi}">
       <div class="pph">
         <select class="fi pname" title="Change the pass" onchange="cpSetPass(${pi},this.value)">${passOpts(ps.name)}</select>
@@ -7872,30 +7873,55 @@ function cpNeeds(progs){
   })));
   return [...need.values()];
 }
+// What you already have (carry-in + bought - returned - applied) against what these programs need, by product, in gal or lb
+function cpCover(progs){
+  const st=purCalc().stats, out=new Map();
+  cpNeeds(progs).forEach(r=>{if(!(r.qty>0))return;const b=invBase(r.name,1,r.unit), e=out.get(b.k)||{need:0,have:Math.max(0,(st.get(b.k)||{}).onHand||0)};
+    e.need+=r.qty*b.amt; out.set(b.k,e);});
+  out.forEach(e=>{if(e.have<e.need*.005)e.have=0;});      // a trace left in the log isn't stock
+  return out;
+}
+function cpStockOf(cover,name,unit){                       // the same, restated in one line's unit; null when you have none
+  const b=invBase(name,1,unit), e=cover.get(b.k); if(!e||!(e.have>0))return null;
+  return {need:e.need/b.amt,have:e.have/b.amt,full:e.have>=e.need-1e-9};
+}
+function cpStockHtml(s,unit,linked){
+  if(!s)return '';
+  const q2=n=>(Math.round(n*100)/100).toLocaleString('en-US')+' '+chemEsc(unit.toLowerCase());
+  return `<div class="cp-stock" title="On hand on the Inventory and Purchases tabs, against everything ${linked?'these linked programs need':'this program needs'}">📦 ${s.full
+    ?`Using inventory: ${q2(s.have)} on hand, ${q2(s.need)} needed, ${q2(s.have-s.need)} left over`
+    :`Using inventory: ${q2(s.have)} on hand, ${q2(s.need)} needed, <b>${q2(s.need-s.have)} to buy</b>`}</div>`;
+}
 function cpNeedHtml(prog){
   const linked=cpLinked(prog), progs=[prog,...linked], rows=cpNeeds(progs).filter(r=>r.qty>0), multi=progs.length>1;
+  const pool=new Map([...cpCover(progs)].map(([k,e])=>[k,e.have]));
+  rows.forEach(r=>{const b=invBase(r.name,1,r.unit), have=(pool.get(b.k)||0)/b.amt;                 // same product from two suppliers: count what's on hand once
+    r.own=Math.min(have,r.qty); pool.set(b.k,(have-r.own)*b.amt); r.toBuy=r.qty-r.own>1e-6?r.qty-r.own:0;
+    r.box=buyBox(r,r.toBuy,r.q); r.spend=r.box.buyQty*(r.cost/r.qty);});
   const q2=n=>(Math.round(n*100)/100).toLocaleString('en-US'), u=r=>chemEsc(r.unit.toLowerCase());
   const others=(S.chemPrograms||[]).filter(p=>!progs.includes(p));
   const seen=new Map(), twice=new Set(); progs.forEach(p=>cpProgFields(p).forEach(f=>{if(seen.has(f.id))twice.add(f.name);seen.set(f.id,1);}));
   const byV=new Map(); rows.forEach(r=>{const v=chemNorm(r.vendor);(byV.get(v)||byV.set(v,[]).get(v)).push(r);});   // "Hefty" and "HEFTY" are one supplier
-  const cols=multi?progs.length+4:4;
+  const cols=multi?progs.length+6:6;
   const body=[...byV.entries()].sort((a,b)=>(a[0]===''?1:0)-(b[0]===''?1:0)||a[0].localeCompare(b[0])).map(([v,rs])=>
-    `<tr class="blend"><td colspan="${cols-1}">${chemEsc(rs[0].vendor)||'No supplier yet'}</td><td class="tr">${cpMoney(rs.reduce((s,r)=>s+r.cost,0),0)}</td></tr>`+
+    `<tr class="blend"><td colspan="${cols-1}">${chemEsc(rs[0].vendor)||'No supplier yet'}</td><td class="tr">${cpMoney(rs.reduce((s,r)=>s+r.spend,0),0)}</td></tr>`+
     rs.sort((a,b)=>a.name.localeCompare(b.name)).map((r,i)=>{
-      const box=buyBox(r,r.qty,r.q), shared=multi&&Object.values(r.by).filter(x=>x>0).length>1, also=rows.filter(x=>x!==r&&x.n===r.n);
+      const box=r.box, shared=multi&&Object.values(r.by).filter(x=>x>0).length>1, also=rows.filter(x=>x!==r&&x.n===r.n);
       return `<tr class="${i%2?'odd':''}"><td><b>${chemEsc(r.name)}</b>${shared?' <span class="b bg" style="font-size:9px;padding:0 4px" title="Used in more than one of these programs">shared</span>':''}${also.length?` <span class="nt w" style="color:#b45309" title="The same product is priced from more than one supplier, so neither total is the full amount">also ${also.map(x=>`${q2(x.qty)} ${u(x)} from ${chemEsc(x.vendor||'no supplier')}`).join(', ')}</span>`:''}</td>
         ${multi?progs.map(p=>`<td class="tr" style="white-space:nowrap">${r.by[p.id]>0?`${q2(r.by[p.id])} <span class="u">${u(r)}</span>`:'—'}</td>`).join(''):''}
         <td class="tr" style="white-space:nowrap"><b>${q2(r.qty)}</b> <span class="u">${u(r)}</span></td>
+        <td class="tr" style="white-space:nowrap;color:var(--gm)">${r.own>0?`${q2(r.own)} <span class="u">${u(r)}</span>`:'—'}</td>
+        <td class="tr" style="white-space:nowrap">${r.toBuy>0?`<b>${q2(r.toBuy)}</b> <span class="u">${u(r)}</span>`:'<span style="color:var(--gm);font-weight:600">covered</span>'}</td>
         <td style="white-space:nowrap">${box.containers?`${box.containers} × ${chemEsc(box.contTxt)}`:'<span class="nt">—</span>'}</td>
-        <td class="tr">${cpMoney(r.cost,0)}</td></tr>`;}).join('')).join('');
+        <td class="tr">${r.toBuy>0?cpMoney(r.spend,0):'—'}</td></tr>`;}).join('')).join('');
   const ac=progs.reduce((s,p)=>s+cpProgFields(p).reduce((a,f)=>a+(+f.acres||0),0),0);
   return `<div class="card" id="cp-need">
-    <div class="ch"><div><div class="ct">Product totals${multi?' with linked programs':''}</div><div class="cs">What ${multi?'these programs take':'this program takes'} on ${cpAc(ac)} acres, field exceptions included. Nothing on hand or already bought is taken off; the Buy list does that.</div></div>
+    <div class="ch"><div><div class="ct">Product totals${multi?' with linked programs':''}</div><div class="cs">What ${multi?'these programs take':'this program takes'} on ${cpAc(ac)} acres, field exceptions included. What you have on hand or already bought is used first. Other programs that aren't linked here may need it too.</div></div>
       ${others.length?`<select class="fi" style="width:210px" title="Add another program's products to these totals" onchange="if(this.value)cpLink(this.value)"><option value="">🔗 Link a program…</option>
         ${others.map(p=>`<option value="${p.id}">${chemEsc(p.name)||'(no name)'} (${chemEsc(cpEnt(p.ent).name)})</option>`).join('')}</select>`:''}</div>
     ${multi?`<div style="font-size:12px;margin-bottom:8px">🔗 Linked with ${linked.map(p=>`<span class="ie" style="font-weight:600" title="Open this program" onclick="window._cpCur='${p.id}';renderInputsPage()">${chemEsc(p.name)||'(no name)'}</span> <button class="pgh del" title="Stop adding this program's totals" onclick="cpUnlink('${p.id}')">✕ Unlink</button>`).join(' ')}</div>`:''}
     ${twice.size?`<div class="alert alert-warn" style="margin-bottom:8px;font-size:12px"><b>Counted twice:</b> ${[...twice].map(chemEsc).join(', ')} ${twice.size===1?'is':'are'} on more than one of these programs, so the totals are too high. Unlink one, or uncheck the field on one of them.</div>`:''}
-    ${rows.length?`<div class="table-scroll"><table class="zt"><thead><tr><th>Product, by supplier</th>${multi?progs.map(p=>`<th class="tr">${chemEsc(p.name)||'(no name)'}</th>`).join(''):''}<th class="tr">Total</th><th>Containers</th><th class="tr">Cost</th></tr></thead><tbody>${body}</tbody></table></div>`
+    ${rows.length?`<div class="table-scroll"><table class="zt"><thead><tr><th>Product, by supplier</th>${multi?progs.map(p=>`<th class="tr">${chemEsc(p.name)||'(no name)'}</th>`).join(''):''}<th class="tr">Total needed</th><th class="tr" title="On hand or already bought, from the Inventory and Purchases tabs">From inventory</th><th class="tr">To buy</th><th>Containers</th><th class="tr" title="What's left to buy, in whole containers, at the net price">Cost to buy</th></tr></thead><tbody>${body}<tr style="font-weight:700"><td colspan="${cols-1}">Left to buy</td><td class="tr">${cpMoney(rows.reduce((s,r)=>s+r.spend,0),0)}</td></tr></tbody></table></div>`
       :`<div style="color:var(--g400);font-size:12px">Nothing to add up yet. Pick fields and enter rates above.</div>`}
   </div>`;
 }
