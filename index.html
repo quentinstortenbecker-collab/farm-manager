@@ -9619,6 +9619,7 @@ function renderInputsPurchases(cont){
   cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
     ${purIsClosed()?`<div class="alert alert-info" style="margin-bottom:10px">${chemEsc(yr)} is closed: purchases are locked. Reopen it at the bottom of the Inventory tab to change them.</div>`:""}
     ${window._purPriced?`<div class="alert alert-info" style="margin-bottom:10px;font-size:12px">Field plans updated: ${window._purPriced} line${window._purPriced===1?"":"s"} re-priced from what you own (average cost first, the quote for the rest).</div>`:""}${(window._purPriced=0,"")}
+    ${purStaleHtml(C)}
     <datalist id="pur-prods">${names.map(n=>`<option value="${chemEsc(n)}">`).join('')}</datalist>
     <datalist id="pur-vendors">${vendors.map(n=>`<option value="${chemEsc(n)}">`).join('')}</datalist>
     <div class="mg" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:14px">
@@ -9718,19 +9719,29 @@ function purGuard(){
   alert(`${S.settings?.year||'This year'} is closed. Reopen it at the bottom of the Inventory tab to change purchases or carry-in.`);
   return true;
 }
-// $/unit for a field line from a $/base (gal or lb) price, in the line's own unit
 // The purchase-log entry for a field line, and how many base units one of its priced units is.
 // Seed and fertilizer lines are priced per bag / ton but often labelled GAL: when the unit doesn't match,
 // a product bought in its own unit (bag, ton, unit) matches by name and the line's units are taken as that unit.
+// A line's purchUnit says what it's priced by, whatever its label: 2000 = lb to a ton, 1640 = lb of N in a ton of 82-0-0.
+function purTonPriced(name,pu){
+  if(pu===2000)return true;
+  if(!(pu>16))return false;
+  const n=String(name).trim().match(/^(\d+(?:\.\d+)?)-\d+-\d+/);
+  if(n&&Math.abs(+n[1]*20-pu)<0.5)return true;
+  return cpQuotes(name).some(q=>String(q.unit||'').toUpperCase()==='TON'&&+q.purchUnit===pu);
+}
 function purRowStat(stats,r){
-  const name=csStrip2nd(r.product), b=invBase(name,1,r.uom||'GAL'), e=stats.get(b.k); if(e)return {e,per:b.amt};
+  const name=csStrip2nd(r.product), b=invBase(name,1,r.uom||'GAL'), pu=+r.purchUnit||0, ton=purTonPriced(name,pu);
+  const e=stats.get(b.k); if(e)return {e,per:e.u==='lb'&&ton?2000:b.amt};
   const pre=chemNorm(name)+'|', c=[...stats.values()].filter(x=>x.k.startsWith(pre)); if(c.length!==1)return null;
-  const x=c[0], pu=+r.purchUnit||0;
+  const x=c[0];
+  if(x.u==='ton'&&pu===1&&/^LBS?$/i.test(r.uom||''))return {e:x,per:1/2000};   // bought by the ton, line priced per lb
   if(x.u!=='gal'&&x.u!=='lb')return {e:x,per:1};                    // bought by the bag/unit/ton: line priced in that unit
-  if(x.u==='lb'&&pu===2000)return {e:x,per:2000};                   // dry fertilizer: rate in lb, 2000 lb to the priced unit = ton
+  if(x.u==='lb'&&ton)return {e:x,per:2000};                         // dry fertilizer, NH3, 32%: rate in lb (or lb N), priced per ton
   if(x.u==='lb'&&pu===16)return {e:x,per:1};                        // dry chem: rate in oz, priced per lb
   return null;
 }
+// $/unit for a field line from a $/base (gal or lb) price, in the line's own unit
 function purRowCost(r,perBase,per){if(per==null)per=invBase(csStrip2nd(r.product),1,r.uom||'GAL').amt;return Math.round(perBase*per*10000)/10000;}
 function purQuoteBase(name){
   const qs=cpQuotes(name); const q=qs.find(x=>x.selected)||qs[0]; if(!q)return null;
@@ -9768,6 +9779,41 @@ function purPricePlans(){
 }
 // call after anything that changes purchases, carry-in or applied marks
 function purReprice(){const n=purPricePlans();if(n)window._purPriced=n;return n;}
+// Applied lines keep the price they were stamped with. When an invoice is added or corrected afterwards the two can
+// drift apart, so list the products where they do. Nothing changes until the user presses Update.
+function purStale(C){
+  if(purIsClosed())return [];
+  const out=new Map();
+  (S.fields||[]).forEach(f=>getFieldPlan(f.id).forEach(r=>{
+    if(!r.isActual||!r.avgAt||r.avgAt==='close'||!String(csStrip2nd(r.product)).trim())return;
+    const m=purRowStat(C.stats,r); if(!m||!(m.e.avg>0))return;
+    const was=+r.costPerUnit||0, now=purRowCost(r,m.e.avg,m.per);
+    if(Math.abs(now-was)<=Math.max(was,now)*0.005)return;
+    const x=out.get(m.e.k)||{k:m.e.k,name:m.e.name,was:new Set(),now:new Set(),lines:0,diff:0,unit:m.e.u==='lb'&&m.per===2000?'ton':m.e.u==='gal'||m.e.u==='lb'?(m.per===1?m.e.u:'unit'):m.e.u};
+    x.was.add(was);x.now.add(now);x.lines++;x.diff+=calcRowUnits(r,f.acres)*(now-was);out.set(m.e.k,x);
+  }));
+  return [...out.values()].sort((a,b)=>Math.abs(b.diff)-Math.abs(a.diff));
+}
+function purUpdateApplied(k){
+  if(purGuard())return;
+  const C=purCalc(), keys=new Set(purStale(C).filter(x=>!k||x.k===k).map(x=>x.k)); let n=0;
+  (S.fields||[]).forEach(f=>getFieldPlan(f.id).forEach(r=>{
+    if(!r.isActual||!r.avgAt||r.avgAt==='close')return;
+    const m=purRowStat(C.stats,r); if(!m||!keys.has(m.e.k)||!(m.e.avg>0))return;
+    const c=purRowCost(r,m.e.avg,m.per); if(c!==+r.costPerUnit){r.costPerUnit=c;r.avgAt=new Date().toISOString().slice(0,10);n++;}
+  }));
+  purReprice();cpMsg(`${n} applied line${n===1?'':'s'} updated to the average cost on your invoices.`);save();renderInputsPage();
+}
+function purStaleHtml(C){
+  const L=purStale(C); if(!L.length)return '';
+  const p=s=>[...s].sort((a,b)=>a-b).map(v=>v&&v<1?'$'+v.toFixed(4):cpMoney(v)).join(', ');
+  return `<div class="card"><div class="ch"><div><div class="ct">Applied prices that don't match your invoices</div>
+      <div class="cs">Lines lock their price when you mark them applied. An invoice was added or changed since, or the price was typed in. Check that the invoice is right before updating.</div></div>
+      ${L.length>1?`<button class="btn btn-o" onclick="purUpdateApplied()">Update all ${L.length}</button>`:''}</div>
+    <div class="table-scroll"><table><thead><tr><th>Product</th><th class="tr">Applied lines</th><th class="tr">Price on fields</th><th class="tr">Average on invoices</th><th class="tr">Change in field cost</th><th></th></tr></thead><tbody>
+    ${L.map(x=>`<tr><td>${chemEsc(x.name)}</td><td class="tr">${x.lines}</td><td class="tr">${p(x.was)}/${chemEsc(x.unit)}</td><td class="tr"><b>${p(x.now)}</b>/${chemEsc(x.unit)}</td>
+      <td class="tr">${x.diff<0?'−':'+'}${cpMoney(Math.abs(x.diff),0)}</td><td class="tc"><button class="btn btn-o btn-s" onclick="purUpdateApplied('${chemEsc(x.k)}')">Update</button></td></tr>`).join('')}</tbody></table></div></div>`;
+}
 
 /* ── September count & close ── */
 function purDefaultCarry(e){return isChemType(e.type)||e.type==='WATER CONDITIONER';}
