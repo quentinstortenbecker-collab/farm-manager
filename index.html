@@ -9,7 +9,7 @@
 :root{
   --gd:#1a3a2a;--gm:#2d6a4f;--gl:#52b788;--gp:#d8f3dc;
   --am:#f4a261;--ad:#e76f51;--bl:#2196f3;
-  --g50:#f8f9fa;--g100:#f1f3f4;--g200:#e8eaed;--g400:#9aa0a6;--g700:#3c4043;--g900:#1a1a1a;
+  --g50:#f8f9fa;--g100:#f1f3f4;--g200:#e8eaed;--g400:#667085;--g700:#3c4043;--g900:#1a1a1a;
   --r:8px;--rl:12px;--font:'Segoe UI',system-ui,sans-serif;
 }
 *{box-sizing:border-box;margin:0;padding:0}
@@ -302,11 +302,35 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 .field-chip.active{background:var(--gm);color:#fff;border-color:var(--gm)}
 .field-chip .chip-crop{font-size:10px;opacity:.75;margin-left:4px}
 /* ── DASHBOARD ── */
-.db-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
-.db-grid>.card{margin-bottom:0}
+.db-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;margin-bottom:14px}
+.db-grid{align-items:start}.db-grid>.card{margin-bottom:0}
+.db-years{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+.db-years.one{grid-template-columns:minmax(0,1fr)}
+.db-yr{margin-bottom:0;border-width:2px}
+.db-yr.on{border-color:var(--gm)}
+.db-yr:not(.on){cursor:pointer}.db-yr:not(.on):hover{border-color:var(--gl)}
+.db-yr-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.db-yr-t{font-size:16px;font-weight:700}
+.db-yr-s{font-size:12px;color:var(--g700);background:var(--g100);padding:2px 8px;border-radius:10px}
+.db-yr-o{margin-left:auto;font-size:12px;color:var(--gm);font-weight:600}
+.db-big{font-size:34px;font-weight:700;line-height:1.15;margin-top:8px}
+.db-big.up{color:var(--gm)}.db-big.dn{color:#b91c1c}
+.db-big-s{font-size:13px;color:var(--g700);margin-top:2px}
+.db-crop{margin-top:14px;font-size:13px}
+.db-crop-h,.db-crop-f{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.db-crop-h{margin-bottom:5px}.db-crop-f{margin-top:5px;color:var(--g700)}
+.db-sum{font-size:14px}.db-sum .db-tot td{font-weight:700;border-top:2px solid var(--g200);background:var(--g50)}
+.db-note{font-size:13px;color:var(--g700);margin-top:12px;line-height:1.5}
+.db-harv{display:flex;gap:14px;flex-wrap:wrap;padding:8px 10px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;margin-bottom:10px;font-size:13px}
+.db-stale{font-size:13px;line-height:1.45;color:#92400e;background:#fffbeb;border:1px solid #fcd34d;border-radius:var(--r);padding:8px 12px;margin-bottom:12px}
+.db-st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.db-st-l{font-size:13px;color:var(--g700)}.db-st-v{font-size:22px;font-weight:700;margin-top:2px}.db-st-s{font-size:12px;color:var(--g400);margin-top:2px;line-height:1.35}
+.db-tip{position:relative;cursor:help;color:var(--g400);font-size:13px;outline:none;padding:0 3px}
+.db-tip:hover::after,.db-tip:focus::after{content:attr(data-t);position:absolute;left:0;top:130%;width:210px;background:var(--g900);color:#fff;font-size:12px;font-weight:400;line-height:1.4;padding:8px 10px;border-radius:6px;z-index:20;white-space:normal}
 .db-ent-table{font-size:13px}
 .db-ent-table td{padding:9px}
-@media(max-width:900px){.db-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){.db-grid{grid-template-columns:minmax(0,1fr)}.db-st{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.db-years{grid-template-columns:minmax(0,1fr)}.db-big{font-size:30px}}
 .attn{background:#fff;border:1px solid var(--g200);border-radius:var(--rl);padding:12px 14px;margin-bottom:14px}
 .attn-title{font-size:13px;font-weight:700;margin-bottom:8px;color:var(--g700)}
 .attn-item{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:9px 12px;border-radius:var(--r);font-size:13px;line-height:1.4;margin-bottom:6px}
@@ -553,7 +577,7 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 .wx-trendhint{font-size:11.5px;color:var(--g700);margin-top:6px}
 /* Dashboard strip */
 .wx-strip{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
-.wx-sd{flex:1 0 92px;border:1px solid var(--g200);border-radius:var(--r);padding:6px 6px 7px;text-align:center;font-size:12px;cursor:pointer;background:#fff}
+.wx-sd{flex:1 0 74px;border:1px solid var(--g200);border-radius:var(--r);padding:4px 4px 3px;line-height:1.3;text-align:center;font-size:12px;cursor:pointer;background:#fff}
 .wx-sd:hover{background:var(--g50)}
 .wx-sd.flag{border-color:#e2596b;box-shadow:inset 0 3px 0 #e2596b}
 .wx-sd .d{font-weight:600;color:var(--g700)}
@@ -659,6 +683,7 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
     <div class="nlbl">Overview</div>
     <div class="ni active" onclick="nav('dashboard',this)"><span class="ic">📊</span><span>Dashboard</span></div>
     <div class="ni" onclick="nav('weather',this)"><span class="ic">🌦️</span><span>Weather</span></div>
+    <div class="ni" onclick="nav('plantforecast',this)"><span class="ic">🌱</span><span>Planting Forecast</span></div>
   </div>
   <div class="nsec">
     <div class="nlbl">Fields &amp; Operations</div>
@@ -673,20 +698,18 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
     <div class="ni" onclick="nav('loans',this)"><span class="ic">🏦</span><span>Loans</span></div>
     <div class="ni" onclick="nav('equipment',this)"><span class="ic">🚜</span><span>Machinery</span></div>
     <div class="ni" onclick="nav('overhead',this)"><span class="ic">🏠</span><span>Overhead</span></div>
+    <div class="ni" onclick="nav('cashflow',this)"><span class="ic">💵</span><span>Cash Flow</span></div>
+    <div class="ni" onclick="nav('balance',this)"><span class="ic">📒</span><span>Balance Sheet</span></div>
   </div>
   <div class="nsec">
     <div class="ni" onclick="nav('reports',this)"><span class="ic">📈</span><span>Reports</span></div>
     <div class="ni" onclick="nav('settings',this)"><span class="ic">⚙️</span><span>Settings</span></div>
   </div>
-  <!-- Pages not in regular use: kept (nothing deleted), tucked behind a toggle -->
+  <!-- Unfinished ideas, kept out of the way -->
   <div class="nsec">
-    <div class="nlbl more-tools-lbl" onclick="toggleMoreTools()" title="Pages you don't use often">More tools <span id="more-tools-arrow">▸</span></div>
+    <div class="nlbl more-tools-lbl" onclick="toggleMoreTools()" title="Pages still being worked on">Projects <span id="more-tools-arrow">▸</span></div>
     <div id="more-tools" style="display:none">
-      <div class="ni" onclick="nav('budgets',this)"><span class="ic">📋</span><span>Crop Budgets</span></div>
       <div class="ni" onclick="nav('croptracker',this)"><span class="ic">🌡️</span><span>Crop Tracker</span></div>
-      <div class="ni" onclick="nav('plantforecast',this)"><span class="ic">🌱</span><span>Planting Forecast</span></div>
-      <div class="ni" onclick="nav('cashflow',this)"><span class="ic">💵</span><span>Cash Flow</span></div>
-      <div class="ni" onclick="nav('balance',this)"><span class="ic">📒</span><span>Balance Sheet</span></div>
     </div>
   </div>
   <div id="user-bar">
@@ -720,20 +743,19 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
   <div class="mm-item" style="cursor:default"><span class="mm-ic">📅</span>Crop year
     <select id="mm-year" class="fi" onchange="mmSelectYear(this.value)" style="width:auto;margin-left:auto;font-size:14px;padding:4px 8px"></select></div>
   <div class="mm-item" onclick="bnNav('weather',null);closeMoreMenu()"><span class="mm-ic">🌦️</span>Weather</div>
+  <div class="mm-item" onclick="bnNav('plantforecast',null);closeMoreMenu()"><span class="mm-ic">🌱</span>Planting Forecast</div>
   <div class="mm-item" onclick="bnNav('fields',null);closeMoreMenu()"><span class="mm-ic">🌾</span>Fields</div>
   <div class="mm-item" onclick="bnNav('inputs',null);closeMoreMenu()"><span class="mm-ic">🛒</span>Inputs &amp; Inventory</div>
   <div class="mm-item" onclick="bnNav('loans',null);closeMoreMenu()"><span class="mm-ic">🏦</span>Loans</div>
   <div class="mm-item" onclick="bnNav('equipment',null);closeMoreMenu()"><span class="mm-ic">🚜</span>Machinery</div>
   <div class="mm-item" onclick="bnNav('overhead',null);closeMoreMenu()"><span class="mm-ic">🏠</span>Overhead</div>
+  <div class="mm-item" onclick="bnNav('cashflow',null);closeMoreMenu()"><span class="mm-ic">💵</span>Cash Flow</div>
+  <div class="mm-item" onclick="bnNav('balance',null);closeMoreMenu()"><span class="mm-ic">📒</span>Balance Sheet</div>
   <div class="mm-item" onclick="bnNav('reports',null);closeMoreMenu()"><span class="mm-ic">📈</span>Reports</div>
   <div class="mm-item" onclick="bnNav('settings',null);closeMoreMenu()"><span class="mm-ic">⚙️</span>Settings</div>
-  <div class="mm-item" onclick="toggleMmMoreTools()" style="color:rgba(255,255,255,.45);font-size:12px"><span class="mm-ic">⋯</span>More tools <span id="mm-more-arrow" style="margin-left:4px">▸</span></div>
+  <div class="mm-item" onclick="toggleMmMoreTools()" style="color:rgba(255,255,255,.45);font-size:12px"><span class="mm-ic">⋯</span>Projects <span id="mm-more-arrow" style="margin-left:4px">▸</span></div>
   <div id="mm-more-tools" style="display:none">
-    <div class="mm-item" onclick="bnNav('budgets',null);closeMoreMenu()"><span class="mm-ic">📋</span>Crop Budgets</div>
     <div class="mm-item" onclick="bnNav('croptracker',null);closeMoreMenu()"><span class="mm-ic">🌡️</span>Crop Tracker</div>
-    <div class="mm-item" onclick="bnNav('plantforecast',null);closeMoreMenu()"><span class="mm-ic">🌱</span>Planting Forecast</div>
-    <div class="mm-item" onclick="bnNav('cashflow',null);closeMoreMenu()"><span class="mm-ic">💵</span>Cash Flow</div>
-    <div class="mm-item" onclick="bnNav('balance',null);closeMoreMenu()"><span class="mm-ic">📒</span>Balance Sheet</div>
   </div>
   <div class="mm-item" onclick="closeMoreMenu();authSignOut()" style="border-top:1px solid rgba(255,255,255,.12)"><span class="mm-ic">↩</span>Sign out</div>
 </div>
@@ -746,14 +768,15 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
     <div class="tbr"><button class="btn btn-o btn-s" onclick="exportJSON()">⬇ Backup Data</button></div>
   </div>
   <div class="content">
-    <div id="db-attention"></div>
     <div id="db-weather"></div>
-    <div class="mg" id="db-metrics"></div>
+    <div id="db-years"></div>
+    <div id="db-attention"></div>
+    <div class="card" id="db-crop-split"></div>
     <div class="db-grid">
-      <div class="card" id="db-crop-split"></div>
-      <div class="card" id="db-mkt-progress"></div>
+      <div class="card" id="db-profit"></div>
+      <div class="card" id="db-moves"></div>
     </div>
-
+    <div class="card" id="db-stand"></div>
   </div>
 </div>
 
@@ -796,18 +819,6 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 </div>
 
 <!-- BUDGETS -->
-<div id="page-budgets" class="page">
-  <div class="topbar"><div><h1>Crop Budgets</h1><div class="sub">Enterprise cost of production</div></div>
-    <div class="tbr"><button class="btn btn-p btn-s" onclick="openAddBudgetModal()">+ New Budget</button></div>
-  </div>
-  <div class="content">
-    <div class="alert alert-info">Application plan costs supersede generic line items where field data exists.</div>
-    <div id="budget-tabs" class="tabs"></div>
-    <div id="budget-body"></div>
-  </div>
-</div>
-
-<!-- FIELDS -->
 <div id="page-fields" class="page">
   <div class="topbar"><div><h1>Fields</h1><div class="sub" id="fields-sub"></div></div>
     <div class="tbr">
@@ -981,27 +992,29 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
       </div>
     </div>
     <div class="card" style="margin-bottom:14px">
-      <div class="ch"><div class="ct">🛡 Crop Insurance Settings</div><div class="cs">APH and coverage levels used in Marketing → Safe to Sell</div></div>
-      <div class="fr fr3">
+      <div class="ch"><div class="ct">🛡 Crop Insurance Settings</div><div class="cs">Used for the insurance floor on the Dashboard and Marketing → Safe to Sell</div></div>
+      <div class="fr fr4">
         <div class="fg"><label class="fl">Corn APH (bu/ac)</label><input class="fi" id="ci-st-corn-aph" type="number" step="0.1" style="width:100%"></div>
         <div class="fg"><label class="fl">Corn Coverage Level</label>
           <select class="fi" id="ci-st-corn-cov" style="width:100%">
             <option value="0.70">70%</option><option value="0.75">75%</option>
-            <option value="0.80">80%</option><option value="0.85" selected>85%</option><option value="0.90">90%</option>
+            <option value="0.80">80%</option><option value="0.85">85%</option><option value="0.90">90%</option>
           </select></div>
         <div class="fg"><label class="fl">Corn Spring Price ($/bu)</label><input class="fi" id="ci-st-corn-spring" type="number" step="0.01" style="width:100%"></div>
+        <div class="fg"><label class="fl">Corn Harvest Price ($/bu)</label><input class="fi" id="ci-st-corn-harvest" type="number" step="0.01" style="width:100%"></div>
       </div>
-      <div class="fr fr3">
+      <div class="fr fr4">
         <div class="fg"><label class="fl">Soybean APH (bu/ac)</label><input class="fi" id="ci-st-soy-aph" type="number" step="0.1" style="width:100%"></div>
         <div class="fg"><label class="fl">Soybean Coverage Level</label>
           <select class="fi" id="ci-st-soy-cov" style="width:100%">
             <option value="0.70">70%</option><option value="0.75">75%</option>
-            <option value="0.80" selected>80%</option><option value="0.85">85%</option><option value="0.90">90%</option>
+            <option value="0.80">80%</option><option value="0.85">85%</option><option value="0.90">90%</option>
           </select></div>
         <div class="fg"><label class="fl">Soybean Spring Price ($/bu)</label><input class="fi" id="ci-st-soy-spring" type="number" step="0.01" style="width:100%"></div>
+        <div class="fg"><label class="fl">Soybean Harvest Price ($/bu)</label><input class="fi" id="ci-st-soy-harvest" type="number" step="0.01" style="width:100%"></div>
       </div>
       <button class="btn btn-p" onclick="saveSettings()">Save Settings</button>
-      <div style="margin-top:8px;font-size:11px;color:var(--g400)">These values auto-fill the Safe to Sell calculator in Marketing. Spring price is the USDA projected price used to set your revenue guarantee.</div>
+      <div style="margin-top:8px;font-size:11px;color:var(--g400)">Set these for each crop year. Spring and harvest prices are the RMA prices on your policy. A blank APH uses your fields' average, and a blank price uses today's futures.</div>
     </div>
     <div class="g2">
       <div class="card">
@@ -1921,7 +1934,7 @@ function closeMoreMenu(){
   document.getElementById('more-overlay').classList.remove('open');
 }
 function renderPage(p){
-  const map={dashboard:renderDashboard,appplan:renderAppPlanPage,inputs:renderInputsPage,budgets:renderBudgets,
+  const map={dashboard:renderDashboard,appplan:renderAppPlanPage,inputs:renderInputsPage,
     fields:renderFields,marketing:renderMarketing,equipment:renderEquipment,
     overhead:renderOverhead,loans:renderLoans,reports:renderReports,
     croptracker:renderCropTracker,plantforecast:renderPlantForecast,grain:renderGrain,balance:renderBalance,cashflow:renderCashflow,settings:renderSettingsPage,
@@ -1939,103 +1952,224 @@ function openModal(html,title,wide){
 function closeModal(){document.getElementById('modal-bg').classList.remove('open');}
 
 /* ══════════ DASHBOARD ══════════ */
+// Run a calculation as if another crop year were open, then put everything back. Never saves.
+function atYear(y,fn){
+  y=String(y); const cur=String(S.activeYear);
+  if(y===cur||!S.years||!S.years[y]) return fn();
+  syncActiveYear();
+  const point=yr=>{S.activeYear=yr;PER_YEAR_KEYS.forEach(k=>{S[k]=S.years[yr][k];});_machCache=null;};
+  point(y);
+  try{ return fn(); } finally{ point(cur); }
+}
+// Crop years shown on the Dashboard: the newest two with fields, always including the open one.
+function dbYears(){
+  const cur=String(S.activeYear);
+  const ys=Object.keys(S.years||{}).filter(y=>y===cur||((S.years[y].fields||[]).length)).sort();
+  const last=ys.slice(-2);
+  return last.includes(cur)?last:[cur,...last.slice(-1)];
+}
+// Open a crop year (if it isn't already open), then do something in it.
+function dbIn(y,fn){ if(String(y)!==String(S.activeYear)){hydrateYear(String(y));save();} fn(); }
+
+/* ── Crop insurance ── coverage for the open crop year. Blank settings fall back to the
+   fields' own average APH, last year's coverage level, and today's futures price. */
+function insFor(kind){
+  const corn=kind==='corn', K=corn?'ciCorn':'ciSoy', s=S.settings||{}, m=S.mtm||{};
+  const prev=((S.years||{})[String(+S.activeYear-1)]||{}).settings||{};
+  const fields=S.fields.filter(f=>corn?f.crop==='corn':f.crop!=='corn');
+  const ac=fields.reduce((a,f)=>a+(+f.acres||0),0);
+  const wAph=ac?fields.reduce((a,f)=>a+(+f.aph||0)*(+f.acres||0),0)/ac:0;
+  const fut=+(corn?m.cornPrice:m.soyCommPrice)||+(corn?s.cornPrice:s.soyCommercialPrice)||0;
+  const aph=+s[K+'Aph']||wAph, cov=+s[K+'Cov']||+prev[K+'Cov']||(corn?0.85:0.80);
+  const spring=+s[K+'Spring']||fut, harvest=+s[K+'Harvest']||fut;
+  const bu=fields.reduce((a,f)=>a+(+f.acres||0)*fYield(f),0);
+  const floorPA=aph*cov*spring;
+  const claim=Math.max(0,aph*cov*ac*Math.max(spring,harvest)-bu*harvest);
+  return{ac,aph,cov,spring,harvest,springSet:+s[K+'Spring']>0,harvestSet:+s[K+'Harvest']>0,floorPA,claim};
+}
+
+/* ── Payments received ── government payments and insurance claims. Each has the date it
+   arrived AND the crop year it was for, so a payment that comes a year late still lands on
+   the right crop. They never touch break-evens or crop profit. */
+const PAY_TYPES={gov:'Government payment',ins:'Crop insurance claim'};
+function payList(y,type){return(S.farmPayments||[]).filter(p=>String(p.year)===String(y)&&(!type||p.type===type));}
+function paySum(y,type){return payList(y,type).reduce((a,p)=>a+(+p.amount||0),0);}
+function openPayments(y){
+  y=String(y||S.activeYear);
+  const all=(S.farmPayments||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const base=Object.keys(S.years||{}).map(Number), lo=Math.min(...base,+y)-2, hi=Math.max(...base,+y);
+  let yrs='';for(let i=hi;i>=lo;i--)yrs+=`<option value="${i}"${String(i)===y?' selected':''}>${i}</option>`;
+  openModal(`<div class="cs" style="margin-bottom:12px;font-size:13px">Enter a payment once you receive it. Pick the crop year it was <strong>for</strong>, even if the check came a year later.</div>
+    <div class="fr fr2">
+      <div class="fg"><label class="fl">Type</label><select class="fi" id="pay-type">${Object.entries(PAY_TYPES).map(([k,l])=>`<option value="${k}">${l}</option>`).join('')}</select></div>
+      <div class="fg"><label class="fl">Program or note</label><input class="fi" id="pay-name" placeholder="e.g. ARC/PLC"></div>
+      <div class="fg"><label class="fl">Date received</label><input class="fi" id="pay-date" type="date" value="${bsToday()}"></div>
+      <div class="fg"><label class="fl">For crop year</label><select class="fi" id="pay-year">${yrs}</select></div>
+      <div class="fg"><label class="fl">Amount ($)</label><input class="fi" id="pay-amt" type="number" step="0.01" min="0"></div>
+    </div>
+    <button class="btn btn-p" onclick="savePayment()">Add payment</button>
+    <div class="table-scroll" style="margin-top:16px"><table><thead><tr><th>Received</th><th>Type</th><th>Program</th><th>For crop</th><th class="tr">Amount</th><th></th></tr></thead><tbody>
+    ${all.map(p=>`<tr><td>${bsFd(p.date)}</td><td>${PAY_TYPES[p.type]||''}</td><td>${gEsc(p.name||'')}</td><td>${gEsc(String(p.year))}</td><td class="tr">${fmtD(+p.amount||0,2)}</td>
+      <td class="tc"><button class="btn btn-r btn-s" onclick="deletePayment(${+p.id})" title="Remove">✕</button></td></tr>`).join('')||'<tr><td colspan="6" style="color:var(--g400)">None entered yet</td></tr>'}
+    </tbody></table></div>`,'Payments received',true);
+}
+function savePayment(){
+  const v=id=>document.getElementById(id).value, amount=parseFloat(v('pay-amt'))||0;
+  if(!(amount>0)||!v('pay-date')){alert('Enter the date received and the amount.');return;}
+  if(!Array.isArray(S.farmPayments))S.farmPayments=[];
+  S.farmPayments.push({id:nid(S.farmPayments),type:v('pay-type'),name:v('pay-name').trim(),date:v('pay-date'),year:v('pay-year'),amount});
+  save();renderDashboard();openPayments(v('pay-year'));
+}
+function deletePayment(id){
+  if(!confirm('Remove this payment?'))return;
+  S.farmPayments=(S.farmPayments||[]).filter(p=>p.id!==id);save();renderDashboard();openPayments();
+}
+
+// Everything the Dashboard says about one crop year. Call inside atYear() for a year that isn't open.
+function dbYearNumbers(){
+  const y=String(S.activeYear), sum=g=>S.fields.reduce((a,f)=>a+(+f.acres||0)*g(f),0);
+  const ac=sum(()=>1), rev=sum(getFieldRevPA), inputs=sum(getFieldCostPerAcre), rent=sum(f=>+f.landCost||0),
+    overhead=sum(()=>getOverheadPerAcre()), mach=sum(f=>machPA(f.crop)), cost=sum(getFullCostPerAcre), net=rev-cost;
+  const corn=insFor('corn'), soy=insFor('soy');
+  const claimIn=paySum(y,'ins'), claimEst=claimIn?0:corn.claim+soy.claim, gov=paySum(y,'gov');
+  return{y,ac,rev,inputs,rent,overhead,mach,cost,net,ins:{corn,soy},claimIn,claimEst,gov,after:net+claimIn+claimEst+gov,
+    corn:cropSnapshot(['corn']),soy:cropSnapshot(SOY_CROPS),done:S.fields.filter(f=>fYieldSource(f)==='actual').length,n:S.fields.length};
+}
+function dbMoney(n){return(n<0?'−':'')+fmtD(Math.abs(n),0);}
+function dbTip(t){return`<span class="db-tip" tabindex="0" role="note" aria-label="${t}" data-t="${t}" onclick="event.stopPropagation()">ⓘ</span>`;}
+function dbStage(N){
+  const today=bsToday();
+  if(N.n&&N.done===N.n)return'Harvested, selling';
+  if(N.done)return'Harvest under way';
+  return today<N.y+'-04-01'?'Planning':today<N.y+'-09-01'?'Growing':today<=N.y+'-11-30'?'Harvest season':'Selling';
+}
+
 function renderDashboard(){
-  const sp=S.settings;
+  const sp=S.settings, $=id=>document.getElementById(id);
   if(S.activeYear) sp.year=S.activeYear; // switcher is the single source of truth for the year
-  document.getElementById('db-sub').textContent=`${sp.farmName} — ${sp.year} Crop Year`;
-  document.getElementById('sb-name').textContent=sp.farmName;
+  $('db-sub').textContent=sp.farmName;
+  $('sb-name').textContent=sp.farmName;
   setYearBadge();
-  renderAttention();
   try{ renderWxStrip(); }catch(e){ console.warn('Weather strip:',e); }
+  const all=dbYears().map(y=>atYear(y,dbYearNumbers));
+  const N=all.find(x=>x.y===String(S.activeYear));
 
-  const tAc=S.fields.reduce((a,f)=>a+(+f.acres),0)||1;
-  const totRev=S.fields.reduce((a,f)=>a+(+f.acres)*getFieldRevPA(f),0);
-  const totFullCost=S.fields.reduce((a,f)=>a+(+f.acres)*getFullCostPerAcre(f),0);
-  const totNet=totRev-totFullCost;
+  // ── One card per crop year ──
+  const crop=(s,l)=>{ if(!s)return'';
+    const p=Math.round(s.pctSold);
+    return`<div class="db-crop"><div class="db-crop-h"><strong>${l}</strong><span><strong>${p}%</strong> sold · ${fmt(s.unsold,0)} bu open</span></div>
+      <div class="pb" style="height:8px"><div class="pf ${s.pctSold>100?'r':'g'}" style="width:${Math.min(100,s.pctSold)}%"></div></div>
+      <div class="db-crop-f"><span>Break-even <strong>${s.fullBE>0?fmtD(s.fullBE,2):'—'}</strong></span><span>Market <strong style="color:${s.market>=s.fullBE?'var(--gm)':'#b91c1c'}">${s.market>0?fmtD(s.market,2):'—'}</strong></span></div></div>`; };
+  $('db-years').className='db-years'+(all.length>1?'':' one');
+  $('db-years').innerHTML=all.map(x=>{ const on=x===N, up=x.net>=0;
+    return`<div class="card db-yr${on?' on':''}"${on?'':` role="button" tabindex="0" onclick="selectYear('${x.y}')" onkeydown="if(event.key==='Enter')selectYear('${x.y}')"`}>
+      <div class="db-yr-h"><span class="db-yr-t">${x.y} crop</span><span class="db-yr-s">${dbStage(x)}</span>${all.length>1?`<span class="db-yr-o">${on?'Details below':'Show details →'}</span>`:''}</div>
+      ${x.ac?`<div class="db-big ${up?'up':'dn'}">${dbMoney(x.net)}</div>
+      <div class="db-big-s">projected profit · ${dbMoney(x.net/x.ac)} an acre on ${fmt(x.ac,0)} acres</div>
+      ${x.after!==x.net?`<div class="db-big-s">${dbMoney(x.after)} with payments and insurance</div>`:''}
+      ${crop(x.corn,'🌽 Corn')}${crop(x.soy,'🌱 Soybeans')}`
+      :`<div class="db-big-s" style="margin:12px 0">No fields set up for this crop year yet.</div>`}</div>`; }).join('');
 
-  document.getElementById('db-metrics').innerHTML=`
-    <div class="mc blue"><div class="ml">Total Acres</div><div class="mv">${fmt(tAc,1)}</div><div class="ms">${S.fields.length} fields</div></div>
-    <div class="mc green" title="Sold bushels at your contract prices + unsold bushels at today's market price"><div class="ml">Projected Revenue</div><div class="mv">${fmtD(totRev)}</div><div class="ms">${fmtD(totRev/tAc,2)}/ac</div></div>
-    <div class="mc amber" title="Inputs + land rent + overhead + machinery"><div class="ml">Full Cost</div><div class="mv">${fmtD(totFullCost)}</div><div class="ms">${fmtD(totFullCost/tAc,2)}/ac</div></div>
-    <div class="mc ${totNet>=0?'green':'red'}" title="Projected revenue minus full cost"><div class="ml">Net Profit</div><div class="mv">${fmtD(totNet)}</div><div class="ms">${fmtD(totNet/tAc,2)}/ac</div></div>`;
+  renderAttention();
 
-  // ── Profit by crop ── numbers come from cropSnapshot(), same as "Needs attention".
-  // Two prices only: Market (today, incl. basis & premiums) and Your avg price
-  // (sold bu at contract prices + unsold at market — the price profit is figured on).
-  const row=(s,label,attrs)=>{
-    const pc=s.marginPA>=0?'var(--gm)':'#dc2626';
-    return`<tr ${attrs||''}>
+  // ── Where the profit comes from (open year) ──
+  const pa=v=>N.ac?dbMoney(v/N.ac):'—';
+  const line=(l,v,o={})=>`<tr class="${o.cls||''}"><td>${l}</td><td class="tr">${o.minus?'−'+fmtD(v,0):dbMoney(v)}</td><td class="tr">${o.minus?(N.ac?'−'+fmtD(v/N.ac,0):'—'):pa(v)}</td></tr>`;
+  const extra=N.claimIn||N.claimEst||N.gov;
+  $('db-profit').innerHTML=`<div class="ch"><div><div class="ct">How ${N.y} profit adds up</div></div><button class="btn btn-o btn-s" onclick="openPayments()">+ Payment received</button></div>
+    <table class="db-sum"><thead><tr><th></th><th class="tr">Total</th><th class="tr">Per acre</th></tr></thead><tbody>
+      ${line('Grain sales '+dbTip('Sold bushels at your contract prices, plus unsold bushels at today\'s market price.'.replace(/'/g,'&#39;')),N.rev)}
+      ${line('Inputs '+dbTip('Seed, fertilizer, chemical and other costs from your application plans.'),N.inputs,{minus:1})}
+      ${line('Land rent',N.rent,{minus:1})}
+      ${line('Overhead '+dbTip('Everything on the Overhead page except machinery, including family living and life insurance.'),N.overhead,{minus:1})}
+      ${line('Machinery '+dbTip('Depreciation, leases, fuel and repairs from the Machinery page.'),N.mach,{minus:1})}
+      ${line('Profit from the crop',N.net,{cls:'db-tot'})}
+      ${N.claimIn?line('+ Crop insurance claim received',N.claimIn):N.claimEst?line('+ Crop insurance claim, estimate '+dbTip('Your yields and price are below your guarantee. This is a rough whole-farm figure. Your policy units may pay differently.'),N.claimEst):''}
+      ${line('+ Government payments received '+dbTip('Only payments you have entered for this crop year. They never change your break-even.'),N.gov)}
+      ${extra?line('Profit with payments',N.after,{cls:'db-tot'}):''}
+    </tbody></table>${dbInsNote(N)}`;
+
+  // ── By crop (open year) ──
+  const row=(s,label,attrs)=>`<tr ${attrs||''}>
       <td>${label}</td>
       <td class="tr db-hide-m">${fmt(s.ac,0)}</td>
       <td class="tr db-hide-m">${s.yld.toFixed(0)}</td>
+      <td class="tr db-hide-m">${Math.round(s.pctSold)}%</td>
       <td class="tr">${s.market>0?fmtD(s.market,2):'—'}</td>
       <td class="tr">${s.blended>0?fmtD(s.blended,2):'—'}</td>
       <td class="tr" style="font-weight:600">${fmtD(s.fullBE,2)}</td>
-      <td class="tr" style="font-weight:700;color:${pc}">${s.blended>0?(s.marginPA>=0?'+':'−')+fmtD(Math.abs(s.marginPA),0):'—'}</td>
+      <td class="tr" style="font-weight:700;color:${s.marginPA>=0?'var(--gm)':'#b91c1c'}">${s.blended>0?(s.marginPA>=0?'+':'−')+fmtD(Math.abs(s.marginPA),0):'—'}</td>
     </tr>`;
-  };
-  let rows='';
-  const cornS=cropSnapshot(['corn']);
-  if(cornS) rows+=row(cornS,'<strong>🌽 Corn</strong>');
-  const soyS=cropSnapshot(SOY_CROPS);
-  const soyTypes=SOY_CROPS.map(c=>[c,cropSnapshot([c])]).filter(x=>x[1]);
-  if(soyS){
-    const multi=soyTypes.length>1;
-    rows+=row(soyS,`<strong>🌱 Soybeans</strong>${multi?' <span id="db-soy-tog" style="font-size:11px;color:var(--g400)">▼</span>':''}`,
+  let rows=N.corn?row(N.corn,'<strong>🌽 Corn</strong>'):'';
+  const types=SOY_CROPS.map(c=>[c,cropSnapshot([c])]).filter(x=>x[1]);
+  if(N.soy){
+    const multi=types.length>1;
+    rows+=row(N.soy,`<strong>🌱 Soybeans</strong>${multi?' <span id="db-soy-tog" style="font-size:11px;color:var(--g400)">▼</span>':''}`,
       multi?'class="coll-section" onclick="toggleDbSoy()" title="Show / hide soybean types"':'');
-    if(multi) soyTypes.forEach(([c,s])=>{
-      rows+=row(s,`<span style="padding-left:16px;color:var(--g700)">${CROP_NAMES[c]}</span>`,'class="db-soy-row"');
-    });
+    if(multi) types.forEach(([c,s])=>{ rows+=row(s,`<span style="padding-left:16px;color:var(--g700)">${CROP_NAMES[c]}</span>`,'class="db-soy-row"'); });
   }
   const mtm=S.mtm||{};
   const asOf=mtm.lastFetched?'as of '+fmtQuoteTime(mtm.quoteTime||mtm.lastFetched):'not refreshed yet';
-
-  // Harvest progress strip — only once something is harvested or an estimate is set
-  const hvParts=[['corn','🌽 Corn'],['soy-commercial','🌱 SB Comm'],['soy-nongmo','🟢 Non-GMO'],['soy-renwick','🔵 Renwick']].map(([k,l])=>{
-    const fs=S.fields.filter(f=>f.crop===k);if(!fs.length)return'';
-    const done=fs.filter(f=>fYieldSource(f)==='actual');
-    const anyEst=fs.some(f=>fYieldSource(f)==='est');
-    if(!done.length&&!anyEst)return'';
-    let txt=`${l}: ${done.length}/${fs.length} fields done`;
-    if(done.length){
-      const ac=done.reduce((a,f)=>a+(+f.acres),0)||1;
-      const act=done.reduce((a,f)=>a+fYield(f)*(+f.acres),0)/ac, aph=done.reduce((a,f)=>a+(+f.aph)*(+f.acres),0)/ac;
-      const d=act-aph;
-      txt+=` · <strong>${act.toFixed(1)}</strong> bu/ac vs APH ${aph.toFixed(0)} <span style="color:${d>=0?'var(--gm)':'#dc2626'};font-weight:600">(${d>=0?'+':''}${d.toFixed(1)})</span>`;
-    }
-    if(anyEst)txt+=` · <span style="color:#d97706">estimates in use</span>`;
-    return`<span>${txt}</span>`;
-  }).filter(Boolean);
-  const harvestStrip=hvParts.length?`<div style="display:flex;gap:14px;flex-wrap:wrap;padding:8px 10px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;margin-bottom:10px;font-size:12px;align-items:center">${hvParts.join('')}</div>`:'';
-
-  document.getElementById('db-crop-split').innerHTML=`
-    <div class="ch"><div><div class="ct">Profit by crop</div><div class="cs">Market prices ${asOf} · hover a column name for what it means</div></div></div>
-    ${harvestStrip}
+  $('db-crop-split').innerHTML=`
+    <div class="ch"><div><div class="ct">${N.y} by crop</div><div class="cs">Market prices ${asOf}</div></div><button class="btn btn-o btn-s" onclick="goMarketing()">Open Marketing →</button></div>
+    ${dbHarvestStrip()}
     <div class="table-scroll db-ent-scroll"><table class="db-ent-table">
       <thead><tr>
         <th>Crop</th><th class="tr db-hide-m">Acres</th>
         <th class="tr db-hide-m" title="Expected bu/acre: APH, your in-season estimate, or actual once harvested">Yield</th>
+        <th class="tr db-hide-m">Sold</th>
         <th class="tr" title="Today's price at the elevator: futures + basis + any premium">Market</th>
         <th class="tr" title="Sold bushels at your contract prices + unsold bushels at today's market. Profit is figured on this price.">Your avg price</th>
         <th class="tr" title="Full cost per acre (inputs, rent, overhead, machinery) ÷ expected yield">Break-even</th>
         <th class="tr" title="Your avg price × yield − full cost per acre">Profit/ac</th>
       </tr></thead>
-      <tbody>${rows||'<tr><td colspan="7" style="text-align:center;color:var(--g400)">No fields for this crop year yet</td></tr>'}</tbody>
-    </table></div>
-    ${dbSensitivity()}`;
+      <tbody>${rows||'<tr><td colspan="8" style="text-align:center;color:var(--g400)">No fields for this crop year yet</td></tr>'}</tbody>
+    </table></div>`;
 
-  // ── Marketing progress ──
-  const bar=(s,label,sub)=>`<div style="margin-bottom:16px">
-      <div style="display:flex;justify-content:space-between;margin-bottom:5px"><span style="font-weight:600">${label}</span><span style="font-weight:700">${Math.round(s.pctSold)}% sold</span></div>
-      <div class="pb" style="height:8px"><div class="pf ${s.pctSold>100?'r':'g'}" style="width:${Math.min(100,s.pctSold)}%"></div></div>
-      <div style="font-size:12px;color:var(--g700);margin-top:5px">${s.sold>0?`${fmt(s.sold,0)} bu @ ${fmtD(s.soldAvg,2)}`:'Nothing sold yet'} · <strong>${fmt(s.unsold,0)} bu open</strong></div>
-      ${sub||''}
-    </div>`;
-  const soySub=soyTypes.length>1?`<div style="font-size:12px;color:var(--g400);margin-top:3px">${soyTypes.map(([c,s])=>`${CROP_NAMES[c].replace('SB ','')} ${Math.round(s.pctSold)}%`).join(' · ')}</div>`:'';
-  document.getElementById('db-mkt-progress').innerHTML=`<div class="ch"><div class="ct">Marketing progress</div></div>
-    ${cornS?bar(cornS,'🌽 Corn'):''}
-    ${soyS?bar(soyS,'🌱 Soybeans',soySub):''}
-    <button class="btn btn-o btn-s" onclick="goMarketing()">Open Marketing →</button>`;
+  try{ $('db-stand').innerHTML=dbStand(); }catch(e){ console.warn('Balance sheet summary:',e); $('db-stand').innerHTML=''; }
+  const sens=dbSensitivity(); $('db-moves').innerHTML=sens; $('db-moves').style.display=sens?'':'none';
+}
+function dbInsNote(N){
+  const one=(s,i,l)=>s?`${l} <strong>${fmtD(i.floorPA,0)}/ac</strong> against ${fmtD(s.fullCPA,0)}/ac full cost`:'';
+  const parts=[one(N.corn,N.ins.corn,'corn'),one(N.soy,N.ins.soy,'soybeans')].filter(Boolean);
+  if(!parts.length)return'';
+  const est=(N.corn&&!N.ins.corn.springSet)||(N.soy&&!N.ins.soy.springSet);
+  return`<div class="db-note">🛡 <strong>Insurance floor:</strong> ${parts.join(' · ')}.${est?` Uses today's futures until you enter the ${N.y} spring price in Settings.`:''}</div>`;
+}
+// Harvest progress — only once something is harvested or an estimate is set
+function dbHarvestStrip(){
+  const parts=[['corn','🌽 Corn'],['soy-commercial','🌱 SB Comm'],['soy-nongmo','🟢 Non-GMO'],['soy-renwick','🔵 Renwick']].map(([k,l])=>{
+    const fs=S.fields.filter(f=>f.crop===k);if(!fs.length)return'';
+    const done=fs.filter(f=>fYieldSource(f)==='actual'), anyEst=fs.some(f=>fYieldSource(f)==='est');
+    if(!done.length&&!anyEst)return'';
+    let txt=`${l}: ${done.length}/${fs.length} fields done`;
+    if(done.length){
+      const ac=done.reduce((a,f)=>a+(+f.acres),0)||1;
+      const act=done.reduce((a,f)=>a+fYield(f)*(+f.acres),0)/ac, aph=done.reduce((a,f)=>a+(+f.aph)*(+f.acres),0)/ac, d=act-aph;
+      txt+=` · <strong>${act.toFixed(1)}</strong> bu/ac vs APH ${aph.toFixed(0)} <span style="color:${d>=0?'var(--gm)':'#b91c1c'};font-weight:600">(${d>=0?'+':''}${d.toFixed(1)})</span>`;
+    }
+    if(anyEst)txt+=` · <span style="color:#92400e">estimates in use</span>`;
+    return`<span>${txt}</span>`;
+  }).filter(Boolean);
+  return parts.length?`<div class="db-harv">${parts.join('')}</div>`:'';
+}
+// Cash, working capital and net worth, straight from the Balance Sheet page.
+function dbStand(){
+  const open=`<button class="btn btn-o btn-s" onclick="bnNav('balance',null)">Open Balance Sheet →</button>`;
+  if(!S.balanceSheet)return`<div class="ch"><div class="ct">Where the farm stands</div>${open}</div><div class="cs">Enter your starting cash on the Balance Sheet page to see cash, working capital and net worth here.</div>`;
+  const R=bsCompute(), B=R.B, thru=B.months.length?B.months[B.months.length-1].to:B.start.date;
+  const old=(Date.now()-new Date(thru+'T12:00:00').getTime())/86400000>45;
+  // Contracts marked complete with no delivery logged: that grain is sold but still counted in the bins
+  const ghost=R.grain.map(g=>{const cs=(S.contracts||[]).filter(c=>c.completed&&c.crop===g.crop&&String(c.year)===String(g.year)&&gContractDelivered(c.id)<1);
+    return{g,n:cs.length,bu:Math.min(g.unpriced,cs.reduce((a,c)=>a+(+c.bu||0),0))};}).filter(x=>x.bu>=1);
+  const cell=(l,v,s)=>`<div><div class="db-st-l">${l}</div><div class="db-st-v">${v}</div><div class="db-st-s">${s}</div></div>`;
+  return`<div class="ch"><div class="ct">Where the farm stands</div>${open}</div>
+    ${old?`<div class="db-stale">⚠ Cash and loans stop at <strong>${bsFd(thru)}</strong>, but grain and inputs are counted as of today. Working capital and net worth will be off until you upload the PCMARS months since then.</div>`:''}
+    ${ghost.map(x=>`<div class="db-stale">⚠ <strong>${x.g.year} ${CROP_NAMES[x.g.crop]||x.g.crop}:</strong> ${x.n} contract${x.n>1?'s are':' is'} marked complete with no delivery logged. If that grain has been hauled, <strong>${fmt(x.bu,0)} bu</strong> is still being counted in your bins. <a href="#" onclick="event.preventDefault();bnNav('grain',null)">Log the delivery in Grain &amp; Bins</a></div>`).join('')}
+    <div class="db-st">${cell('Cash',dbMoney(R.ca.cash),'as of '+bsFd(thru))}
+      ${cell('Working capital',dbMoney(R.ratios.wc),'what you could turn to cash, less bills due within a year')}
+      ${cell('Net worth',dbMoney(R.nw.market),'at market value')}
+      ${cell('Debt',dbMoney(R.liab),(R.ratios.debtAsset.market*100).toFixed(0)+'% of assets')}</div>`;
 }
 
 // What a futures move does to Net Profit. Only bushels not under contract move with the market.
@@ -2044,11 +2178,11 @@ function dbSensitivity(){
   const list=[['🌽 Corn',open(['corn'])],['🌱 Soybeans',open(SOY_CROPS)]].filter(x=>x[1]>=1);
   if(!list.length)return'';
   const m=(bu,c)=>'±'+fmtD(bu*c/100,0);
-  return`<div id="db-sens" style="margin-top:16px"><div class="ct" style="font-size:13px">If the market moves</div>
-    <div class="cs" style="margin-bottom:6px">Change in Net Profit, up or down, on bushels you haven't priced yet</div>
+  return`<div id="db-sens" style="font-size:13px"><div class="ct">If the market moves</div>
+    <div class="cs" style="margin-bottom:6px">Change in ${S.activeYear} profit, up or down, on bushels you haven't priced yet</div>
     <div class="table-scroll"><table>
-      <thead><tr><th>Crop</th><th class="tr">Unpriced bu</th><th class="tr">1¢ move</th><th class="tr">10¢ move</th></tr></thead>
-      <tbody>${list.map(([l,bu])=>`<tr><td><strong>${l}</strong></td><td class="tr">${fmt(bu,0)}</td><td class="tr" style="font-weight:700">${m(bu,1)}</td><td class="tr">${m(bu,10)}</td></tr>`).join('')}</tbody>
+      <thead><tr><th>Crop</th><th class="tr">1¢ move</th><th class="tr">10¢ move</th></tr></thead>
+      <tbody>${list.map(([l,bu])=>`<tr><td style="white-space:nowrap"><strong>${l}</strong><div class="cs">${fmt(bu,0)} bu</div></td><td class="tr" style="font-weight:700">${m(bu,1)}</td><td class="tr">${m(bu,10)}</td></tr>`).join('')}</tbody>
     </table></div></div>`;
 }
 
@@ -2070,54 +2204,56 @@ function cropSnapshot(crops){
   const fullCPA=cost/ac;
   const cashCPA=cashCostPA(fullCPA,fields);
   const market=bu>0?fields.reduce((a,f)=>a+(+f.acres)*fYield(f)*getPrice(f.crop),0)/bu:0;
-  let sold=0,soldRev=0;
-  crops.forEach(c=>{const s=contractStats(c);sold+=s.bu;soldRev+=s.rev;});
+  let sold=0,soldRev=0,unsold=0;
+  // Open bushels are added up type by type, so one oversold type can't hide another's open bushels
+  crops.forEach(c=>{const s=contractStats(c);sold+=s.bu;soldRev+=s.rev;
+    unsold+=Math.max(0,fields.filter(f=>f.crop===c).reduce((a,f)=>a+(+f.acres)*fYield(f),0)-s.bu);});
   const srcs=fields.map(fYieldSource);
   const yldSrc=srcs.every(s=>s==='actual')?'actual':srcs.some(s=>s!=='aph')?'incl. estimates':'APH';
   return{fields,ac,bu,yld,yldSrc,fullCPA,cashCPA,net:rev-cost,marginPA:(rev-cost)/ac,
     blended:bu>0?rev/bu:0,market,
     fullBE:yld>0?fullCPA/yld:0,cashBE:yld>0?cashCPA/yld:0,
     beYield:bu>0&&rev>0?fullCPA/(rev/bu):0,
-    sold,soldAvg:sold?soldRev/sold:0,pctSold:bu>0?sold/bu*100:0,unsold:Math.max(0,bu-sold)};
+    sold,soldAvg:sold?soldRev/sold:0,pctSold:bu>0?sold/bu*100:0,unsold};
 }
 function cropTargetMargin(crop){const pw=(S.profitWatch||{})[crop];return pw&&pw.marginTarget!==undefined?+pw.marginTarget:0.20;}
 
 function renderAttention(){
   const el=document.getElementById('db-attention'); if(!el) return;
-  const items=[]; // {lvl:'bad'|'warn'|'good'|'info', txt, btn?:[label,onclick]}
-  if(!S.fields.length){
-    items.push({lvl:'info',txt:`No fields set up for ${S.activeYear}.`,btn:['Add fields',"nav('fields',document.querySelector('.ni[onclick*=fields]'))"]});
-  }
-  // 1. Price freshness
+  const items=dbYears().flatMap(y=>atYear(y,()=>attnFor(y)));
+  const rank={bad:0,good:1,warn:2,info:3}; items.sort((a,b)=>rank[a.lvl]-rank[b.lvl]);
+  if(!items.length) items.push({lvl:'good',txt:'✓ Nothing needs attention right now.'});
+  el.innerHTML=`<div class="attn"><div class="attn-title">Needs attention</div>${items.map(i=>`<div class="attn-item ${i.lvl}"><span class="attn-txt">${i.txt}</span>${i.btn?`<button class="btn btn-o btn-s" onclick="${i.btn[1]}">${i.btn[0]}</button>`:''}</div>`).join('')}</div>`;
+}
+// Checks for one crop year → [{lvl:'bad'|'warn'|'good'|'info', txt, btn?:[label,onclick]}]
+function attnFor(y){
+  const items=[], go=(l,js)=>[l,`dbIn('${y}',()=>{${js}})`];
+  if(!S.fields.length) return[{lvl:'info',txt:`No fields set up for ${y}.`,btn:go('Add fields',"bnNav('fields',null)")}];
+  // Fields with no application plan have no real input cost behind them
+  const noPlan=S.fields.filter(f=>!getFieldPlan(f.id).length);
+  if(noPlan.length) items.push({lvl:'warn',txt:`<strong>${y}:</strong> ${noPlan.length} field${noPlan.length>1?'s have':' has'} no application plan, so the profit above isn't using real input costs for ${noPlan.length>1?'them':'it'}.`,btn:go('Open App Plan',"bnNav('appplan',null)")});
   const lf=S.mtm&&S.mtm.lastFetched;
   const ageH=lf?(Date.now()-new Date(lf).getTime())/3600000:Infinity;
-  if(ageH>24){
-    items.push({lvl:'warn',txt:lf?`Market prices are ${ageH>=48?Math.floor(ageH/24)+' days':'over a day'} old — profit numbers may be off.`:'Market prices have never been refreshed — numbers use saved prices.',
-      btn:['🔄 Refresh prices','dbRefreshPrices(this)']});
-  }
-  // 2–4. Per enterprise checks
-  const belowCash=[];
+  if(ageH>24) items.push({lvl:'warn',txt:lf?`<strong>${y}:</strong> market prices are ${ageH>=48?Math.floor(ageH/24)+' days':'over a day'} old.`:`<strong>${y}:</strong> market prices have never been refreshed.`,
+      btn:['🔄 Refresh prices',`{const b=this;dbIn('${y}',()=>dbRefreshPrices(b))}`]});
+  const belowCash=[], atTarget=[];
   ['corn',...SOY_CROPS].forEach(c=>{
     const s=cropSnapshot([c]); if(!s) return;
-    const name=CROP_NAMES[c];
+    const name=`${y} ${CROP_NAMES[c]}`;
     if(s.pctSold>100){
-      items.push({lvl:'bad',txt:`<strong>${name}:</strong> contracted ${Math.round(s.pctSold)}% of expected production — ${fmt(s.sold-s.bu,0)} bu more than you expect to grow.`,btn:['Review contracts',`goMarketing('${c==='corn'?'corn':'soy'}')`]});
+      items.push({lvl:'bad',txt:`<strong>${name}:</strong> sold ${fmt(s.sold-s.bu,0)} bu more than ${fYieldSource(s.fields[0])==='actual'?'you harvested':'you expect to grow'} (${Math.round(s.pctSold)}%).`,btn:go('Review contracts',`goMarketing('${c==='corn'?'corn':'soy'}')`)});
       return;
     }
     if(s.unsold<1||!(s.market>0)) return;
     const tgt=s.fullBE+cropTargetMargin(c);
     if(s.market>=tgt){
-      items.push({lvl:'good',txt:`<strong>${name}:</strong> market ${fmtD(s.market,2)} has reached your target ${fmtD(tgt,2)} (break-even + ${fmtD(cropTargetMargin(c),2)}). ${fmt(s.unsold,0)} bu still open.`,btn:['💡 Check a sale',`goSaleDecision('${c}')`]});
-    } else if(s.market<s.cashBE){
-      belowCash.push(`<strong>${name}</strong> ${fmtD(s.market,2)} vs ${fmtD(s.cashBE,2)}`);
-    }
+      atTarget.push([c,`${CROP_NAMES[c]} ${fmtD(s.market,2)} vs ${fmtD(tgt,2)} (${fmt(s.unsold,0)} bu open)`]);
+    } else if(s.market<s.cashBE) belowCash.push(`${CROP_NAMES[c]} ${fmtD(s.market,2)} vs ${fmtD(s.cashBE,2)}`);
   });
-  // One combined line so several enterprises don't flood the box
-  if(belowCash.length){
-    items.push({lvl:'warn',txt:`Market is below your <strong>cash</strong> break-even — selling now loses money even before depreciation: ${belowCash.join(' · ')}`,btn:['See price targets',"goMarketing('profitwatch')"]});
-  }
-  if(!items.length) items.push({lvl:'good',txt:'✓ Nothing needs attention right now.'});
-  el.innerHTML=`<div class="attn"><div class="attn-title">⚡ Needs attention</div>${items.map(i=>`<div class="attn-item ${i.lvl}"><span class="attn-txt">${i.txt}</span>${i.btn?`<button class="btn btn-o btn-s" onclick="${i.btn[1]}">${i.btn[0]}</button>`:''}</div>`).join('')}</div>`;
+  // One line per crop year, so several crops don't flood the box
+  if(atTarget.length) items.push({lvl:'good',txt:`<strong>${y}:</strong> market has reached your target: ${atTarget.map(x=>x[1]).join(' · ')}`,btn:go('💡 Check a sale',`goSaleDecision('${atTarget[0][0]}')`)});
+  if(belowCash.length) items.push({lvl:'warn',txt:`<strong>${y}:</strong> market is below your cash break-even: ${belowCash.join(' · ')}`,btn:go('See price targets',"goMarketing('profitwatch')")});
+  return items;
 }
 async function dbRefreshPrices(btn){
   if(btn){btn.disabled=true;btn.textContent='⏳ Updating…';}
@@ -2805,87 +2941,6 @@ function executeBroadcast(){
   purReprice();save();closeModal();alert(`Added to ${checked.length} field(s).`);renderAppPlan();
 }
 
-/* ══════════ BUDGETS ══════════ */
-let activeBudget=null;
-function renderBudgets(){
-  if(!activeBudget&&S.budgets.length)activeBudget=S.budgets[0].id;
-  document.getElementById('budget-tabs').innerHTML=S.budgets.map(b=>`<div class="tab ${b.id===activeBudget?'active':''}" onclick="switchBudget('${b.id}')">${b.name}</div>`).join('');
-  renderBudgetBody();
-}
-function switchBudget(id){activeBudget=id;renderBudgets();}
-function renderBudgetBody(){
-  const b=S.budgets.find(x=>x.id===activeBudget);if(!b){document.getElementById('budget-body').innerHTML='';return;}
-  const price=getPrice(b.cropType);
-  const budgetCost=b.lineItems.reduce((a,l)=>a+(+l.perAcre),0);
-  // real cost from app plans for this enterprise
-  const ent=S.fields.filter(f=>f.crop===b.cropType);
-  const realCost=ent.length>0&&ent.every(f=>getFieldPlan(f.id).length>0)?
-    ent.reduce((a,f)=>a+(+f.acres)*getFieldCostPerAcre(f),0)/ent.reduce((a,f)=>a+(+f.acres),0):null;
-  const dispCost=realCost!==null?realCost:budgetCost;
-  const rev=+b.aph*price;const margin=rev-dispCost;
-  const cats=[...new Set(b.lineItems.map(l=>l.category))];
-  let rows='';
-  cats.forEach(cat=>{
-    const items=b.lineItems.filter(l=>l.category===cat);
-    const cTot=items.reduce((a,l)=>a+(+l.perAcre),0);
-    rows+=`<tr style="background:var(--g50)"><td colspan="3" style="font-weight:600;font-size:11px;color:var(--g400);padding:7px 9px">${cat}</td></tr>`;
-    items.forEach(li=>{
-      rows+=`<tr><td style="padding-left:18px"><span class="ie" onclick="editLI('${b.id}',${li.id},'label','${li.label.replace(/'/g,"&#39;")}')">${li.label}</span></td>
-        <td class="tr"><span class="ie" onclick="editLI('${b.id}',${li.id},'perAcre',${li.perAcre},this)">${fmtD(li.perAcre,2)}</span></td>
-        <td class="tr">${fmtD(+li.perAcre*+b.totalAcres,0)}</td>
-        <td class="tc"><button class="btn btn-r btn-s" onclick="deleteLI('${b.id}',${li.id})">✕</button></td></tr>`;
-    });
-    rows+=`<tr style="background:var(--g50)"><td style="padding-left:18px;font-size:11px;color:var(--g400)">Subtotal</td><td class="tr" style="font-weight:600">${fmtD(cTot,0)}</td><td class="tr">${fmtD(cTot*+b.totalAcres,0)}</td><td></td></tr>`;
-  });
-  document.getElementById('budget-body').innerHTML=`
-    <div class="mg">
-      <div class="mc"><div class="ml">APH Yield</div><div class="mv"><span class="ie" onclick="editBM('${b.id}','aph',${b.aph},this)">${b.aph}</span></div><div class="ms">bu/acre</div></div>
-      <div class="mc amber"><div class="ml">Budget Cost/Ac</div><div class="mv">${fmtD(budgetCost,0)}</div><div class="ms">line items only</div></div>
-      ${realCost!==null?`<div class="mc green"><div class="ml">Real Cost/Ac</div><div class="mv">${fmtD(realCost,0)}</div><div class="ms">from app plan</div></div>`:'<div class="mc"><div class="ml">Real Cost/Ac</div><div class="mv" style="font-size:14px;color:var(--g400)">No plan data</div><div class="ms">add app plans</div></div>'}
-      <div class="mc ${margin>=0?'green':'red'}"><div class="ml">Margin/Ac</div><div class="mv">${margin>=0?'+':''}${fmtD(margin,0)}</div>
-        <div class="ms">at <span class="ie" onclick="editBudgetPrice('${b.cropType}',this)">${fmtD(price,2)}</span>/bu</div></div>
-    </div>
-    <div class="card"><div class="ch"><div><div class="ct">${b.name} — Budget Line Items</div>
-      <div class="cs"><span class="ie" onclick="editBM('${b.id}','totalAcres',${b.totalAcres},this)">${fmt(b.totalAcres,1)} acres</span></div></div>
-      <select class="fi btn-s" onchange="addLIQuick('${b.id}',this.value)" style="width:auto"><option value="">+ Add line item...</option><option value="Inputs">Inputs</option><option value="Operating">Operating</option></select>
-    </div>
-    <table><thead><tr><th>Line Item</th><th class="tr">$/Acre</th><th class="tr">Total</th><th></th></tr></thead>
-    <tbody>${rows}</tbody>
-    <tfoot><tr class="tot"><td>Grand Total (budget)</td><td class="tr">${fmtD(budgetCost,0)}</td><td class="tr">${fmtD(budgetCost*+b.totalAcres,0)}</td><td></td></tr></tfoot></table></div>`;
-}
-function editLI(bid,iid,f,cv,triggerEl){iePop(triggerEl||event.target,`Edit ${f}`,cv,(nv)=>{const b=S.budgets.find(x=>x.id===bid);const i=b.lineItems.find(x=>x.id===iid);i[f]=f==='perAcre'?parseFloat(nv)||0:nv;save();renderBudgets();},f==='perAcre'?'number':'text');}
-function deleteLI(bid,iid){if(!confirm('Remove?'))return;const b=S.budgets.find(x=>x.id===bid);b.lineItems=b.lineItems.filter(x=>x.id!==iid);save();renderBudgets();}
-function editBM(bid,f,cv,triggerEl){iePop(triggerEl||event.target,`Edit ${f}`,cv,(nv)=>{const b=S.budgets.find(x=>x.id===bid);b[f]=['aph','totalAcres'].includes(f)?parseFloat(nv)||0:nv;save();renderBudgets();},['aph','totalAcres'].includes(f)?'number':'text');}
-function editBudgetPrice(cropType,triggerEl){
-  const fieldMap={corn:'cornPrice','soy-commercial':'soyCommercialPrice','soy-nongmo':'nongmoFutures','soy-renwick':'renwickPrice'};
-  const f=fieldMap[cropType];if(!f)return;
-  iePop(triggerEl||event.target,'Edit price ($/bu)',S.settings[f],(nv)=>{S.settings[f]=parseFloat(nv)||0;save();renderBudgets();},'number');
-}
-function addLIQuick(bid,cat){
-  if(!cat)return;
-  openModal(`<div class="fr fr2"><div class="fg"><label class="fl">Label</label><input class="fi" id="li-label" style="width:100%"></div><div class="fg"><label class="fl">$/Acre</label><input class="fi" id="li-cost" type="number" style="width:100%"></div></div>
-    <div style="font-size:12px;color:var(--g400)">Category: ${cat}</div>
-    <button class="btn btn-p" style="margin-top:12px" onclick="saveLI('${bid}','${cat}')">Add</button>`,'Add Line Item');
-}
-function saveLI(bid,cat){
-  const label=document.getElementById('li-label').value.trim();const perAcre=parseFloat(document.getElementById('li-cost').value)||0;
-  if(!label){alert('Enter label.');return;}
-  const b=S.budgets.find(x=>x.id===bid);b.lineItems.push({id:nid(b.lineItems),category:cat,label,perAcre});
-  save();closeModal();renderBudgets();
-}
-function openAddBudgetModal(){
-  openModal(`<div class="fr fr2"><div class="fg"><label class="fl">Budget Name</label><input class="fi" id="nb-name" style="width:100%"></div>
-    <div class="fg"><label class="fl">Crop Type</label><select class="fi" id="nb-crop" style="width:100%"><option value="corn">Corn</option><option value="soy-commercial">SB Commercial</option><option value="soy-nongmo">SB Non-GMO</option><option value="soy-renwick">SB Renwick</option></select></div></div>
-    <div class="fr fr2"><div class="fg"><label class="fl">Acres</label><input class="fi" id="nb-acres" type="number" style="width:100%"></div><div class="fg"><label class="fl">APH</label><input class="fi" id="nb-aph" type="number" style="width:100%"></div></div>
-    <button class="btn btn-p" style="margin-top:10px" onclick="saveNewBudget()">Create</button>`,'New Budget');
-}
-function saveNewBudget(){
-  const name=document.getElementById('nb-name').value.trim();if(!name){alert('Enter name.');return;}
-  const id='b_'+Date.now();
-  S.budgets.push({id,name,cropType:document.getElementById('nb-crop').value,totalAcres:parseFloat(document.getElementById('nb-acres').value)||0,aph:parseFloat(document.getElementById('nb-aph').value)||0,lineItems:[]});
-  activeBudget=id;save();closeModal();renderBudgets();
-}
-
 /* ══════════ FIELDS ══════════ */
 function renderFields(filter){
   filter=filter||document.getElementById('field-filter')?.value||'all';
@@ -2938,7 +2993,7 @@ function renderFields(filter){
     <td></td><td class="tr">${fmtD(fAc?tFull/fAc:0,2)}</td>
     <td class="tr">${fmtD(fAc?tRev/fAc:0,2)}</td><td></td>
     <td class="tr" style="color:${tNet>=0?'var(--gm)':'#dc2626'}">${tNet>=0?'+':''}${fmtD(fAc?tNet/fAc:0,2)}</td><td></td></tr>`;
-  document.getElementById('fields-table').innerHTML=`<div class="ch"><div class="ct">All Fields</div><div class="cs">● inputs from app plan · ○ budget estimate · full cost = inputs + rent + OH + debt · 🧪 open app plan<br>Yield used in all profit math: <strong>✓ actual</strong> once harvest is marked done → your <strong>est.</strong> → APH · click Est. Yield to change it</div></div>
+  document.getElementById('fields-table').innerHTML=`<div class="ch"><div class="ct">All Fields</div><div class="cs">● inputs from app plan · ○ no app plan, old budget estimate · full cost = inputs + rent + overhead + machinery · 🧪 open app plan<br>Yield used in all profit math: <strong>✓ actual</strong> once harvest is marked done → your <strong>est.</strong> → APH · click Est. Yield to change it</div></div>
     <table><thead><tr><th>Field</th><th class="tr">Acres</th><th>Enterprise</th><th class="tr">Rent/Ac</th><th class="tr">APH</th><th class="tr">Est. Yield</th><th class="tr">Yield Used</th><th class="tr">Inputs/Ac</th><th class="tr">Full Cost/Ac</th><th class="tr">Rev/Ac</th><th class="tr">Full B/E</th><th class="tr">Full Margin/Ac</th><th></th></tr></thead>
     <tbody>${rows}</tbody></table>`;
 }
@@ -3668,10 +3723,11 @@ function prefillMciCorn(){
   const cornAc=cornFields.reduce((a,f)=>a+(+f.acres),0)||farmAcres();
   const sold=contractStats('corn').bu;
   document.getElementById('mci-crop').value='corn';
-  document.getElementById('mci-cov').value=S.settings.ciCornCov||0.85;
-  document.getElementById('mci-aph').value=S.settings.ciCornAph||229;
-  document.getElementById('mci-spring').value=(S.settings.ciCornSpring||S.settings.cornPrice||4.62).toFixed(2);
-  document.getElementById('mci-fall').value=(S.settings.cornPrice||4.48).toFixed(2);
+  const ins=insFor('corn');
+  document.getElementById('mci-cov').value=ins.cov.toFixed(2);
+  document.getElementById('mci-aph').value=ins.aph.toFixed(1);
+  document.getElementById('mci-spring').value=ins.spring.toFixed(2);
+  document.getElementById('mci-fall').value=ins.harvest.toFixed(2);
   document.getElementById('mci-acres').value=cornAc.toFixed(1);
   document.getElementById('mci-sold').value=sold;
   calcMktCropIns();
@@ -3682,10 +3738,11 @@ function prefillMciSoy(){
   const soyAc=soyFields.reduce((a,f)=>a+(+f.acres),0)||700;
   const sold=contractStatsSoyAll().bu;
   document.getElementById('mci-crop').value='soy';
-  document.getElementById('mci-cov').value=S.settings.ciSoyCov||0.80;
-  document.getElementById('mci-aph').value=S.settings.ciSoyAph||66.5;
-  document.getElementById('mci-spring').value=(S.settings.ciSoySpring||S.settings.soyCommercialPrice||10.73).toFixed(2);
-  document.getElementById('mci-fall').value=(S.settings.soyCommercialPrice||10.50).toFixed(2);
+  const ins=insFor('soy');
+  document.getElementById('mci-cov').value=ins.cov.toFixed(2);
+  document.getElementById('mci-aph').value=ins.aph.toFixed(1);
+  document.getElementById('mci-spring').value=ins.spring.toFixed(2);
+  document.getElementById('mci-fall').value=ins.harvest.toFixed(2);
   document.getElementById('mci-acres').value=soyAc.toFixed(1);
   document.getElementById('mci-sold').value=sold;
   calcMktCropIns();
@@ -3735,29 +3792,26 @@ function renderMciEnterpriseTable(){
   const ohPA=getOverheadPerAcre();
   const dsPA=getDebtServicePerAcre();
   const enterprises=[
-    {crop:'corn',label:'Corn',cov:S.settings.ciCornCov||0.85,springPrice:S.settings.ciCornSpring||S.settings.cornPrice||4.62},
-    {crop:'soy-commercial',label:'SB Commercial',cov:S.settings.ciSoyCov||0.80,springPrice:S.settings.ciSoySpring||S.settings.soyCommercialPrice||10.73},
-    {crop:'soy-nongmo',label:'SB Non-GMO',cov:S.settings.ciSoyCov||0.80,springPrice:S.settings.ciSoySpring||(+S.settings.nongmoFutures||10.73)+(+S.settings.nongmoPremium||0)},
-    {crop:'soy-renwick',label:'SB Renwick',cov:S.settings.ciSoyCov||0.80,springPrice:S.settings.ciSoySpring||S.settings.renwickPrice||11.13},
+    {crop:'corn',label:'Corn',ins:insFor('corn')},
+    ...SOY_CROPS.map(c=>({crop:c,label:CROP_NAMES[c],ins:insFor('soy')})),
   ];
   let rows='';
   enterprises.forEach(e=>{
     const fields=S.fields.filter(f=>f.crop===e.crop);
     if(!fields.length)return;
     const ac=fields.reduce((a,f)=>a+(+f.acres),0);
-    const wAph=fields.reduce((a,f)=>a+(fYield(f)*(+f.acres)),0)/ac;
-    const buGuaranteePA=wAph*e.cov;
+    const wAph=e.ins.aph;
+    const buGuaranteePA=wAph*e.ins.cov;
     const totalProd=wAph*ac;
     const safeTotal=buGuaranteePA*ac;   // safe to sell UP TO the insured amount
     const safePct=(totalProd>0?safeTotal/totalProd*100:0).toFixed(0);
-    const sold=e.crop==='corn'?contractStats('corn').bu:contractStatsSoyAll().bu;
-    const soldThisEnt=e.crop==='corn'?sold:0;
+    const soldThisEnt=contractStats(e.crop).bu;
     const remaining=Math.max(0,safeTotal-soldThisEnt);
     rows+=`<tr>
       <td style="font-weight:500">${e.label}</td>
       <td class="tr">${fmt(ac,1)}</td>
       <td class="tr">${wAph.toFixed(1)}</td>
-      <td class="tr">${(e.cov*100).toFixed(0)}%</td>
+      <td class="tr">${(e.ins.cov*100).toFixed(0)}%</td>
       <td class="tr">${buGuaranteePA.toFixed(1)} bu/ac</td>
       <td class="tr" style="font-weight:600;color:var(--gm)">${fmt(safeTotal,0)} bu (${safePct}%)</td>
       <td class="tr" style="font-weight:600;color:${remaining>0?'var(--gm)':'#d97706'}">${fmt(remaining,0)} bu</td>
@@ -3768,7 +3822,7 @@ function renderMciEnterpriseTable(){
       <th>Enterprise</th><th class="tr">Acres</th><th class="tr">APH</th><th class="tr">Coverage</th>
       <th class="tr">Bu Guarantee/Ac</th><th class="tr">Total Safe to Sell</th><th class="tr">Remaining Capacity</th>
     </tr></thead><tbody>${rows||'<tr><td colspan="7" style="text-align:center;color:var(--g400);padding:12px">No fields found</td></tr>'}</tbody></table>
-    <div style="font-size:11px;color:var(--g400);margin-top:6px">Safe to sell = insured bushels (APH × coverage %) · insurance backs revenue shortfall if yield falls short · corn=85% RP · soybeans=80% RP</div>`;
+    <div style="font-size:11px;color:var(--g400);margin-top:6px">Safe to sell = insured bushels (APH × coverage %) · insurance backs revenue shortfall if yield falls short</div>`;
 }
 function showMktTab(tab,el){
   activeMktTab=tab;
@@ -5872,12 +5926,12 @@ function renderSettingsPage(){
   document.getElementById('st-renwick-premium').value=getRenwickPremium();
   document.getElementById('st-renwick').value=S.settings.renwickPrice;
   document.getElementById('st-acres').value=S.settings.totalAcres;
-  document.getElementById('ci-st-corn-aph').value=S.settings.ciCornAph||229;
-  document.getElementById('ci-st-corn-cov').value=S.settings.ciCornCov||0.85;
-  document.getElementById('ci-st-corn-spring').value=S.settings.ciCornSpring||4.62;
-  document.getElementById('ci-st-soy-aph').value=S.settings.ciSoyAph||66.5;
-  document.getElementById('ci-st-soy-cov').value=S.settings.ciSoyCov||0.80;
-  document.getElementById('ci-st-soy-spring').value=S.settings.ciSoySpring||10.73;
+  {const i=insFor('corn'),g=k=>document.getElementById('ci-st-corn-'+k);
+   g('aph').value=S.settings.ciCornAph||'';g('aph').placeholder=i.aph.toFixed(1)+' (fields)';g('cov').value=i.cov.toFixed(2);
+   g('spring').value=S.settings.ciCornSpring||'';g('harvest').value=S.settings.ciCornHarvest||'';g('spring').placeholder=g('harvest').placeholder='not set yet';}
+  {const i=insFor('soy'),g=k=>document.getElementById('ci-st-soy-'+k);
+   g('aph').value=S.settings.ciSoyAph||'';g('aph').placeholder=i.aph.toFixed(1)+' (fields)';g('cov').value=i.cov.toFixed(2);
+   g('spring').value=S.settings.ciSoySpring||'';g('harvest').value=S.settings.ciSoyHarvest||'';g('spring').placeholder=g('harvest').placeholder='not set yet';}
   renderGLList();renderCatList();
 }
 function saveSettings(){
@@ -5890,12 +5944,10 @@ function saveSettings(){
   {const v=parseFloat(document.getElementById('st-renwick-premium').value);S.settings.renwickPremium=v>=0?v:0.70;}
   S.settings.renwickPrice=parseFloat(document.getElementById('st-renwick').value)||0;
   S.settings.totalAcres=parseFloat(document.getElementById('st-acres').value)||farmAcres();
-  S.settings.ciCornAph=parseFloat(document.getElementById('ci-st-corn-aph').value)||229;
   S.settings.ciCornCov=parseFloat(document.getElementById('ci-st-corn-cov').value)||0.85;
-  S.settings.ciCornSpring=parseFloat(document.getElementById('ci-st-corn-spring').value)||4.62;
-  S.settings.ciSoyAph=parseFloat(document.getElementById('ci-st-soy-aph').value)||66.5;
+  ['Aph','Spring','Harvest'].forEach(k=>{const v=parseFloat(document.getElementById('ci-st-corn-'+k.toLowerCase()).value);if(v>0)S.settings['ciCorn'+k]=v;else delete S.settings['ciCorn'+k];});
   S.settings.ciSoyCov=parseFloat(document.getElementById('ci-st-soy-cov').value)||0.80;
-  S.settings.ciSoySpring=parseFloat(document.getElementById('ci-st-soy-spring').value)||10.73;
+  ['Aph','Spring','Harvest'].forEach(k=>{const v=parseFloat(document.getElementById('ci-st-soy-'+k.toLowerCase()).value);if(v>0)S.settings['ciSoy'+k]=v;else delete S.settings['ciSoy'+k];});
   save();document.getElementById('sb-name').textContent=S.settings.farmName;
   setYearBadge();
   alert('Settings saved.');
@@ -6201,7 +6253,6 @@ function renderInputsPage(){
   const pos=page.dataset.view===view?[...cont.querySelectorAll('.table-scroll')].map(t=>[t.scrollTop,t.scrollLeft]):[];
   page.dataset.view=view;
   const tabs=[['registry','Registry'],['compare','Compare products'],['programs','Programs'],['scenarios','Compare scenarios'],['buy','Buy list'],['purchases','Purchases'],['summary','Purchase Summary'],['inventory','Inventory']];
-  if((S.inputPlans||[]).length||cur==='plans') tabs.push(['plans','Old plan builder']);
   tbr.innerHTML=tabs.map(([k,l])=>`<button class="btn ${cur===k?'btn-p':'btn-o'}" onclick="window._inputsTab='${k}';renderInputsPage()">${l}</button>`).join('')
     +`<button class="btn btn-o" title="${cpt?'Bigger text and more room between rows':'Small text and tight rows, like a spreadsheet'}" onclick="inSetCompact(${!cpt})">${cpt?'🔍 Larger rows':'☰ Compact rows'}</button>`;
   if(cur==='registry') renderInputsRegistry(cont);
@@ -6210,7 +6261,6 @@ function renderInputsPage(){
   else if(cur==='scenarios') renderInputsScenarios(cont);
   else if(cur==='buy') renderInputsBuy(cont);
   else if(cur==='purchases') renderInputsPurchases(cont);
-  else if(cur==='plans') renderInputsPlans(cont);
   else if(cur==='summary') renderInputsSummary(cont);
   else if(cur==='inventory') renderInputsInventory(cont);
   const ts=cont.querySelectorAll('.table-scroll'); pos.forEach(([y,x],i)=>{if(ts[i]){ts[i].scrollTop=y;ts[i].scrollLeft=x;}});
@@ -7390,209 +7440,6 @@ function saveNewApp(){
     }
   }
   purReprice();save();closeModal();renderAppPlan();
-}
-
-/* ────────────────────────────────────────────────────
-   PLAN BUILDER
-──────────────────────────────────────────────────── */
-function renderInputsPlans(cont){
-  if(!S.inputPlans) S.inputPlans=[];
-  const plans=S.inputPlans;
-  const curId=window._curInputPlan||'';
-  const plan=plans.find(p=>p.id===curId);
-
-  let planSel=`<select class="fi" id="ip-plan-sel" onchange="window._curInputPlan=this.value;renderInputsPage()" style="width:220px">
-    <option value="">— Select a plan —</option>`;
-  plans.forEach(p=>{planSel+=`<option value="${p.id}" ${curId===p.id?'selected':''}>${p.name}</option>`;});
-  planSel+='</select>';
-
-  cont.innerHTML=`
-    <div class="card">
-      <div class="ch">
-        <div><div class="ct">Input plan builder</div><div class="cs">Build packages by application pass — compare side-by-side</div></div>
-        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-          ${planSel}
-          <button class="btn btn-p" onclick="ipCreatePlan()">+ New plan</button>
-          ${curId?`<button class="btn btn-r btn-s" onclick="ipDeletePlan('${curId}')">Delete</button>`:''}
-        </div>
-      </div>
-      <div id="ip-builder-body">${plan?renderIPBuilder(plan):'<div style="color:var(--g400);text-align:center;padding:24px">Create a plan or select one above to start building.</div>'}</div>
-    </div>
-    ${plans.length>=2?renderIPComparison():''} `;
-}
-
-function renderIPBuilder(plan){
-  const passes=[...new Set((plan.items||[]).map(i=>i.pass||'General'))];
-  if(!passes.length) passes.push('General');
-  const acres=plan.acres||S.settings?.totalAcres||farmAcres();
-  let totalCPA=0;
-  let passHTML='';
-
-  passes.forEach(pass=>{
-    const items=(plan.items||[]).filter(i=>(i.pass||'General')===pass);
-    let passTotal=0;
-    let rows='';
-    items.forEach(li=>{
-      const cpa=(li.rate||0)*(li.price||0)/(li.purchUnit||128);
-      passTotal+=cpa; totalCPA+=cpa;
-      rows+=`<tr>
-        <td><span class="ie" onclick="ipEditCell('${plan.id}','${li.id}','product',this)">${li.product||'—'}</span></td>
-        <td><span class="ie" onclick="ipEditCell('${plan.id}','${li.id}','vendor',this)">${li.vendor||'—'}</span></td>
-        <td class="tr"><span class="ie" onclick="ipEditCell('${plan.id}','${li.id}','rate',this,'number')">${li.rate||0}</span> ${li.unit||'OZ'}/ac</td>
-        <td class="tr"><span class="ie" onclick="ipEditCell('${plan.id}','${li.id}','price',this,'number')">$${(li.price||0).toFixed(2)}</span></td>
-        <td class="tr" style="font-weight:600;color:var(--gm)">$${cpa.toFixed(2)}/ac</td>
-        <td style="font-size:11px;color:var(--g400)">${li.ai||'—'}</td>
-        <td><button class="btn btn-r btn-s" onclick="ipDeleteLine('${plan.id}','${li.id}')">✕</button></td>
-      </tr>`;
-    });
-    passHTML+=`<div style="margin-bottom:14px">
-      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--g400);margin-bottom:5px;display:flex;justify-content:space-between">
-        <span>${pass}</span><span style="color:var(--gm)">$${passTotal.toFixed(2)}/ac</span>
-      </div>
-      <table><thead><tr><th>Product</th><th>Vendor</th><th style="text-align:right">Rate</th><th style="text-align:right">$/unit</th><th style="text-align:right">$/ac</th><th>A.I.</th><th></th></tr></thead>
-      <tbody>${rows||`<tr><td colspan="7" style="color:var(--g400);text-align:center;padding:8px">No items in this pass yet</td></tr>`}</tbody></table>
-      <button class="btn btn-o btn-s" style="margin-top:5px" onclick="ipAddLine('${plan.id}','${pass}')">+ Add to ${pass}</button>
-    </div>`;
-  });
-
-  return `<div style="display:flex;align-items:center;gap:14px;margin-bottom:14px;flex-wrap:wrap">
-    <div><label class="fl">Plan name</label><input class="fi" value="${plan.name}" onchange="ipUpdateName('${plan.id}',this.value)" style="width:220px"></div>
-    <div><label class="fl">Acres</label><input class="fi" type="number" value="${acres}" onchange="ipUpdateAcres('${plan.id}',this.value)" style="width:90px"></div>
-    <div class="mc" style="margin:0;min-width:130px"><div class="ml">Cost/ac</div><div class="mv green">$${totalCPA.toFixed(2)}</div></div>
-    <div class="mc" style="margin:0;min-width:130px"><div class="ml">${Math.round(acres)} ac total</div><div class="mv">$${(totalCPA*acres).toLocaleString('en-US',{maximumFractionDigits:0})}</div></div>
-  </div>
-  ${passHTML}
-  <button class="btn btn-o" onclick="ipNewPass('${plan.id}')">+ Add new pass</button>`;
-}
-
-function renderIPComparison(){
-  const plans=S.inputPlans||[];
-  if(plans.length<2) return '';
-  const pA=plans[0], pB=plans[1];
-  const calc=p=>{ let t=0; (p.items||[]).forEach(li=>{t+=(li.rate||0)*(li.price||0)/(li.purchUnit||128);}); return t; };
-  const tA=calc(pA), tB=calc(pB);
-  const diff=tA-tB;
-  const acres=Math.max(pA.acres||farmAcres(),pB.acres||farmAcres());
-  const allProds=[...new Set([...(pA.items||[]).map(i=>i.product),...(pB.items||[]).map(i=>i.product)])];
-  let rows='';
-  allProds.forEach(prod=>{
-    const ia=(pA.items||[]).find(i=>i.product===prod);
-    const ib=(pB.items||[]).find(i=>i.product===prod);
-    const cA=ia?(ia.rate||0)*(ia.price||0)/(ia.purchUnit||128):null;
-    const cB=ib?(ib.rate||0)*(ib.price||0)/(ib.purchUnit||128):null;
-    const d=cA!==null&&cB!==null?cA-cB:null;
-    rows+=`<tr>
-      <td>${prod}</td>
-      <td class="tr">${cA!==null?'$'+cA.toFixed(2)+'/ac':'—'}</td>
-      <td class="tr">${cB!==null?'$'+cB.toFixed(2)+'/ac':'—'}</td>
-      <td class="tr" style="color:${d!==null?(d>0?'var(--ad)':'var(--gm)'):'inherit'}">${d!==null?(d>=0?'+':'')+'$'+d.toFixed(2):'—'}</td>
-    </tr>`;
-  });
-  return `<div class="card" style="margin-top:0">
-    <div class="ch"><div class="ct">Side-by-side: ${pA.name} vs ${pB.name}</div></div>
-    <div class="mg" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px">
-      <div class="mc"><div class="ml">${pA.name}</div><div class="mv">$${tA.toFixed(2)}/ac</div><div class="ms">$${(tA*acres).toLocaleString('en-US',{maximumFractionDigits:0})} total</div></div>
-      <div class="mc"><div class="ml">${pB.name}</div><div class="mv">$${tB.toFixed(2)}/ac</div><div class="ms">$${(tB*acres).toLocaleString('en-US',{maximumFractionDigits:0})} total</div></div>
-      <div class="mc ${diff!==0?(diff>0?'amber':'green'):''}">
-        <div class="ml">Difference</div>
-        <div class="mv">${diff>=0?'+':''}$${diff.toFixed(2)}/ac</div>
-        <div class="ms">${Math.abs(diff)>0?(diff>0?pB.name+' cheaper':pA.name+' cheaper')+' by $'+Math.abs(diff*acres).toLocaleString('en-US',{maximumFractionDigits:0}):'Same cost'}</div>
-      </div>
-    </div>
-    <div class="table-scroll"><table>
-      <thead><tr><th>Product</th><th style="text-align:right">${pA.name}</th><th style="text-align:right">${pB.name}</th><th style="text-align:right">Diff/ac</th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table></div>
-  </div>`;
-}
-
-function ipCreatePlan(){
-  if(!S.inputPlans) S.inputPlans=[];
-  const name=prompt('Plan name (e.g. "Corn Pre-Emerge — Option A"):');
-  if(!name) return;
-  const id='ip'+Date.now();
-  S.inputPlans.push({id,name,acres:S.settings?.totalAcres||farmAcres(),items:[]});
-  window._curInputPlan=id; save(); renderInputsPage();
-}
-function ipDeletePlan(id){
-  if(!confirm('Delete this plan?')) return;
-  S.inputPlans=(S.inputPlans||[]).filter(p=>p.id!==id);
-  window._curInputPlan=''; save(); renderInputsPage();
-}
-function ipUpdateName(id,val){ const p=(S.inputPlans||[]).find(x=>x.id===id); if(p){p.name=val;save();} }
-function ipUpdateAcres(id,val){ const p=(S.inputPlans||[]).find(x=>x.id===id); if(p){p.acres=parseFloat(val)||farmAcres();save();renderInputsPage();} }
-function ipNewPass(planId){
-  const name=prompt('Pass name (e.g. "Post-Emerge Pass"):'); if(!name) return;
-  ipAddLine(planId,name);
-}
-function ipAddLine(planId,pass){
-  const plan=(S.inputPlans||[]).find(p=>p.id===planId); if(!plan) return;
-  if(!plan.items) plan.items=[];
-  const regProds=(S.products||[]);
-  const prodNames=[...new Set(regProds.map(p=>p.name))].sort();
-
-  openModal(`<div class="fr fr2">
-    <div class="fg"><label class="fl">Product</label>
-      <input class="fi" id="ipl-product" list="ipl-prod-list" placeholder="Type or pick from registry" oninput="iplAutofill(this.value)">
-      <datalist id="ipl-prod-list">${prodNames.map(n=>`<option value="${n}">`).join('')}</datalist>
-    </div>
-    <div class="fg"><label class="fl">Vendor</label><input class="fi" id="ipl-vendor" placeholder="Auto-fills if in registry"></div>
-  </div>
-  <div class="fr fr3">
-    <div class="fg"><label class="fl">Rate/ac</label><input class="fi" id="ipl-rate" type="number" step="any" min="0"></div>
-    <div class="fg"><label class="fl">Unit</label><select class="fi" id="ipl-unit"><option>OZ</option><option>GAL</option><option>LB</option><option>TON</option><option>BAG</option><option>SEED</option><option>UNIT</option></select></div>
-    <div class="fg"><label class="fl">Container size</label><input class="fi" id="ipl-purch" type="number" step="any" placeholder="128" title="oz per jug / lbs per bag"></div>
-  </div>
-  <div class="fr fr2">
-    <div class="fg"><label class="fl">$/unit</label><input class="fi" id="ipl-price" type="number" step="any" min="0" placeholder="Auto-fills if in registry"></div>
-    <div class="fg"><label class="fl">Pass</label><input class="fi" id="ipl-pass" value="${pass||''}"></div>
-  </div>
-  <div class="fg"><label class="fl">Active ingredient(s)</label><input class="fi" id="ipl-ai" placeholder="Auto-fills if in registry"></div>
-  <input type="hidden" id="ipl-plan-id" value="${planId}">
-  <button class="btn btn-p" style="margin-top:10px" onclick="ipSaveLine()">Add line</button>`,
-  `Add to ${pass||'Plan'}`);
-}
-function iplAutofill(name){
-  const matched=(S.products||[]).find(p=>p.name===name&&p.selected);
-  if(matched){
-    document.getElementById('ipl-vendor').value=matched.vendor||'';
-    document.getElementById('ipl-price').value=matched.price||'';
-    document.getElementById('ipl-purch').value=matched.purchUnit||128;
-    document.getElementById('ipl-ai').value=matched.ai||'';
-    const u=document.getElementById('ipl-unit');
-    if(u&&matched.unit) u.value=matched.unit.toUpperCase();
-  }
-}
-function ipSaveLine(){
-  const planId=document.getElementById('ipl-plan-id').value;
-  const plan=(S.inputPlans||[]).find(p=>p.id===planId); if(!plan) return;
-  if(!plan.items) plan.items=[];
-  const obj={
-    id:'il'+Date.now(),
-    product:document.getElementById('ipl-product').value.trim(),
-    vendor:document.getElementById('ipl-vendor').value.trim(),
-    rate:parseFloat(document.getElementById('ipl-rate').value)||0,
-    unit:document.getElementById('ipl-unit').value,
-    purchUnit:parseFloat(document.getElementById('ipl-purch').value)||128,
-    price:parseFloat(document.getElementById('ipl-price').value)||0,
-    pass:document.getElementById('ipl-pass').value.trim()||'General',
-    ai:document.getElementById('ipl-ai').value.trim(),
-  };
-  if(!obj.product){alert('Product name is required.');return;}
-  plan.items.push(obj); save(); closeModal(); renderInputsPage();
-}
-function ipEditCell(planId,lineId,field,el,type){
-  const plan=(S.inputPlans||[]).find(p=>p.id===planId); if(!plan) return;
-  const li=(plan.items||[]).find(i=>i.id===lineId); if(!li) return;
-  iePop(el,`Edit ${field}`,li[field]||'',(nv)=>{
-    li[field]=type==='number'?(parseFloat(nv)||0):nv;
-    save(); renderInputsPage();
-  },type||'text');
-}
-function ipDeleteLine(planId,lineId){
-  const plan=(S.inputPlans||[]).find(p=>p.id===planId); if(!plan) return;
-  plan.items=(plan.items||[]).filter(i=>i.id!==lineId);
-  save(); renderInputsPage();
 }
 
 /* ════════════════════════════════════════════════════
@@ -11751,8 +11598,8 @@ function bsGrain(){
     const bu=inn-outB;if(bu<0.5)return;
     const open=(S.contracts||[]).filter(c=>c.crop===crop&&String(c.year)===String(year)&&!c.completed).map(c=>({c,open:Math.max(0,(+c.bu||0)-gContractDelivered(c.id))})).filter(x=>x.open>0);
     const openBu=open.reduce((a,x)=>a+x.open,0),priced=Math.min(bu,openBu);
-    const pPrice=openBu>0?open.reduce((a,x)=>a+x.open*contractFinalPrice(x.c),0)/openBu:0;
-    const mkt=getMtmEffectivePrice(crop)||getPrice(crop)||0;
+    const pPrice=openBu>0?atYear(year,()=>open.reduce((a,x)=>a+x.open*contractFinalPrice(x.c),0))/openBu:0;
+    const mkt=atYear(year,()=>getMtmEffectivePrice(crop)||getPrice(crop)||0); // the grain's own crop year, not whichever year is open
     out.push({crop,year,bu,priced,pPrice,unpriced:bu-priced,mkt,value:priced*pPrice+(bu-priced)*mkt});
   });
   return out.sort((a,b)=>(a.crop+a.year).localeCompare(b.crop+b.year));
@@ -13110,14 +12957,15 @@ function renderWxStrip(){
     return;
   }
   if(!WX.acc&&!WX.accLoading&&!WX.accErr)wxScore(); // learns the local correction for your station
-  const days=wxDays();
+  // A freeze is only news in the growing season; the Weather page still shows them all
+  const days=wxDays().map(d=>{const mo=+String(d.date).slice(5,7);return mo>=4&&mo<=10?d:{...d,flags:d.flags.filter(f=>!/freeze|frost/i.test(f.short))};});
   el.innerHTML=`<div class="card" style="padding:12px 14px">
     <div class="ch" style="margin-bottom:8px"><div class="ct">🌦️ Weather — next 7 days${WX.soil&&WX.soil.now!=null?` <span style="font-weight:400;font-size:12px;color:var(--g700)">· 4" soil now ${Math.round(WX.soil.now)}°F</span>`:''}</div>
       <span style="font-size:12px;color:var(--gm);cursor:pointer;font-weight:600;white-space:nowrap" onclick="bnNav('weather',null)">15-day forecast →</span></div>
     <div class="wx-strip">${days.slice(0,7).map(d=>`
       <div class="wx-sd${d.flags.length?' flag':''}" onclick="bnNav('weather',null)" title="${d.cond.text}${d.flags.length?' — '+d.flags.map(f=>f.long).join('; '):''}">
         <div class="d">${wxDow(d.date)} ${wxMD(d.date)}</div>
-        ${wxIcon(d.cond.icon,d.cond.heavy,34)}
+        ${wxIcon(d.cond.icon,d.cond.heavy,26)}
         <div class="t">${d.hi}° / ${d.lo}°</div>
         <div class="p">${d.pop>=20?'💧 '+d.pop+'%'+(d.precip>=0.01?' · '+d.precip.toFixed(2)+'"':''):''}</div>
         <div class="w">${d.flags.map(f=>f.short).join(' ')}</div>
