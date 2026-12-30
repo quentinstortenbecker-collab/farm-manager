@@ -6532,19 +6532,49 @@ function regPushPlans(pid){
 }
 function regMore(){if(window._regMore==null){try{window._regMore=localStorage.getItem('fpm_reg_more')==='1';}catch(e){window._regMore=false;}} return window._regMore;}
 function regSetMore(on){window._regMore=on;try{localStorage.setItem('fpm_reg_more',on?'1':'0');}catch(e){} renderInputsPage();}
+// The quotes that match the Registry's search box and type filter
+function regMatches(){
+  const q=(window._regSearch||'').toLowerCase(), tf=window._regTypeFilter||'ALL';
+  return (S.products||[]).filter(p=>{
+    const lbl=chemLabel(p.name), acts=lbl?(lbl.actives||[]).map(a=>a.name).join(' '):'';
+    const matchQ=!q||[p.name,p.vendor,p.ai,acts].some(s=>String(s||'').toLowerCase().includes(q));
+    const matchT=tf==='ALL'||(tf==='ALL CHEM'?isChemType(p.type):tf==='OLD CHEM QUOTES'?!!chemQuoteOld(p):p.type===tf);
+    return matchQ&&matchT;
+  });
+}
+// Printable price list: every matching quote, by type, then product, cheapest supplier first
+function regPrintHtml(){
+  const list=regMatches(), plans=stdPlanRates(), by=new Map(), types=new Map();
+  list.forEach(p=>{const n=chemNorm(p.name);by.has(n)?by.get(n).push(p):by.set(n,[p]);});
+  [...by.values()].forEach(g=>{
+    const qs=supSort(g,cpRates(g[0].name,g[0]).unit), t=(g.find(p=>p.selected)||qs[0]).type||'OTHER';
+    types.has(t)?types.get(t).push(qs):types.set(t,[qs]);});
+  const at=t=>{const i=REG_TYPES.indexOf(t);return i<0?999:i;};
+  const body=[...types.keys()].sort((a,b)=>at(a)-at(b)||a.localeCompare(b)).map(t=>`<tbody><tr class="sec"><td colspan="7">${chemEsc(t)}</td></tr></tbody>`+
+    types.get(t).sort((a,b)=>String(a[0].name).localeCompare(String(b[0].name))).map(qs=>`<tbody class="prod">${qs.map((p,i)=>{
+      const n=chemNet(p).net, u='/'+chemEsc(String(p.unit||'GAL').toLowerCase()), age=regPriceAge(p), sr=stdRate(p.name,plans), sc=stdCost(p,sr);
+      return `<tr><td>${i?'':`<b>${chemEsc(p.name)}</b>${sr&&!sc.perAc?` <span class="muted">${cpNum(sr.rate)} ${chemEsc(sr.ru)}/ac</span>`:''}`}</td>
+        <td>${p.selected?'✓ ':''}${chemEsc(p.vendor)||'—'}</td>
+        <td class="tr">${+p.price>0?cpMoney(p.price)+u:'—'}</td><td class="tr"><b>${n>0?cpMoney(n)+u:'no price'}</b></td>
+        <td class="tr">${sc.cpa!=null?cpMoney(sc.cpa):'—'}</td>
+        <td>${+p.container>0?`${+p.container} ${chemEsc(String(p.containerUnit||p.unit||'').toLowerCase())}`:''}</td>
+        <td>${age.date||'no date'}${age.tag?` <span class="muted">${chemEsc(age.tag)}</span>`:''}</td></tr>`;}).join('')}</tbody>`).join('')).join('');
+  const tf=window._regTypeFilter||'ALL', s=(window._regSearch||'').trim(), only=[tf!=='ALL'?tf:'',s?`matching "${s}"`:''].filter(Boolean).join(', ');
+  return `<style>tbody.prod{break-inside:avoid}tbody.prod tr:not(:last-child) td{border-bottom:0}tr.sec{break-after:avoid}thead{display:table-header-group}td,th{white-space:nowrap}td:first-child{white-space:normal}</style>
+    <h1>${chemEsc(S.settings?.farmName||'')} price list, ${chemEsc(S.settings?.year||'')}</h1>
+    <div class="muted">${only?'Only '+chemEsc(only)+' · ':''}${by.size} products, ${list.length} prices · printed ${new Date().toLocaleDateString()}</div>
+    <div class="muted" style="margin-bottom:8px">✓ = the quote checked in the Registry. Net price is after prepay, early-pay and rebates; per-acre and flat rebates aren't included. $/acre uses the rate beside the product name.</div>
+    <table><thead><tr><th>Product</th><th>Supplier</th><th class="tr">List price</th><th class="tr">Net price</th><th class="tr">$/acre</th><th>Container</th><th>Price date</th></tr></thead>${body}</table>`;
+}
+function regPrint(){if(!regMatches().length){alert('No products match, so there is nothing to print.');return;} chemPrintWin(`Price list ${S.settings?.year||''}`,regPrintHtml());}
 function renderInputsRegistry(cont){
   if(!S.products) S.products=[];
   if(!S.chemRebates) S.chemRebates=[];
   const yr=S.settings?.year||'2026';
   const typeColors={'CHEM HERB':'bb','CHEM FUNG':'bg','CHEM INSECT':'ba','GLYPHOSATE':'bp','ADJUVANT':'bx'};
   const cats=['ALL','ALL CHEM','OLD CHEM QUOTES',...REG_TYPES];
-  const q=(window._regSearch||'').toLowerCase(), tf=window._regTypeFilter||'ALL';
-  let prods=S.products.filter(p=>{
-    const lbl=chemLabel(p.name), acts=lbl?(lbl.actives||[]).map(a=>a.name).join(' '):'';
-    const matchQ=!q||[p.name,p.vendor,p.ai,acts].some(s=>String(s||'').toLowerCase().includes(q));
-    const matchT=tf==='ALL'||(tf==='ALL CHEM'?isChemType(p.type):tf==='OLD CHEM QUOTES'?!!chemQuoteOld(p):p.type===tf);
-    return matchQ&&matchT;
-  });
+  const tf=window._regTypeFilter||'ALL';
+  let prods=regMatches();
   const {col,dir}=window._regSort, plans=stdPlanRates(), more=regMore(), notes=regNotes();
   const order=(a,b)=>{
     if(col==='price')return dir*((+a.price||0)-(+b.price||0));
@@ -6654,6 +6684,7 @@ function renderInputsRegistry(cont){
           <button class="btn btn-o btn-s" title="List price, container, plan rate unit and lb active per oz" onclick="regSetMore(${!more})">${more?'− Fewer columns':'+ More columns'}</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-o" title="Every supplier's price for the products showing here" onclick="regPrint()">🖨 Print price list</button>
           <button class="btn btn-o" onclick="regImportFromAppPlans()">📥 Import from app plans</button>
           <button class="btn btn-o" onclick="lblFillModal()" title="Fill in actives and strength from the product labels">🏷 Fill from labels</button>
           <button class="btn btn-o" onclick="regAddNew()">+ Add product</button>
