@@ -2280,6 +2280,7 @@ function renderAppPlan(){
   const passOpts=`<option value="">— unassigned —</option>`+APP_PASSES.map(p=>`<option value="${p}">${p}</option>`).join('');
   const buildRow=(r,groupClass)=>{
     const units=calcRowUnits(r,field.acres);const tot=calcRowTotal(r,field.acres);const cpa2=calcRowCPA(r,field.acres);
+    const R=apRates(r.product,r.vendor), ru=apRuOf(r,R);
     return`<tr class="${groupClass}" style="${r.isActual?'background:#e0f2f1':''}">
       <td class="tc"><input type="checkbox" ${r.isActual?'checked':''} onchange="toggleActual(${r.id})"></td>
       <td><span class="ie" onclick="editApp(${r.id},'category','${(r.category||'').replace(/'/g,"&#39;")}',this)">${r.category||'—'}</span></td>
@@ -2291,8 +2292,8 @@ function renderAppPlan(){
       <td style="min-width:140px"><select class="fi" style="font-size:11px;padding:2px 4px;width:140px" onchange="editAppF(${r.id},'pass',this.value)">
         ${passOpts.replace(`value="${r.pass||''}"`,`value="${r.pass||''}" selected`)}
       </select></td>
-      <td class="tr"><span class="ie" onclick="editApp(${r.id},'rate',${r.rate||0},this)">${r.rate||0}</span></td>
-      <td class="tr"><span class="ie" onclick="editApp(${r.id},'purchUnit',${r.purchUnit||1},this)">${r.purchUnit||1}</span></td>
+      <td class="tr"><span class="ie" onclick="editApp(${r.id},'rate',${r.rate||0},this)">${r.rate||0}</span>${ru?` <select class="fi" style="font-size:11px;padding:1px 2px;width:56px" title="Unit for the rate. The cost stays the same." onchange="apRuPick(${r.id},this.value)">${AP_RUS.filter(u=>R.opts[u]).map(u=>`<option ${u===ru?'selected':''}>${u}</option>`).join('')}</select>${ru==='gal'?`<div style="font-size:10px;color:var(--g400)" title="At ${R.liq.wt} lb per gallon">${fmt((+r.rate||0)*R.liq.wt*R.liq.n,1)} lb N</div>`:''}`:''}</td>
+      <td class="tr"><span class="ie" onclick="editApp(${r.id},'purchUnit',${r.purchUnit||1},this)">${ru?Math.round(r.purchUnit*100)/100:r.purchUnit||1}</span></td>
       <td class="tr"><span class="ie" onclick="editApp(${r.id},'costPerUnit',${r.costPerUnit||0},this)">${fmtD(r.costPerUnit||0,2)}</span></td>
       <td><span class="ie" onclick="editApp(${r.id},'uom','${r.uom||''}',this)">${r.uom||'GAL'}</span></td>
       <td class="tr"><span class="ie" onclick="editApp(${r.id},'appliedAcres',${r.appliedAcres||field.acres},this)">${r.appliedAcres||field.acres}</span></td>
@@ -2418,7 +2419,7 @@ function printFieldAppPlan(){
         <td>${r.category||'—'}</td>
         <td>${r.vendor||'—'}</td>
         <td class="product">${r.product||'—'}</td>
-        <td class="r">${r.rate||0} / ${r.purchUnit||1} ${r.uom||''}</td>
+        <td class="r">${apRuOf(r,apRates(r.product,r.vendor))==='gal'?`${r.rate||0} gal`:`${r.rate||0} / ${r.purchUnit||1} ${r.uom||''}`}</td>
         <td class="r">${r.appliedAcres||acres} ac</td>
         <td class="r">${fmt(units,2)} units</td>
         <td class="r">${fmtD(r.costPerUnit||0,2)}/unit</td>
@@ -2631,6 +2632,37 @@ function toggleApCat(groupId){
   rows.forEach(r=>{r.style.display=hidden?'':'none';});
   if(tog)tog.textContent=hidden?'▼':'▶';
 }
+/* ── Liquid fertilizer priced by the ton (32%, 28%, ATS, 10-34-0) with the rate in gallons ──
+   The line keeps its $/ton. Its purchUnit says how many rate units are in a ton, so switching units changes how the rate reads, not the cost. */
+function apRates(name,vendor){                             // Registry rate units, only for these products
+  const qs=cpQuotes(csStrip2nd(name)), q=qs.find(x=>chemNorm(x.vendor)===chemNorm(vendor))||qs.find(x=>x.selected)||qs[0];
+  if(!q||!cpIsOther(q))return null;
+  const R=cpRates(csStrip2nd(name),q); return R.liq&&R.opts.gal?R:null;
+}
+const AP_RUS=['gal','lb N','lb'];
+function apRuOf(r,R){return R?AP_RUS.find(u=>R.opts[u]&&Math.abs(R.opts[u]*(+r.purchUnit||1)-1)<1e-3)||'':'';}
+const apPu=per=>Math.round(1e6/per)/1e6;
+function apSetRu(r,R,ru){
+  const was=apRuOf(r,R); if(!was||was===ru||!R.opts[ru])return false;
+  r.rate=Math.round((+r.rate||0)*R.opts[was]/R.opts[ru]*10000)/10000; r.purchUnit=apPu(R.opts[ru]); r.uom='TON'; return true;
+}
+function apRuPick(id,ru){
+  const r=(S.appPlans[getPlanKey(activeFieldId)]||[]).find(x=>x.id===id); if(!r)return;
+  if(!apSetRu(r,apRates(r.product,r.vendor),ru)){renderAppPlan();return;}
+  const rest=[]; (S.fields||[]).forEach(f=>getFieldPlan(f.id).forEach(x=>{
+    if(x===r||x.isActual||chemNorm(csStrip2nd(x.product))!==chemNorm(csStrip2nd(r.product)))return;
+    const R=apRates(x.product,x.vendor), u=apRuOf(x,R); if(u&&u!==ru&&R.opts[ru])rest.push([x,R]);}));
+  if(rest.length&&confirm(`Show the other ${rest.length} planned ${r.product} line${rest.length===1?'':'s'} in ${ru} too? The amount applied and the cost stay the same.`))rest.forEach(([x,R])=>apSetRu(x,R,ru));
+  save(); renderAppPlan();
+}
+// The "Rate in" box on the Add Application and Broadcast forms
+function apRuForm(pre,p){
+  const el=document.getElementById(pre+'-ru'), R=p?apRates(p.name,p.vendor):null; if(!el)return;
+  el.style.display=R?'':'none'; el.innerHTML=''; el.dataset.pu=R?p.purchUnit||'':''; if(!R)return;
+  el.innerHTML=AP_RUS.filter(u=>R.opts[u]).map(u=>`<option value="${apPu(R.opts[u])}">${u} per acre</option>`).join('');
+  document.getElementById(pre+'-purch').value=el.value; document.getElementById(pre+'-uom').value='TON';
+}
+const apRuSel=pre=>`<select class="fi" id="${pre}-ru" style="display:none;width:100%;margin-top:4px" title="Priced by the ton. The site turns this rate into tons." onchange="document.getElementById('${pre}-purch').value=this.value"></select>`;
 function editApp(id,field,cv,triggerEl){
   const numFields=['rate','purchUnit','costPerUnit','appliedAcres'];
   iePop(triggerEl||event.target,`Edit ${field}`,cv,(nv)=>{
@@ -2716,10 +2748,10 @@ function openBroadcastModal(){
       <div class="fg"><label class="fl">GL Code</label><select class="fi" id="bc-gl" style="width:100%"><option value="">—</option>${S.glCodes.map(g=>`<option value="${g.code}">${g.code}</option>`).join('')}</select></div>
     </div>
     <div class="fr fr4">
-      <div class="fg"><label class="fl">Rate/Acre</label><input class="fi" id="bc-rate" type="number" step="any" style="width:100%"></div>
+      <div class="fg"><label class="fl">Rate/Acre</label><input class="fi" id="bc-rate" type="number" step="any" style="width:100%">${apRuSel('bc')}</div>
       <div class="fg"><label class="fl">Container size</label><input class="fi" id="bc-purch" type="number" step="any" placeholder="128" style="width:100%"></div>
       <div class="fg"><label class="fl">$/Unit</label><input class="fi" id="bc-cost" type="number" step="any" style="width:100%"></div>
-      <div class="fg"><label class="fl">UOM</label><select class="fi" id="bc-uom" style="width:100%"><option>GAL</option><option>FL OZ</option><option>OZ</option><option>LB</option><option>ACRES</option><option>UNIT</option><option>SEED</option><option>TONS</option></select></div>
+      <div class="fg"><label class="fl">UOM</label><select class="fi" id="bc-uom" style="width:100%"><option>GAL</option><option>TON</option><option>FL OZ</option><option>OZ</option><option>LB</option><option>ACRES</option><option>UNIT</option><option>SEED</option><option>TONS</option></select></div>
     </div>
     <div class="fr fr3">
       <div class="fg"><label class="fl">Date Applied</label><input class="fi" id="bc-date" type="date" style="width:100%"></div>
@@ -2730,12 +2762,14 @@ function openBroadcastModal(){
 }
 function bcProdAutofill(name){
   const matched=(S.products||[]).find(p=>p.name===name&&p.selected);
+  apRuForm('bc',null);
   if(matched){
     document.getElementById('bc-vendor').value=matched.vendor||'';
     document.getElementById('bc-cost').value=matched.price||'';
     document.getElementById('bc-purch').value=matched.purchUnit||128;
     const uomEl=document.getElementById('bc-uom');
     if(uomEl&&matched.unit) uomEl.value=matched.unit.toUpperCase();
+    apRuForm('bc',matched);
     if(matched.type){
       const catEl=document.getElementById('bc-cat');
       if(catEl){for(let i=0;i<catEl.options.length;i++){if(catEl.options[i].value===matched.type){catEl.selectedIndex=i;break;}}}
@@ -7270,7 +7304,7 @@ function openAddAppModal(){
       <div class="fg"><label class="fl">GL Code</label><select class="fi" id="na-gl" style="width:100%"><option value="">—</option>${S.glCodes.map(g=>`<option value="${g.code}">${g.code} — ${g.desc}</option>`).join('')}</select></div>
     </div>
     <div class="fr fr4">
-      <div class="fg"><label class="fl">Rate/Acre</label><input class="fi" id="na-rate" type="number" step="any" style="width:100%"></div>
+      <div class="fg"><label class="fl">Rate/Acre</label><input class="fi" id="na-rate" type="number" step="any" style="width:100%">${apRuSel('na')}</div>
       <div class="fg"><label class="fl">Container size</label><input class="fi" id="na-purch" type="number" step="any" placeholder="128" style="width:100%" title="oz per jug, lbs per bag, etc."></div>
       <div class="fg"><label class="fl">$/Unit</label><input class="fi" id="na-cost" type="number" step="any" style="width:100%"></div>
       <div class="fg"><label class="fl">UOM</label><select class="fi" id="na-uom" style="width:100%"><option>OZ</option><option>GAL</option><option>LB</option><option>TON</option><option>ACRES</option><option>BAG</option><option>UNIT</option><option>SEED</option><option>TONS</option><option>FL OZ</option></select></div>
@@ -7288,12 +7322,14 @@ function openAddAppModal(){
 function apProdAutofill(name){
   // Find selected vendor for this product in registry
   const matched=(S.products||[]).find(p=>p.name===name&&p.selected);
+  apRuForm('na',null);
   if(matched){
     document.getElementById('na-vendor').value=matched.vendor;
     document.getElementById('na-cost').value=matched.price;
     document.getElementById('na-purch').value=matched.purchUnit||128;
     const uomEl=document.getElementById('na-uom');
     if(uomEl&&matched.unit) uomEl.value=matched.unit.toUpperCase();
+    apRuForm('na',matched);
     // Also try to match category
     if(matched.type){
       const catEl=document.getElementById('na-cat');
@@ -7346,7 +7382,7 @@ function saveNewApp(){
         id:'p'+Date.now(),name:product,
         type:document.getElementById('na-cat').value||'OTHER',
         vendor,price:costPerUnit,
-        unit:uom.toUpperCase(),purchUnit,
+        unit:uom.toUpperCase(),purchUnit:+document.getElementById('na-ru')?.dataset.pu||purchUnit,
         season:S.settings?.year||'2026',ai:'',notes:'',selected:true
       });
     }
@@ -7668,7 +7704,7 @@ function cpRates(name,q){
     else if(pu>1&&pu!==2000)opts.unit=1/pu;
     if(liq)opts.gal=liq.wt/2000;
     opts.lb=1/2000; opts.ton=1/1;
-    return {form,opts,def:Object.keys(opts)[0],unit:'TON',known:false,liq,warn:u==='TON'?'':`read as $/ton — set Registry unit to TON`};
+    return {form,opts,def:liq?'gal':Object.keys(opts)[0],unit:'TON',known:false,liq,warn:u==='TON'?'':`read as $/ton — set Registry unit to TON`};
   }
   const own=q.type==='SEED'&&u==='GAL'?'bag':u.toLowerCase();   // imported seed is often labelled GAL
   if(pu>1)opts[q.type==='SEED'?'seeds':'unit']=1/pu;
