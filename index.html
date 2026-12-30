@@ -1023,409 +1023,6 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 </div>
 
 <script>
-/* ══════════ FIELD APPLICATION DATA ══════════ */
-// Pre-built from PDFs — all rows use isActual:false (planned) since these are 2026 budgets
-function buildAppRows(items, fieldAcres) {
-  return items.filter(r=>r.product&&r.cost>0).map((r,i)=>({
-    id:i+1, category:r.cat, vendor:r.vendor, product:r.product,
-    glCode:r.gl, rate:r.rate, purchUnit:r.purch, costPerUnit:r.cost,
-    uom:r.uom||'GAL', appliedAcres:r.acres||fieldAcres,
-    dateApplied:'', isActual:false, notes:''
-  }));
-}
-
-const PDF_PLANS = {
-  // FLD 2.0 — 153.9 ac CORN
-  '1_2026': buildAppRows([
-    {cat:'N FERTILIZER',vendor:'GOLD EAGLE',product:'82-0-0',gl:'459',rate:112,purch:1640,cost:787.58,uom:'GAL',acres:154},
-    {cat:'N FERTILIZER',vendor:'NEW',product:'32-0-0',gl:'459',rate:76.0928,purch:640,cost:414.00,uom:'GAL',acres:154},
-    {cat:'N FERTILIZER',vendor:'NEW',product:'ATS',gl:'459',rate:38.85,purch:2000,cost:312.30,uom:'GAL',acres:154},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'0-0-60',gl:'459',rate:116.67,purch:2000,cost:475.00,uom:'GAL',acres:153.9},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Dry Spread',gl:'459',rate:1,purch:1,cost:7.55,uom:'GAL',acres:153.9},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'11-52-00',gl:'459',rate:9.32,purch:2000,cost:850.00,uom:'GAL',acres:153.9},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Sulfur 85%',gl:'459',rate:29.18,purch:2000,cost:707.07,uom:'GAL',acres:153.9},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'MicroSync Pro',gl:'459',rate:10.08,purch:2000,cost:2207.07,uom:'GAL',acres:154},
-    {cat:'N STAB',vendor:'GOLD EAGLE',product:'Centuro',gl:'459',rate:43.84,purch:128,cost:28.13,uom:'GAL',acres:154},
-    {cat:'FERTILIZER NON-N',vendor:'MARK OLSON',product:'Smart K-B',gl:'459',rate:32,purch:128,cost:20.00,uom:'GAL',acres:154},
-    {cat:'SEED',vendor:'JOHNSON',product:'VT2',gl:'455',rate:33900,purch:80000,cost:322.59,uom:'GAL',acres:154},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Volley ATZ NXT Lite',gl:'457',rate:57.6,purch:128,cost:32.67,uom:'GAL',acres:154},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Willowwood Mesotrione',gl:'457',rate:3,purch:128,cost:52.21,uom:'GAL',acres:154},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Atrazine 4L',gl:'457',rate:11,purch:128,cost:15.00,uom:'GAL',acres:154},
-    {cat:'GLYPHOSATE',vendor:'FBN',product:'Glypho5',gl:'456',rate:30,purch:128,cost:12.51,uom:'GAL',acres:154},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:154},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Dual II',gl:'457',rate:16,purch:128,cost:38.67,uom:'GAL',acres:154},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:154},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Stinger',gl:'457',rate:0.875,purch:128,cost:103.52,uom:'GAL',acres:154},
-    {cat:'CHEM FUNG',vendor:'MUFF AG SERVICES',product:'Veltyma',gl:'456',rate:7,purch:128,cost:311.00,uom:'GAL',acres:154},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Lambda-Cy',gl:'456',rate:3.2,purch:128,cost:42.77,uom:'GAL',acres:154},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin',gl:'456',rate:4,purch:128,cost:43.51,uom:'GAL',acres:154},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin (2nd)',gl:'456',rate:8,purch:128,cost:43.51,uom:'GAL',acres:154},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive (2nd)',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:154},
-    {cat:'FERTILIZER NON-N',vendor:'NEW COOP',product:'QLF Boost',gl:'459',rate:16,purch:128,cost:3.49,uom:'GAL',acres:154},
-    {cat:'PGR',vendor:'MARK OLSON',product:'MegaGro L',gl:'456',rate:4,purch:128,cost:179.00,uom:'GAL',acres:154},
-    {cat:'WATER CONDITIONER',vendor:'HEFTY',product:'Water Rite',gl:'460',rate:1.2,purch:128,cost:80.86,uom:'GAL',acres:154},
-    {cat:'CUSTOM WORK',vendor:'ALL',product:'Custom Spraying',gl:'403',rate:1,purch:1,cost:13.00,uom:'ACRES',acres:154},
-    {cat:'CROP INSURANCE',vendor:'FCSA',product:'RP 85% CORN',gl:'462',rate:1,purch:1,cost:20.71,uom:'ACRES',acres:154},
-    {cat:'DRYING',vendor:'HANCOCK COOP',product:'Drying LP',gl:'458',rate:1,purch:1,cost:22.90,uom:'ACRES',acres:154},
-  ], 153.9),
-
-  // FLD 3.0 — 158.2 ac CORN
-  '2_2026': buildAppRows([
-    {cat:'N FERTILIZER',vendor:'GOLD EAGLE',product:'82-0-0',gl:'459',rate:112,purch:1640,cost:787.58,uom:'GAL',acres:158.2},
-    {cat:'N FERTILIZER',vendor:'NEW',product:'32-0-0',gl:'459',rate:76.0928,purch:640,cost:414.00,uom:'GAL',acres:158.2},
-    {cat:'N FERTILIZER',vendor:'NEW',product:'ATS',gl:'459',rate:38.85,purch:2000,cost:312.30,uom:'GAL',acres:158.2},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'0-0-60',gl:'459',rate:181.07,purch:2000,cost:475.00,uom:'GAL',acres:158.2},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Dry Spread',gl:'459',rate:1,purch:1,cost:7.55,uom:'GAL',acres:158.2},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'11-52-00',gl:'459',rate:27,purch:2000,cost:850.00,uom:'GAL',acres:158.2},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Sulfur 85%',gl:'459',rate:29.02,purch:2000,cost:707.07,uom:'GAL',acres:158.2},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'MicroSync Pro',gl:'459',rate:10.06,purch:2000,cost:2207.07,uom:'GAL',acres:158.2},
-    {cat:'N STAB',vendor:'GOLD EAGLE',product:'Centuro',gl:'459',rate:43.84,purch:128,cost:28.13,uom:'GAL',acres:158.2},
-    {cat:'FERTILIZER NON-N',vendor:'MARK OLSON',product:'Smart K-B',gl:'459',rate:32,purch:128,cost:20.00,uom:'GAL',acres:158.2},
-    {cat:'SEED',vendor:'JOHNSON',product:'VT2',gl:'455',rate:33900,purch:80000,cost:322.59,uom:'GAL',acres:158.2},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Volley ATZ NXT Lite',gl:'457',rate:57.6,purch:128,cost:32.67,uom:'GAL',acres:158.2},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Willowwood Mesotrione',gl:'457',rate:3,purch:128,cost:52.21,uom:'GAL',acres:158.2},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Atrazine 4L',gl:'457',rate:11,purch:128,cost:15.00,uom:'GAL',acres:158.2},
-    {cat:'GLYPHOSATE',vendor:'FBN',product:'Glypho5',gl:'456',rate:30,purch:128,cost:12.51,uom:'GAL',acres:158.2},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:158.2},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Dual II',gl:'457',rate:16,purch:128,cost:38.67,uom:'GAL',acres:158.2},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:158.2},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Stinger',gl:'457',rate:0.875,purch:128,cost:103.52,uom:'GAL',acres:158.2},
-    {cat:'CHEM FUNG',vendor:'MUFF AG SERVICES',product:'Veltyma',gl:'456',rate:7,purch:128,cost:311.00,uom:'GAL',acres:158.2},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Lambda-Cy',gl:'456',rate:3.2,purch:128,cost:42.77,uom:'GAL',acres:158.2},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin',gl:'456',rate:4,purch:128,cost:43.51,uom:'GAL',acres:158.2},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin (2nd)',gl:'456',rate:8,purch:128,cost:43.51,uom:'GAL',acres:158.2},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive (2nd)',gl:'457',rate:5.5,purch:128,cost:104.00,uom:'GAL',acres:158.2},
-    {cat:'FERTILIZER NON-N',vendor:'NEW COOP',product:'QLF Boost',gl:'459',rate:16,purch:128,cost:3.49,uom:'GAL',acres:158.2},
-    {cat:'PGR',vendor:'MARK OLSON',product:'MegaGro L',gl:'456',rate:4,purch:128,cost:179.00,uom:'GAL',acres:158.2},
-    {cat:'WATER CONDITIONER',vendor:'HEFTY',product:'Water Rite',gl:'460',rate:1.2,purch:128,cost:80.86,uom:'GAL',acres:158.2},
-    {cat:'CHEM FUNG',vendor:'HEFTY',product:'Contans',gl:'456',rate:0.5,purch:1,cost:19.34,uom:'GAL',acres:158.2},
-    {cat:'CUSTOM WORK',vendor:'ALL',product:'Custom Spraying',gl:'403',rate:1,purch:1,cost:13.00,uom:'ACRES',acres:158.2},
-    {cat:'CROP INSURANCE',vendor:'FCSA',product:'RP 85% CORN',gl:'462',rate:1,purch:1,cost:20.71,uom:'ACRES',acres:158.2},
-    {cat:'DRYING',vendor:'HANCOCK COOP',product:'Drying LP',gl:'458',rate:1,purch:1,cost:22.90,uom:'ACRES',acres:158.2},
-  ], 158.2),
-
-  // FLD 7.0 — 146.6 ac CORN
-  '3_2026': buildAppRows([
-    {cat:'N FERTILIZER',vendor:'GOLD EAGLE',product:'82-0-0',gl:'459',rate:112,purch:1640,cost:787.58,uom:'GAL',acres:146.6},
-    {cat:'N FERTILIZER',vendor:'NEW',product:'32-0-0',gl:'459',rate:76.0928,purch:640,cost:414.00,uom:'GAL',acres:146.6},
-    {cat:'N FERTILIZER',vendor:'NEW',product:'ATS',gl:'459',rate:38.85,purch:2000,cost:312.30,uom:'GAL',acres:146.6},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'0-0-60',gl:'459',rate:135,purch:2000,cost:475.00,uom:'GAL',acres:146.6},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Dry Spread',gl:'459',rate:1,purch:1,cost:7.55,uom:'GAL',acres:146.6},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'11-52-00',gl:'459',rate:13.65,purch:2000,cost:850.00,uom:'GAL',acres:146.6},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Sulfur 85%',gl:'459',rate:29.16,purch:2000,cost:707.07,uom:'GAL',acres:146.6},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'MicroSync Pro',gl:'459',rate:10.14,purch:2000,cost:2207.07,uom:'GAL',acres:146.6},
-    {cat:'N STAB',vendor:'GOLD EAGLE',product:'Centuro',gl:'459',rate:43.84,purch:128,cost:28.13,uom:'GAL',acres:146.6},
-    {cat:'FERTILIZER NON-N',vendor:'MARK OLSON',product:'Smart K-B',gl:'459',rate:32,purch:128,cost:20.00,uom:'GAL',acres:146.6},
-    {cat:'SEED',vendor:'JOHNSON',product:'VT2',gl:'455',rate:33900,purch:80000,cost:322.59,uom:'GAL',acres:146.6},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Volley ATZ NXT Lite',gl:'457',rate:57.6,purch:128,cost:32.67,uom:'GAL',acres:146.6},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Willowwood Mesotrione',gl:'457',rate:3,purch:128,cost:52.21,uom:'GAL',acres:146.6},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Atrazine 4L',gl:'457',rate:11,purch:128,cost:15.00,uom:'GAL',acres:146.6},
-    {cat:'GLYPHOSATE',vendor:'FBN',product:'Glypho5',gl:'456',rate:30,purch:128,cost:12.51,uom:'GAL',acres:146.6},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:146.6},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Dual II',gl:'457',rate:16,purch:128,cost:38.67,uom:'GAL',acres:146.6},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:146.6},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Stinger',gl:'457',rate:0.875,purch:128,cost:103.52,uom:'GAL',acres:146.6},
-    {cat:'CHEM FUNG',vendor:'MUFF AG SERVICES',product:'Veltyma',gl:'456',rate:7,purch:128,cost:311.00,uom:'GAL',acres:146.6},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Lambda-Cy',gl:'456',rate:3.2,purch:128,cost:42.77,uom:'GAL',acres:146.6},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin',gl:'456',rate:4,purch:128,cost:43.51,uom:'GAL',acres:146.6},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin (2nd)',gl:'456',rate:8,purch:128,cost:43.51,uom:'GAL',acres:146.6},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive (2nd)',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:146.6},
-    {cat:'FERTILIZER NON-N',vendor:'NEW COOP',product:'QLF Boost',gl:'459',rate:16,purch:128,cost:3.49,uom:'GAL',acres:146.6},
-    {cat:'PGR',vendor:'MARK OLSON',product:'MegaGro L',gl:'456',rate:4,purch:128,cost:179.00,uom:'GAL',acres:146.6},
-    {cat:'WATER CONDITIONER',vendor:'HEFTY',product:'Water Rite',gl:'460',rate:1.2,purch:128,cost:80.86,uom:'GAL',acres:146.6},
-    {cat:'CHEM FUNG',vendor:'HEFTY',product:'Contans',gl:'456',rate:0.5,purch:1,cost:19.34,uom:'GAL',acres:146.6},
-    {cat:'LT PLAN',vendor:'LINCOLN INS',product:'Life Insurance',gl:'410',rate:1,purch:1,cost:56.65,uom:'ACRES',acres:146.6},
-    {cat:'CUSTOM WORK',vendor:'ALL',product:'Custom Spraying',gl:'403',rate:1,purch:1,cost:13.00,uom:'ACRES',acres:146.6},
-    {cat:'CROP INSURANCE',vendor:'FCSA',product:'RP 85% CORN',gl:'462',rate:1,purch:1,cost:20.71,uom:'ACRES',acres:146.6},
-    {cat:'DRYING',vendor:'HANCOCK COOP',product:'Drying LP',gl:'458',rate:1,purch:1,cost:22.90,uom:'ACRES',acres:146.6},
-  ], 146.6),
-
-  // FLD 9.0 — 132.8 ac CORN
-  '4_2026': buildAppRows([
-    {cat:'N FERTILIZER',vendor:'NEW',product:'32-0-0',gl:'459',rate:60.1664,purch:640,cost:414.00,uom:'GAL',acres:130},
-    {cat:'N FERTILIZER',vendor:'NEW',product:'ATS',gl:'459',rate:24.975,purch:2000,cost:312.30,uom:'GAL',acres:130},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Instinct',gl:'457',rate:42,purch:128,cost:43.73,uom:'GAL',acres:127},
-    {cat:'FERTILIZER NON-N',vendor:'HORSTMANN FARMS',product:'Manure Hauling',gl:'459',rate:4483.9,purch:1,cost:0.019,uom:'GAL',acres:130},
-    {cat:'FERTILIZER NON-N',vendor:'MARK OLSON',product:'Smart K-B',gl:'459',rate:32,purch:128,cost:20.00,uom:'GAL',acres:127},
-    {cat:'SEED',vendor:'JOHNSON',product:'VT2',gl:'455',rate:33900,purch:80000,cost:322.59,uom:'GAL',acres:133.1},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Volley ATZ NXT Lite',gl:'457',rate:57.6,purch:128,cost:32.67,uom:'GAL',acres:133.1},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Willowwood Mesotrione',gl:'457',rate:3,purch:128,cost:52.21,uom:'GAL',acres:133.1},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Atrazine 4L',gl:'457',rate:11,purch:128,cost:15.00,uom:'GAL',acres:133.1},
-    {cat:'GLYPHOSATE',vendor:'FBN',product:'Glypho5',gl:'456',rate:30,purch:128,cost:12.51,uom:'GAL',acres:133.1},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:133.1},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Dual II',gl:'457',rate:16,purch:128,cost:38.67,uom:'GAL',acres:133.1},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:133.1},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Stinger',gl:'457',rate:0.875,purch:128,cost:103.52,uom:'GAL',acres:133.1},
-    {cat:'CHEM FUNG',vendor:'MUFF AG SERVICES',product:'Veltyma',gl:'456',rate:7,purch:128,cost:311.00,uom:'GAL',acres:133.1},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Lambda-Cy',gl:'456',rate:3.2,purch:128,cost:42.77,uom:'GAL',acres:133.1},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin',gl:'456',rate:4,purch:128,cost:43.51,uom:'GAL',acres:133.1},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin (2nd)',gl:'456',rate:8,purch:128,cost:43.51,uom:'GAL',acres:133.1},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive (2nd)',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:133.1},
-    {cat:'FERTILIZER NON-N',vendor:'NEW COOP',product:'QLF Boost',gl:'459',rate:16,purch:128,cost:3.49,uom:'GAL',acres:133.1},
-    {cat:'PGR',vendor:'MARK OLSON',product:'MegaGro L',gl:'456',rate:4,purch:128,cost:179.00,uom:'GAL',acres:133},
-    {cat:'WATER CONDITIONER',vendor:'HEFTY',product:'Water Rite',gl:'460',rate:1.2,purch:128,cost:80.86,uom:'GAL',acres:133.1},
-    {cat:'LT PLAN',vendor:'LINCOLN INS',product:'Life Insurance',gl:'410',rate:1,purch:1,cost:56.65,uom:'ACRES',acres:133.1},
-    {cat:'CUSTOM WORK',vendor:'ALL',product:'Custom Spraying',gl:'403',rate:1,purch:1,cost:13.00,uom:'ACRES',acres:133.1},
-    {cat:'CROP INSURANCE',vendor:'FCSA',product:'RP 85% CORN',gl:'462',rate:1,purch:1,cost:20.71,uom:'ACRES',acres:133.1},
-    {cat:'DRYING',vendor:'HANCOCK COOP',product:'Drying LP',gl:'458',rate:1,purch:1,cost:22.90,uom:'ACRES',acres:133.1},
-  ], 132.8),
-
-  // FLD 10.1 — 83.8 ac CORN
-  '5_2026': buildAppRows([
-    {cat:'N FERTILIZER',vendor:'GOLD EAGLE',product:'82-0-0',gl:'459',rate:112,purch:1640,cost:787.58,uom:'GAL',acres:83.9},
-    {cat:'N FERTILIZER',vendor:'NEW',product:'32-0-0',gl:'459',rate:76.0928,purch:640,cost:414.00,uom:'GAL',acres:83.9},
-    {cat:'N FERTILIZER',vendor:'NEW',product:'ATS',gl:'459',rate:38.85,purch:2000,cost:312.30,uom:'GAL',acres:83.9},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'0-0-60',gl:'459',rate:166.47,purch:2000,cost:475.00,uom:'GAL',acres:83.9},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Dry Spread',gl:'459',rate:1,purch:1,cost:7.55,uom:'GAL',acres:83.9},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'11-52-00',gl:'459',rate:42.21,purch:2000,cost:850.00,uom:'GAL',acres:83.9},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Sulfur 85%',gl:'459',rate:29.07,purch:2000,cost:707.07,uom:'GAL',acres:83.9},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'MicroSync Pro',gl:'459',rate:10,purch:2000,cost:2207.07,uom:'GAL',acres:83.9},
-    {cat:'N STAB',vendor:'GOLD EAGLE',product:'Centuro',gl:'459',rate:43.84,purch:128,cost:28.13,uom:'GAL',acres:83.9},
-    {cat:'FERTILIZER NON-N',vendor:'MARK OLSON',product:'Smart K-B',gl:'459',rate:32,purch:128,cost:20.00,uom:'GAL',acres:83.9},
-    {cat:'SEED',vendor:'JOHNSON',product:'VT2',gl:'455',rate:33900,purch:80000,cost:322.59,uom:'GAL',acres:83.9},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Volley ATZ NXT Lite',gl:'457',rate:57.6,purch:128,cost:32.67,uom:'GAL',acres:83.9},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Willowwood Mesotrione',gl:'457',rate:3,purch:128,cost:52.21,uom:'GAL',acres:83.9},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Atrazine 4L',gl:'457',rate:11,purch:128,cost:15.00,uom:'GAL',acres:83.9},
-    {cat:'GLYPHOSATE',vendor:'FBN',product:'Glypho5',gl:'456',rate:30,purch:128,cost:12.51,uom:'GAL',acres:83.9},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:83.9},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Dual II',gl:'457',rate:16,purch:128,cost:38.67,uom:'GAL',acres:83.9},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:83.9},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Stinger',gl:'457',rate:0.875,purch:128,cost:103.52,uom:'GAL',acres:83.9},
-    {cat:'CHEM FUNG',vendor:'MUFF AG SERVICES',product:'Veltyma',gl:'456',rate:7,purch:128,cost:311.00,uom:'GAL',acres:83.9},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Lambda-Cy',gl:'456',rate:3.2,purch:128,cost:42.77,uom:'GAL',acres:83.9},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin',gl:'456',rate:4,purch:128,cost:43.51,uom:'GAL',acres:83.9},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin (2nd)',gl:'456',rate:8,purch:128,cost:43.51,uom:'GAL',acres:83.9},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive (2nd)',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:83.9},
-    {cat:'FERTILIZER NON-N',vendor:'NEW COOP',product:'QLF Boost',gl:'459',rate:16,purch:128,cost:3.49,uom:'GAL',acres:83.9},
-    {cat:'PGR',vendor:'MARK OLSON',product:'MegaGro L',gl:'456',rate:4,purch:128,cost:179.00,uom:'GAL',acres:83.9},
-    {cat:'WATER CONDITIONER',vendor:'HEFTY',product:'Water Rite',gl:'460',rate:1.2,purch:128,cost:80.86,uom:'GAL',acres:83.9},
-    {cat:'LT PLAN',vendor:'LINCOLN INS',product:'Life Insurance',gl:'410',rate:1,purch:1,cost:56.65,uom:'ACRES',acres:83.9},
-    {cat:'CUSTOM WORK',vendor:'ALL',product:'Custom Spraying',gl:'403',rate:1,purch:1,cost:13.00,uom:'ACRES',acres:83.9},
-    {cat:'CROP INSURANCE',vendor:'FCSA',product:'RP 85% CORN',gl:'462',rate:1,purch:1,cost:20.71,uom:'ACRES',acres:83.9},
-    {cat:'DRYING',vendor:'HANCOCK COOP',product:'Drying LP',gl:'458',rate:1,purch:1,cost:22.90,uom:'ACRES',acres:83.9},
-  ], 83.8),
-
-  // FLD 10.2 — 59.1 ac CORN
-  '6_2026': buildAppRows([
-    {cat:'N FERTILIZER',vendor:'GOLD EAGLE',product:'82-0-0',gl:'459',rate:112,purch:1640,cost:787.58,uom:'GAL',acres:59.1},
-    {cat:'N FERTILIZER',vendor:'NEW',product:'32-0-0',gl:'459',rate:76.093,purch:640,cost:414.00,uom:'GAL',acres:59.1},
-    {cat:'N FERTILIZER',vendor:'NEW',product:'ATS',gl:'459',rate:38.85,purch:2000,cost:312.30,uom:'GAL',acres:59.1},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'0-0-60',gl:'459',rate:131.74,purch:2000,cost:475.00,uom:'GAL',acres:59.1},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Dry Spread',gl:'459',rate:1,purch:1,cost:7.55,uom:'GAL',acres:59.1},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'11-52-00',gl:'459',rate:14.11,purch:2000,cost:850.00,uom:'GAL',acres:59.1},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Sulfur 85%',gl:'459',rate:28.93,purch:2000,cost:707.07,uom:'GAL',acres:59.1},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'MicroSync Pro',gl:'459',rate:9.95,purch:2000,cost:2207.07,uom:'GAL',acres:59.1},
-    {cat:'N STAB',vendor:'GOLD EAGLE',product:'Centuro',gl:'459',rate:43.84,purch:128,cost:28.13,uom:'GAL',acres:59.1},
-    {cat:'FERTILIZER NON-N',vendor:'MARK OLSON',product:'Smart K-B',gl:'459',rate:32,purch:128,cost:20.00,uom:'GAL',acres:59.1},
-    {cat:'SEED',vendor:'JOHNSON',product:'VT2',gl:'455',rate:33900,purch:80000,cost:322.59,uom:'GAL',acres:59.1},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Volley ATZ NXT Lite',gl:'457',rate:57.6,purch:128,cost:32.67,uom:'GAL',acres:59.1},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Willowwood Mesotrione',gl:'457',rate:3,purch:128,cost:52.21,uom:'GAL',acres:59.1},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Atrazine 4L',gl:'457',rate:11,purch:128,cost:15.00,uom:'GAL',acres:59.1},
-    {cat:'GLYPHOSATE',vendor:'FBN',product:'Glypho5',gl:'456',rate:30,purch:128,cost:12.51,uom:'GAL',acres:59.1},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:59.1},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Dual II',gl:'457',rate:16,purch:128,cost:38.67,uom:'GAL',acres:59.1},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:59.1},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Stinger',gl:'457',rate:0.875,purch:128,cost:103.52,uom:'GAL',acres:59.1},
-    {cat:'CHEM FUNG',vendor:'MUFF AG SERVICES',product:'Veltyma',gl:'456',rate:7,purch:128,cost:311.00,uom:'GAL',acres:59.1},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Lambda-Cy',gl:'456',rate:3.2,purch:128,cost:42.77,uom:'GAL',acres:59.1},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin',gl:'456',rate:4,purch:128,cost:43.51,uom:'GAL',acres:59.1},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin (2nd)',gl:'456',rate:8,purch:128,cost:43.51,uom:'GAL',acres:59.1},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive (2nd)',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:59.1},
-    {cat:'FERTILIZER NON-N',vendor:'NEW COOP',product:'QLF Boost',gl:'459',rate:16,purch:128,cost:3.49,uom:'GAL',acres:59.1},
-    {cat:'PGR',vendor:'MARK OLSON',product:'MegaGro L',gl:'456',rate:4,purch:128,cost:179.00,uom:'GAL',acres:59.1},
-    {cat:'WATER CONDITIONER',vendor:'HEFTY',product:'Water Rite',gl:'460',rate:1.2,purch:128,cost:80.86,uom:'GAL',acres:59.1},
-    {cat:'LT PLAN',vendor:'LINCOLN INS',product:'Life Insurance',gl:'410',rate:1,purch:1,cost:56.65,uom:'ACRES',acres:59.1},
-    {cat:'CUSTOM WORK',vendor:'ALL',product:'Custom Spraying',gl:'403',rate:1,purch:1,cost:13.00,uom:'ACRES',acres:59.1},
-    {cat:'CROP INSURANCE',vendor:'FCSA',product:'RP 85% CORN',gl:'462',rate:1,purch:1,cost:20.71,uom:'ACRES',acres:59.1},
-    {cat:'DRYING',vendor:'HANCOCK COOP',product:'Drying LP',gl:'458',rate:1,purch:1,cost:22.90,uom:'ACRES',acres:59.1},
-  ], 59.1),
-
-  // FLD 17.0 — 136 ac CORN
-  '7_2026': buildAppRows([
-    {cat:'N FERTILIZER',vendor:'GOLD EAGLE',product:'82-0-0',gl:'459',rate:112,purch:1640,cost:787.58,uom:'GAL',acres:136},
-    {cat:'N FERTILIZER',vendor:'NEW',product:'32-0-0',gl:'459',rate:76.0928,purch:640,cost:414.00,uom:'GAL',acres:136},
-    {cat:'N FERTILIZER',vendor:'NEW',product:'ATS',gl:'459',rate:38.85,purch:2000,cost:312.30,uom:'GAL',acres:136},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'0-0-60',gl:'459',rate:188.31,purch:2000,cost:475.00,uom:'GAL',acres:136},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Dry Spread',gl:'459',rate:1,purch:1,cost:7.55,uom:'GAL',acres:136},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'11-52-00',gl:'459',rate:32.1,purch:2000,cost:850.00,uom:'GAL',acres:136},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Sulfur 85%',gl:'459',rate:29.38,purch:2000,cost:707.07,uom:'GAL',acres:136},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'MicroSync Pro',gl:'459',rate:10.12,purch:2000,cost:2207.07,uom:'GAL',acres:136},
-    {cat:'N STAB',vendor:'GOLD EAGLE',product:'Centuro',gl:'459',rate:43.84,purch:128,cost:28.13,uom:'GAL',acres:136},
-    {cat:'FERTILIZER NON-N',vendor:'MARK OLSON',product:'Smart K-B',gl:'459',rate:32,purch:128,cost:20.00,uom:'GAL',acres:136},
-    {cat:'SEED',vendor:'JOHNSON',product:'VT2',gl:'455',rate:33900,purch:80000,cost:322.59,uom:'GAL',acres:136},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Volley ATZ NXT Lite',gl:'457',rate:57.6,purch:128,cost:32.67,uom:'GAL',acres:136},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Willowwood Mesotrione',gl:'457',rate:3,purch:128,cost:52.21,uom:'GAL',acres:136},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Atrazine 4L',gl:'457',rate:11,purch:128,cost:15.00,uom:'GAL',acres:136},
-    {cat:'GLYPHOSATE',vendor:'FBN',product:'Glypho5',gl:'456',rate:30,purch:128,cost:12.51,uom:'GAL',acres:136},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:136},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Dual II',gl:'457',rate:16,purch:128,cost:38.67,uom:'GAL',acres:136},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:136},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Stinger',gl:'457',rate:0.875,purch:128,cost:103.52,uom:'GAL',acres:136},
-    {cat:'CHEM FUNG',vendor:'MUFF AG SERVICES',product:'Veltyma',gl:'456',rate:7,purch:128,cost:311.00,uom:'GAL',acres:136},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Lambda-Cy',gl:'456',rate:3.2,purch:128,cost:42.77,uom:'GAL',acres:136},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin',gl:'456',rate:4,purch:128,cost:43.51,uom:'GAL',acres:136},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Bifenthrin (2nd)',gl:'456',rate:8,purch:128,cost:43.51,uom:'GAL',acres:136},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive (2nd)',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:136},
-    {cat:'FERTILIZER NON-N',vendor:'NEW COOP',product:'QLF Boost',gl:'459',rate:16,purch:128,cost:3.49,uom:'GAL',acres:136},
-    {cat:'PGR',vendor:'MARK OLSON',product:'MegaGro L',gl:'456',rate:4,purch:128,cost:179.00,uom:'GAL',acres:136},
-    {cat:'WATER CONDITIONER',vendor:'HEFTY',product:'Water Rite',gl:'460',rate:1.2,purch:128,cost:80.86,uom:'GAL',acres:136},
-    {cat:'CUSTOM WORK',vendor:'ALL',product:'Custom Spraying',gl:'403',rate:1,purch:1,cost:13.00,uom:'ACRES',acres:136},
-    {cat:'CROP INSURANCE',vendor:'FCSA',product:'RP 85% CORN',gl:'462',rate:1,purch:1,cost:20.71,uom:'ACRES',acres:136},
-    {cat:'DRYING',vendor:'HANCOCK COOP',product:'Drying LP',gl:'458',rate:1,purch:1,cost:22.90,uom:'ACRES',acres:136},
-  ], 136),
-
-  // FLD 1.1 — 46.7 ac SB NON-GMO
-  '8_2026': buildAppRows([
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'0-0-60',gl:'459',rate:233.68,purch:2000,cost:475.00,uom:'TONS',acres:46.7},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'11-52-00',gl:'459',rate:54.3,purch:2000,cost:850.00,uom:'TONS',acres:46.7},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Dry Spread',gl:'459',rate:1,purch:1,cost:7.55,uom:'TONS',acres:46.7},
-    {cat:'FERTILIZER NON-N',vendor:'NEW COOP',product:'QLF Boost',gl:'459',rate:16,purch:128,cost:3.49,uom:'UNITS',acres:46.7},
-    {cat:'SEED',vendor:'SENTS',product:'Soybean NonGMO',gl:'455',rate:130000,purch:140000,cost:46.92,uom:'UNITS',acres:46.7},
-    {cat:'SEED',vendor:'SENTS',product:'Pioneer Seed Treatment',gl:'455',rate:130000,purch:140000,cost:33.50,uom:'UNITS',acres:46.7},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Sulfentrazone (Authority)',gl:'457',rate:6,purch:128,cost:70.58,uom:'GAL',acres:46.7},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Metribuzin 75DF',gl:'457',rate:5,purch:16,cost:11.35,uom:'GAL',acres:46.7},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Treflan',gl:'457',rate:32,purch:128,cost:28.00,uom:'GAL',acres:46.7},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Anthem Maxx',gl:'457',rate:3.25,purch:128,cost:450.00,uom:'GAL',acres:46.7},
-    {cat:'CHEM HERB',vendor:'FBN',product:'First Rate (Generic)',gl:'457',rate:0.3,purch:1,cost:10.72,uom:'GAL',acres:46.7},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:46.7},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:46.7},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Outlook',gl:'457',rate:12,purch:128,cost:102.62,uom:'GAL',acres:46.7},
-    {cat:'CHEM HERB',vendor:'NEW COOP',product:'BattleStar (FlexStar)',gl:'457',rate:16,purch:128,cost:33.41,uom:'GAL',acres:46.7},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Clethodium 2EC',gl:'457',rate:12,purch:128,cost:38.67,uom:'GAL',acres:46.7},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Ripara',gl:'457',rate:8,purch:128,cost:56.00,uom:'GAL',acres:46.7},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry (2nd)',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:46.7},
-    {cat:'CHEM FUNG',vendor:'MUFF AG SERVICES',product:'Delaro',gl:'456',rate:8,purch:128,cost:223.03,uom:'GAL',acres:46.7},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Lambda-Cy',gl:'456',rate:3.2,purch:128,cost:42.77,uom:'GAL',acres:46.7},
-    {cat:'WATER CONDITIONER',vendor:'HEFTY',product:'Water Rite',gl:'460',rate:1.2,purch:128,cost:80.86,uom:'GAL',acres:46.7},
-    {cat:'LT PLAN',vendor:'LINCOLN INS',product:'Life Insurance',gl:'410',rate:1,purch:1,cost:56.77,uom:'ACRES',acres:46.8},
-    {cat:'CROP INSURANCE',vendor:'FCSA',product:'RP 80% Beans',gl:'462',rate:1,purch:1,cost:7.49,uom:'ACRES',acres:46.8},
-  ], 46.7),
-
-  // FLD 1.2 — 98.9 ac SB NON-GMO
-  '9_2026': buildAppRows([
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'0-0-60',gl:'459',rate:224.25,purch:2000,cost:475.00,uom:'TONS',acres:98.9},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'11-52-00',gl:'459',rate:46.06,purch:2000,cost:850.00,uom:'TONS',acres:98.9},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Dry Spread',gl:'459',rate:1,purch:1,cost:7.55,uom:'TONS',acres:98.9},
-    {cat:'FERTILIZER NON-N',vendor:'NEW COOP',product:'QLF Boost',gl:'459',rate:16,purch:128,cost:3.49,uom:'SEED',acres:98.9},
-    {cat:'SEED',vendor:'SENTS',product:'Soybean NonGMO',gl:'455',rate:130000,purch:140000,cost:46.92,uom:'SEED',acres:99},
-    {cat:'SEED',vendor:'SENTS',product:'Pioneer Seed Treatment',gl:'455',rate:130000,purch:140000,cost:33.50,uom:'SEED',acres:99},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Sulfentrazone (Authority)',gl:'457',rate:6,purch:128,cost:70.58,uom:'GAL',acres:98.9},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Metribuzin 75DF',gl:'457',rate:5,purch:16,cost:11.35,uom:'GAL',acres:98.9},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Treflan',gl:'457',rate:32,purch:128,cost:28.00,uom:'GAL',acres:98.9},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Anthem Maxx',gl:'457',rate:3.25,purch:128,cost:450.00,uom:'GAL',acres:98.9},
-    {cat:'CHEM HERB',vendor:'FBN',product:'First Rate (Generic)',gl:'457',rate:0.3,purch:1,cost:10.72,uom:'GAL',acres:98.9},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'GAL',acres:98.9},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:98.9},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Outlook',gl:'457',rate:12,purch:128,cost:102.62,uom:'GAL',acres:98.9},
-    {cat:'CHEM HERB',vendor:'NEW COOP',product:'BattleStar (FlexStar)',gl:'457',rate:16,purch:128,cost:33.41,uom:'GAL',acres:98.9},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Clethodium 2EC',gl:'457',rate:12,purch:128,cost:38.67,uom:'GAL',acres:98.9},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Ripara',gl:'457',rate:8,purch:128,cost:56.00,uom:'GAL',acres:98.9},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry (2nd)',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:98.9},
-    {cat:'CHEM FUNG',vendor:'MUFF AG SERVICES',product:'Delaro',gl:'456',rate:8,purch:128,cost:223.03,uom:'GAL',acres:98.9},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Lambda-Cy',gl:'456',rate:3.2,purch:128,cost:42.77,uom:'GAL',acres:98.9},
-    {cat:'WATER CONDITIONER',vendor:'HEFTY',product:'Water Rite',gl:'460',rate:1.2,purch:128,cost:80.86,uom:'GAL',acres:98.9},
-    {cat:'LT PLAN',vendor:'LINCOLN INS',product:'Life Insurance',gl:'410',rate:1,purch:1,cost:56.65,uom:'ACRES',acres:98.9},
-    {cat:'CROP INSURANCE',vendor:'FCSA',product:'RP 80% Beans',gl:'462',rate:1,purch:1,cost:7.47,uom:'ACRES',acres:98.9},
-  ], 98.9),
-
-  // FLD 6.0 — 134.2 ac SB COMMERCIAL
-  '10_2026': buildAppRows([
-    {cat:'FERTILIZER NON-N',vendor:'NEW COOP',product:'QLF Boost',gl:'459',rate:16,purch:128,cost:3.49,uom:'SEED',acres:134.2},
-    {cat:'SEED',vendor:'SENTS',product:'Soybean Seed Comm',gl:'455',rate:130000,purch:140000,cost:53.04,uom:'SEED',acres:134.2},
-    {cat:'SEED',vendor:'SENTS',product:'Pioneer Seed Treatment',gl:'455',rate:130000,purch:140000,cost:33.50,uom:'SEED',acres:134.2},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Sulfentrazone (Authority)',gl:'457',rate:6,purch:128,cost:70.58,uom:'GAL',acres:134.2},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Metribuzin 75DF',gl:'457',rate:5,purch:16,cost:11.35,uom:'GAL',acres:134.2},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Dual II',gl:'457',rate:16,purch:128,cost:38.67,uom:'GAL',acres:134.2},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Enlist One',gl:'457',rate:32,purch:128,cost:44.69,uom:'GAL',acres:134.2},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Liberty Generic',gl:'457',rate:43,purch:128,cost:18.90,uom:'GAL',acres:134.2},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Clethodium 2EC',gl:'457',rate:12,purch:128,cost:38.67,uom:'GAL',acres:134.2},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Taragon Xtra',gl:'457',rate:6,purch:128,cost:40.60,uom:'GAL',acres:134.2},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Ripara',gl:'457',rate:8,purch:128,cost:56.00,uom:'GAL',acres:134.2},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:134.2},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry Liberty',gl:'457',rate:1,purch:1,cost:0.38,uom:'GAL',acres:134.2},
-    {cat:'CHEM FUNG',vendor:'MUFF AG SERVICES',product:'Delaro',gl:'456',rate:8,purch:128,cost:223.03,uom:'GAL',acres:134.2},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Lambda-Cy',gl:'456',rate:3.2,purch:128,cost:42.77,uom:'GAL',acres:134.2},
-    {cat:'WATER CONDITIONER',vendor:'HEFTY',product:'Water Rite',gl:'460',rate:1.2,purch:128,cost:80.86,uom:'GAL',acres:134.2},
-    {cat:'LT PLAN',vendor:'LINCOLN INS',product:'Life Insurance',gl:'410',rate:1,purch:1,cost:56.65,uom:'ACRES',acres:134.2},
-    {cat:'CROP INSURANCE',vendor:'FCSA',product:'RP 80% Beans',gl:'462',rate:1,purch:1,cost:7.47,uom:'ACRES',acres:134.2},
-  ], 134.2),
-
-  // FLD 12.0 — 150.1 ac SB NON-GMO (PDF uses 150)
-  '11_2026': buildAppRows([
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'0-0-60',gl:'459',rate:160.63,purch:2000,cost:475.00,uom:'TONS',acres:150},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'11-52-00',gl:'459',rate:37.78,purch:2000,cost:850.00,uom:'TONS',acres:150},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Dry Spread',gl:'459',rate:1,purch:1,cost:7.55,uom:'TONS',acres:150.48},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Ag Saver 53.6%',gl:'457',rate:29,purch:128,cost:13.75,uom:'SEED',acres:150},
-    {cat:'SEED',vendor:'SENTS',product:'Soybean NonGMO',gl:'455',rate:130000,purch:140000,cost:46.92,uom:'SEED',acres:150},
-    {cat:'SEED',vendor:'SENTS',product:'Pioneer Seed Treatment',gl:'455',rate:130000,purch:140000,cost:33.50,uom:'SEED',acres:150},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Sulfentrazone (Authority)',gl:'457',rate:6,purch:128,cost:70.58,uom:'SEED',acres:150},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Metribuzin 75DF',gl:'457',rate:5,purch:16,cost:11.35,uom:'SEED',acres:150},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Treflan',gl:'457',rate:32,purch:128,cost:28.00,uom:'SEED',acres:150},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Anthem Maxx',gl:'457',rate:3.25,purch:128,cost:450.00,uom:'SEED',acres:150},
-    {cat:'CHEM HERB',vendor:'FBN',product:'First Rate (Generic)',gl:'457',rate:0.3,purch:1,cost:10.72,uom:'SEED',acres:150},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Precisive',gl:'457',rate:2.2,purch:128,cost:104.00,uom:'SEED',acres:150},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry',gl:'457',rate:2,purch:1,cost:0.38,uom:'SEED',acres:150},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Outlook',gl:'457',rate:12,purch:128,cost:102.62,uom:'SEED',acres:150},
-    {cat:'CHEM HERB',vendor:'NEW COOP',product:'BattleStar (FlexStar)',gl:'457',rate:16,purch:128,cost:33.41,uom:'SEED',acres:150},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Clethodium 2EC',gl:'457',rate:12,purch:128,cost:38.67,uom:'SEED',acres:150},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Ripara',gl:'457',rate:8,purch:128,cost:56.00,uom:'SEED',acres:150},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry (2nd)',gl:'457',rate:2,purch:1,cost:0.38,uom:'SEED',acres:150},
-    {cat:'CHEM FUNG',vendor:'MUFF AG SERVICES',product:'Delaro',gl:'456',rate:8,purch:128,cost:223.03,uom:'SEED',acres:150},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Lambda-Cy',gl:'456',rate:3.2,purch:128,cost:42.77,uom:'SEED',acres:150},
-    {cat:'WATER CONDITIONER',vendor:'HEFTY',product:'Water Rite',gl:'460',rate:1.2,purch:128,cost:80.86,uom:'SEED',acres:150},
-    {cat:'LT PLAN',vendor:'LINCOLN INS',product:'Life Insurance',gl:'410',rate:1,purch:1,cost:56.65,uom:'ACRES',acres:150},
-    {cat:'CROP INSURANCE',vendor:'FCSA',product:'RP 80% Beans',gl:'462',rate:1,purch:1,cost:7.47,uom:'ACRES',acres:150},
-  ], 150.1),
-
-  // FLD 14.0 — 79.4 ac SB COMMERCIAL
-  '12_2026': buildAppRows([
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'0-0-60',gl:'459',rate:128.98,purch:2000,cost:475.00,uom:'GAL',acres:79.4},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'11-52-00',gl:'459',rate:12.41,purch:2000,cost:850.00,uom:'GAL',acres:79.4},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Dry Spread',gl:'459',rate:1,purch:1,cost:7.55,uom:'GAL',acres:79.4},
-    {cat:'FERTILIZER NON-N',vendor:'NEW COOP',product:'QLF Boost',gl:'459',rate:16,purch:128,cost:3.49,uom:'GAL',acres:79.4},
-    {cat:'SEED',vendor:'SENTS',product:'Soybean Seed Comm',gl:'455',rate:130000,purch:140000,cost:53.04,uom:'SEED',acres:79.4},
-    {cat:'SEED',vendor:'SENTS',product:'Pioneer Seed Treatment',gl:'455',rate:130000,purch:140000,cost:33.50,uom:'SEED',acres:79.4},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Sulfentrazone (Authority)',gl:'457',rate:6,purch:128,cost:70.58,uom:'GAL',acres:79.4},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Metribuzin 75DF',gl:'457',rate:5,purch:16,cost:11.35,uom:'GAL',acres:79.4},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Dual II',gl:'457',rate:16,purch:128,cost:38.67,uom:'GAL',acres:79.4},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Enlist One',gl:'457',rate:32,purch:128,cost:44.69,uom:'GAL',acres:79.4},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Liberty Generic',gl:'457',rate:43,purch:128,cost:18.90,uom:'GAL',acres:79.4},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Clethodium 2EC',gl:'457',rate:12,purch:128,cost:38.67,uom:'GAL',acres:79.4},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Taragon Xtra',gl:'457',rate:6,purch:128,cost:40.60,uom:'GAL',acres:79.4},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Ripara',gl:'457',rate:8,purch:128,cost:56.00,uom:'GAL',acres:79.4},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:79.4},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry Liberty',gl:'457',rate:1,purch:1,cost:0.38,uom:'GAL',acres:79.4},
-    {cat:'CHEM FUNG',vendor:'MUFF AG SERVICES',product:'Delaro',gl:'456',rate:8,purch:128,cost:223.03,uom:'GAL',acres:79.4},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Lambda-Cy',gl:'456',rate:3.2,purch:128,cost:42.77,uom:'GAL',acres:79.4},
-    {cat:'WATER CONDITIONER',vendor:'HEFTY',product:'Water Rite',gl:'460',rate:1.2,purch:128,cost:80.86,uom:'GAL',acres:79.4},
-    {cat:'LT PLAN',vendor:'LINCOLN INS',product:'Life Insurance',gl:'410',rate:1,purch:1,cost:56.65,uom:'ACRES',acres:79.4},
-    {cat:'CROP INSURANCE',vendor:'FCSA',product:'RP 80% Beans',gl:'462',rate:1,purch:1,cost:7.47,uom:'ACRES',acres:79.4},
-  ], 79.4),
-
-  // FLD 16.0 — 318.5 ac SB RENWICK
-  '13_2026': buildAppRows([
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'0-0-60',gl:'459',rate:177.07,purch:2000,cost:475.00,uom:'GAL',acres:318.5},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'11-52-00',gl:'459',rate:47.04,purch:2000,cost:850.00,uom:'GAL',acres:318.5},
-    {cat:'FERTILIZER NON-N',vendor:'GOLD EAGLE',product:'Dry Spread',gl:'459',rate:1,purch:1,cost:7.55,uom:'GAL',acres:318.5},
-    {cat:'FERTILIZER NON-N',vendor:'NEW COOP',product:'QLF Boost',gl:'459',rate:16,purch:128,cost:3.49,uom:'GAL',acres:318.5},
-    {cat:'SEED',vendor:'PIONEER',product:'Soybean Seed Renwick',gl:'455',rate:130000,purch:140000,cost:73.00,uom:'GAL',acres:318.5},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Sulfentrazone (Authority)',gl:'457',rate:6,purch:128,cost:70.58,uom:'GAL',acres:318.5},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Metribuzin 75DF',gl:'457',rate:5,purch:16,cost:11.35,uom:'GAL',acres:318.5},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Dual II',gl:'457',rate:16,purch:128,cost:38.67,uom:'GAL',acres:318.5},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'Enlist One',gl:'457',rate:32,purch:128,cost:44.69,uom:'GAL',acres:318.5},
-    {cat:'GLYPHOSATE',vendor:'FBN',product:'Glypho5',gl:'456',rate:30,purch:128,cost:12.51,uom:'GAL',acres:318.5},
-    {cat:'CHEM HERB',vendor:'FBN',product:'Clethodium 2EC',gl:'457',rate:12,purch:128,cost:38.67,uom:'GAL',acres:318.5},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Taragon Xtra',gl:'457',rate:6,purch:128,cost:40.60,uom:'GAL',acres:318.5},
-    {cat:'CHEM HERB',vendor:'SENTS',product:'Ripara',gl:'457',rate:8,purch:128,cost:56.00,uom:'GAL',acres:318.5},
-    {cat:'CHEM HERB',vendor:'MUFF AG SERVICES',product:'AMS Dry',gl:'457',rate:2,purch:1,cost:0.38,uom:'GAL',acres:318.5},
-    {cat:'CHEM FUNG',vendor:'MUFF AG SERVICES',product:'Delaro',gl:'456',rate:8,purch:128,cost:223.03,uom:'GAL',acres:318.5},
-    {cat:'CHEM INSECT',vendor:'FBN',product:'Lambda-Cy',gl:'456',rate:3.2,purch:128,cost:42.77,uom:'GAL',acres:318.5},
-    {cat:'WATER CONDITIONER',vendor:'HEFTY',product:'Water Rite',gl:'460',rate:1.2,purch:128,cost:80.86,uom:'GAL',acres:318.5},
-    {cat:'LT PLAN',vendor:'LINCOLN INS',product:'Life Insurance',gl:'410',rate:1,purch:1,cost:43.40,uom:'ACRES',acres:244},
-    {cat:'CROP INSURANCE',vendor:'FCSA',product:'RP 80% Beans',gl:'462',rate:1,purch:1,cost:7.47,uom:'ACRES',acres:318.5},
-  ], 318.5),
-};
-
 /* ══════════ DEFAULTS ══════════ */
 const DEFAULTS = {
   settings:{
@@ -1434,7 +1031,7 @@ const DEFAULTS = {
     soyCommercialPrice:10.73,
     nongmoFutures:11.53,nongmoPremium:1.90,
     renwickPrice:11.13,
-    totalAcres:1698.2
+    totalAcres:0
   },
   glCodes:[
     {code:"403",desc:"Custom Work"},{code:"410",desc:"LT Plan / Life Insurance"},
@@ -1444,66 +1041,13 @@ const DEFAULTS = {
     {code:"462",desc:"Crop Insurance"}
   ],
   appCategories:["N FERTILIZER","N STAB","FERTILIZER NON-N","SEED","GLYPHOSATE","CHEM HERB","CHEM FUNG","CHEM INSECT","CUSTOM WORK","CROP INSURANCE","DRYING","PGR","WATER CONDITIONER","LT PLAN","OTHER"],
-  fields:[
-    {id:1, name:"FLD 2.0",  acres:153.9, crop:"corn",         landCost:275, aph:229},
-    {id:2, name:"FLD 3.0",  acres:158.2, crop:"corn",         landCost:275, aph:229},
-    {id:3, name:"FLD 7.0",  acres:146.6, crop:"corn",         landCost:275, aph:229},
-    {id:4, name:"FLD 9.0",  acres:132.8, crop:"corn",         landCost:275, aph:229},
-    {id:5, name:"FLD 10.1", acres:83.8,  crop:"corn",         landCost:275, aph:229},
-    {id:6, name:"FLD 10.2", acres:59.1,  crop:"corn",         landCost:275, aph:229},
-    {id:7, name:"FLD 17.0", acres:136.0, crop:"corn",         landCost:275, aph:229},
-    {id:8, name:"FLD 1.1",  acres:46.7,  crop:"soy-nongmo",   landCost:275, aph:65},
-    {id:9, name:"FLD 1.2",  acres:98.9,  crop:"soy-nongmo",   landCost:275, aph:65},
-    {id:10,name:"FLD 6.0",  acres:134.2, crop:"soy-commercial",landCost:275, aph:67},
-    {id:11,name:"FLD 12.0", acres:150.1, crop:"soy-nongmo",   landCost:275, aph:63},
-    {id:12,name:"FLD 14.0", acres:79.4,  crop:"soy-commercial",landCost:275, aph:69},
-    {id:13,name:"FLD 16.0", acres:318.5, crop:"soy-renwick",  landCost:275, aph:69},
-  ],
-  appPlans: {"1_2026":[{"id":1,"category":"N FERTILIZER","vendor":"GOLD EAGLE","product":"82-0-0","glCode":"459","rate":112,"purchUnit":1640,"costPerUnit":787.58,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":true,"notes":"","pass":"NH3 Pass"},{"id":2,"category":"N FERTILIZER","vendor":"NEW","product":"32-0-0","glCode":"459","rate":76.0928,"purchUnit":640,"costPerUnit":414,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":3,"category":"N FERTILIZER","vendor":"NEW","product":"ATS","glCode":"459","rate":38.85,"purchUnit":2000,"costPerUnit":312.3,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":4,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"0-0-60","glCode":"459","rate":116.67,"purchUnit":2000,"costPerUnit":475,"uom":"GAL","appliedAcres":153.9,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":5,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Dry Spread","glCode":"459","rate":1,"purchUnit":1,"costPerUnit":7.55,"uom":"GAL","appliedAcres":153.9,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":6,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"11-52-00","glCode":"459","rate":9.32,"purchUnit":2000,"costPerUnit":850,"uom":"GAL","appliedAcres":153.9,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":7,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Sulfur 85%","glCode":"459","rate":29.18,"purchUnit":2000,"costPerUnit":707.07,"uom":"GAL","appliedAcres":153.9,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":8,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"MicroSync Pro","glCode":"459","rate":10.08,"purchUnit":2000,"costPerUnit":2207.07,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":9,"category":"N STAB","vendor":"GOLD EAGLE","product":"Centuro","glCode":"459","rate":43.84,"purchUnit":128,"costPerUnit":28.13,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":true,"notes":"","pass":"NH3 Pass"},{"id":10,"category":"FERTILIZER NON-N","vendor":"MARK OLSON","product":"Smart K-B","glCode":"459","rate":32,"purchUnit":128,"costPerUnit":20,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":11,"category":"SEED","vendor":"JOHNSON","product":"VT2","glCode":"455","rate":33900,"purchUnit":80000,"costPerUnit":322.59,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":12,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Volley ATZ NXT Lite","glCode":"457","rate":57.6,"purchUnit":128,"costPerUnit":32.67,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":13,"category":"CHEM HERB","vendor":"FBN","product":"Willowwood Mesotrione","glCode":"457","rate":3,"purchUnit":128,"costPerUnit":52.21,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":14,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Atrazine 4L","glCode":"457","rate":11,"purchUnit":128,"costPerUnit":15,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":15,"category":"GLYPHOSATE","vendor":"FBN","product":"Glypho5","glCode":"456","rate":30,"purchUnit":128,"costPerUnit":12.51,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":16,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":17,"category":"CHEM HERB","vendor":"FBN","product":"Dual II","glCode":"457","rate":16,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":18,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":19,"category":"CHEM HERB","vendor":"FBN","product":"Stinger","glCode":"457","rate":0.875,"purchUnit":128,"costPerUnit":103.52,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":20,"category":"CHEM FUNG","vendor":"MUFF AG SERVICES","product":"Veltyma","glCode":"456","rate":7,"purchUnit":128,"costPerUnit":311,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":21,"category":"CHEM INSECT","vendor":"FBN","product":"Lambda-Cy","glCode":"456","rate":3.2,"purchUnit":128,"costPerUnit":42.77,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":22,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":23,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin (2nd)","glCode":"456","rate":8,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":24,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive (2nd)","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":25,"category":"FERTILIZER NON-N","vendor":"NEW COOP","product":"QLF Boost","glCode":"459","rate":16,"purchUnit":128,"costPerUnit":3.49,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":26,"category":"PGR","vendor":"MARK OLSON","product":"MegaGro L","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":179,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":27,"category":"WATER CONDITIONER","vendor":"HEFTY","product":"Water Rite","glCode":"460","rate":1.2,"purchUnit":128,"costPerUnit":80.86,"uom":"GAL","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":28,"category":"CUSTOM WORK","vendor":"ALL","product":"Custom Spraying","glCode":"403","rate":1,"purchUnit":1,"costPerUnit":13,"uom":"ACRES","appliedAcres":154,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":29,"category":"CROP INSURANCE","vendor":"FCSA","product":"RP 85% CORN","glCode":"462","rate":1,"purchUnit":1,"costPerUnit":20.71,"uom":"ACRES","appliedAcres":154,"dateApplied":"","isActual":true,"notes":""},{"id":30,"category":"DRYING","vendor":"HANCOCK COOP","product":"Drying LP","glCode":"458","rate":1,"purchUnit":1,"costPerUnit":22.9,"uom":"ACRES","appliedAcres":154,"dateApplied":"","isActual":false,"notes":""},{"id":31,"category":"CHEM FUNG","vendor":"HEFTY","product":"Contans","glCode":"456","rate":0.5,"purchUnit":1,"costPerUnit":19.34,"uom":"LB","appliedAcres":153.9,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"}],"2_2026":[{"id":1,"category":"N FERTILIZER","vendor":"GOLD EAGLE","product":"82-0-0","glCode":"459","rate":112,"purchUnit":1640,"costPerUnit":787.58,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":true,"notes":"","pass":"NH3 Pass"},{"id":2,"category":"N FERTILIZER","vendor":"NEW","product":"32-0-0","glCode":"459","rate":76.0928,"purchUnit":640,"costPerUnit":414,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":3,"category":"N FERTILIZER","vendor":"NEW","product":"ATS","glCode":"459","rate":38.85,"purchUnit":2000,"costPerUnit":312.3,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":4,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"0-0-60","glCode":"459","rate":181.07,"purchUnit":2000,"costPerUnit":475,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":5,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Dry Spread","glCode":"459","rate":1,"purchUnit":1,"costPerUnit":7.55,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":6,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"11-52-00","glCode":"459","rate":27,"purchUnit":2000,"costPerUnit":850,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":7,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Sulfur 85%","glCode":"459","rate":29.02,"purchUnit":2000,"costPerUnit":707.07,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":8,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"MicroSync Pro","glCode":"459","rate":10.06,"purchUnit":2000,"costPerUnit":2207.07,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":9,"category":"N STAB","vendor":"GOLD EAGLE","product":"Centuro","glCode":"459","rate":43.84,"purchUnit":128,"costPerUnit":28.13,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":true,"notes":"","pass":"NH3 Pass"},{"id":10,"category":"FERTILIZER NON-N","vendor":"MARK OLSON","product":"Smart K-B","glCode":"459","rate":32,"purchUnit":128,"costPerUnit":20,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":11,"category":"SEED","vendor":"JOHNSON","product":"VT2","glCode":"455","rate":33900,"purchUnit":80000,"costPerUnit":322.59,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":12,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Volley ATZ NXT Lite","glCode":"457","rate":57.6,"purchUnit":128,"costPerUnit":32.67,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":13,"category":"CHEM HERB","vendor":"FBN","product":"Willowwood Mesotrione","glCode":"457","rate":3,"purchUnit":128,"costPerUnit":52.21,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":14,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Atrazine 4L","glCode":"457","rate":11,"purchUnit":128,"costPerUnit":15,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":15,"category":"GLYPHOSATE","vendor":"FBN","product":"Glypho5","glCode":"456","rate":30,"purchUnit":128,"costPerUnit":12.51,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":16,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":17,"category":"CHEM HERB","vendor":"FBN","product":"Dual II","glCode":"457","rate":16,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":18,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":19,"category":"CHEM HERB","vendor":"FBN","product":"Stinger","glCode":"457","rate":0.875,"purchUnit":128,"costPerUnit":103.52,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":20,"category":"CHEM FUNG","vendor":"MUFF AG SERVICES","product":"Veltyma","glCode":"456","rate":7,"purchUnit":128,"costPerUnit":311,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":21,"category":"CHEM INSECT","vendor":"FBN","product":"Lambda-Cy","glCode":"456","rate":3.2,"purchUnit":128,"costPerUnit":42.77,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":22,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":23,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin (2nd)","glCode":"456","rate":8,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":24,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive (2nd)","glCode":"457","rate":5.5,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":25,"category":"FERTILIZER NON-N","vendor":"NEW COOP","product":"QLF Boost","glCode":"459","rate":16,"purchUnit":128,"costPerUnit":3.49,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":26,"category":"PGR","vendor":"MARK OLSON","product":"MegaGro L","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":179,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":27,"category":"WATER CONDITIONER","vendor":"HEFTY","product":"Water Rite","glCode":"460","rate":1.2,"purchUnit":128,"costPerUnit":80.86,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":28,"category":"CHEM FUNG","vendor":"HEFTY","product":"Contans","glCode":"456","rate":0.5,"purchUnit":1,"costPerUnit":19.34,"uom":"GAL","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":29,"category":"CUSTOM WORK","vendor":"ALL","product":"Custom Spraying","glCode":"403","rate":1,"purchUnit":1,"costPerUnit":13,"uom":"ACRES","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":30,"category":"CROP INSURANCE","vendor":"FCSA","product":"RP 85% CORN","glCode":"462","rate":1,"purchUnit":1,"costPerUnit":20.71,"uom":"ACRES","appliedAcres":158.2,"dateApplied":"","isActual":true,"notes":""},{"id":31,"category":"DRYING","vendor":"HANCOCK COOP","product":"Drying LP","glCode":"458","rate":1,"purchUnit":1,"costPerUnit":22.9,"uom":"ACRES","appliedAcres":158.2,"dateApplied":"","isActual":false,"notes":""}],"3_2026":[{"id":1,"category":"N FERTILIZER","vendor":"GOLD EAGLE","product":"82-0-0","glCode":"459","rate":112,"purchUnit":1640,"costPerUnit":787.58,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":true,"notes":"","pass":"NH3 Pass"},{"id":2,"category":"N FERTILIZER","vendor":"NEW","product":"32-0-0","glCode":"459","rate":76.0928,"purchUnit":640,"costPerUnit":414,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":3,"category":"N FERTILIZER","vendor":"NEW","product":"ATS","glCode":"459","rate":38.85,"purchUnit":2000,"costPerUnit":312.3,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":4,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"0-0-60","glCode":"459","rate":135,"purchUnit":2000,"costPerUnit":475,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":5,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Dry Spread","glCode":"459","rate":1,"purchUnit":1,"costPerUnit":7.55,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":6,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"11-52-00","glCode":"459","rate":13.65,"purchUnit":2000,"costPerUnit":850,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":7,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Sulfur 85%","glCode":"459","rate":29.16,"purchUnit":2000,"costPerUnit":707.07,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":8,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"MicroSync Pro","glCode":"459","rate":10.14,"purchUnit":2000,"costPerUnit":2207.07,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":9,"category":"N STAB","vendor":"GOLD EAGLE","product":"Centuro","glCode":"459","rate":43.84,"purchUnit":128,"costPerUnit":28.13,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":true,"notes":"","pass":"NH3 Pass"},{"id":10,"category":"FERTILIZER NON-N","vendor":"MARK OLSON","product":"Smart K-B","glCode":"459","rate":32,"purchUnit":128,"costPerUnit":20,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":11,"category":"SEED","vendor":"JOHNSON","product":"VT2","glCode":"455","rate":33900,"purchUnit":80000,"costPerUnit":322.59,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":12,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Volley ATZ NXT Lite","glCode":"457","rate":57.6,"purchUnit":128,"costPerUnit":32.67,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":13,"category":"CHEM HERB","vendor":"FBN","product":"Willowwood Mesotrione","glCode":"457","rate":3,"purchUnit":128,"costPerUnit":52.21,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":14,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Atrazine 4L","glCode":"457","rate":11,"purchUnit":128,"costPerUnit":15,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":15,"category":"GLYPHOSATE","vendor":"FBN","product":"Glypho5","glCode":"456","rate":30,"purchUnit":128,"costPerUnit":12.51,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":16,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":17,"category":"CHEM HERB","vendor":"FBN","product":"Dual II","glCode":"457","rate":16,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":18,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":19,"category":"CHEM HERB","vendor":"FBN","product":"Stinger","glCode":"457","rate":0.875,"purchUnit":128,"costPerUnit":103.52,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":20,"category":"CHEM FUNG","vendor":"MUFF AG SERVICES","product":"Veltyma","glCode":"456","rate":7,"purchUnit":128,"costPerUnit":311,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":21,"category":"CHEM INSECT","vendor":"FBN","product":"Lambda-Cy","glCode":"456","rate":3.2,"purchUnit":128,"costPerUnit":42.77,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":22,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":23,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin (2nd)","glCode":"456","rate":8,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":24,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive (2nd)","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":25,"category":"FERTILIZER NON-N","vendor":"NEW COOP","product":"QLF Boost","glCode":"459","rate":16,"purchUnit":128,"costPerUnit":3.49,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":26,"category":"PGR","vendor":"MARK OLSON","product":"MegaGro L","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":179,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":27,"category":"WATER CONDITIONER","vendor":"HEFTY","product":"Water Rite","glCode":"460","rate":1.2,"purchUnit":128,"costPerUnit":80.86,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":28,"category":"CHEM FUNG","vendor":"HEFTY","product":"Contans","glCode":"456","rate":0.5,"purchUnit":1,"costPerUnit":19.34,"uom":"GAL","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":29,"category":"LT PLAN","vendor":"LINCOLN INS","product":"Life Insurance","glCode":"410","rate":1,"purchUnit":1,"costPerUnit":56.65,"uom":"ACRES","appliedAcres":146.6,"dateApplied":"","isActual":true,"notes":""},{"id":30,"category":"CUSTOM WORK","vendor":"ALL","product":"Custom Spraying","glCode":"403","rate":1,"purchUnit":1,"costPerUnit":13,"uom":"ACRES","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":31,"category":"CROP INSURANCE","vendor":"FCSA","product":"RP 85% CORN","glCode":"462","rate":1,"purchUnit":1,"costPerUnit":20.71,"uom":"ACRES","appliedAcres":146.6,"dateApplied":"","isActual":true,"notes":""},{"id":32,"category":"DRYING","vendor":"HANCOCK COOP","product":"Drying LP","glCode":"458","rate":1,"purchUnit":1,"costPerUnit":22.9,"uom":"ACRES","appliedAcres":146.6,"dateApplied":"","isActual":false,"notes":""}],"4_2026":[{"id":1,"category":"N FERTILIZER","vendor":"NEW","product":"32-0-0","glCode":"459","rate":60.1664,"purchUnit":640,"costPerUnit":414,"uom":"GAL","appliedAcres":130,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":2,"category":"N FERTILIZER","vendor":"NEW","product":"ATS","glCode":"459","rate":24.975,"purchUnit":2000,"costPerUnit":312.3,"uom":"GAL","appliedAcres":130,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":3,"category":"CHEM HERB","vendor":"SENTS","product":"Instinct","glCode":"457","rate":42,"purchUnit":128,"costPerUnit":43.73,"uom":"GAL","appliedAcres":127,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":4,"category":"FERTILIZER NON-N","vendor":"HORSTMANN FARMS","product":"Manure Hauling","glCode":"459","rate":4483.9,"purchUnit":1,"costPerUnit":0.019,"uom":"GAL","appliedAcres":130,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":5,"category":"FERTILIZER NON-N","vendor":"MARK OLSON","product":"Smart K-B","glCode":"459","rate":32,"purchUnit":128,"costPerUnit":20,"uom":"GAL","appliedAcres":127,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":6,"category":"SEED","vendor":"JOHNSON","product":"VT2","glCode":"455","rate":33900,"purchUnit":80000,"costPerUnit":322.59,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":7,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Volley ATZ NXT Lite","glCode":"457","rate":57.6,"purchUnit":128,"costPerUnit":32.67,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":8,"category":"CHEM HERB","vendor":"FBN","product":"Willowwood Mesotrione","glCode":"457","rate":3,"purchUnit":128,"costPerUnit":52.21,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":9,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Atrazine 4L","glCode":"457","rate":11,"purchUnit":128,"costPerUnit":15,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":10,"category":"GLYPHOSATE","vendor":"FBN","product":"Glypho5","glCode":"456","rate":30,"purchUnit":128,"costPerUnit":12.51,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":11,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":12,"category":"CHEM HERB","vendor":"FBN","product":"Dual II","glCode":"457","rate":16,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":13,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":14,"category":"CHEM HERB","vendor":"FBN","product":"Stinger","glCode":"457","rate":0.875,"purchUnit":128,"costPerUnit":103.52,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":15,"category":"CHEM FUNG","vendor":"MUFF AG SERVICES","product":"Veltyma","glCode":"456","rate":7,"purchUnit":128,"costPerUnit":311,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":16,"category":"CHEM INSECT","vendor":"FBN","product":"Lambda-Cy","glCode":"456","rate":3.2,"purchUnit":128,"costPerUnit":42.77,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":17,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":18,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin (2nd)","glCode":"456","rate":8,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":19,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive (2nd)","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":20,"category":"FERTILIZER NON-N","vendor":"NEW COOP","product":"QLF Boost","glCode":"459","rate":16,"purchUnit":128,"costPerUnit":3.49,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":21,"category":"PGR","vendor":"MARK OLSON","product":"MegaGro L","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":179,"uom":"GAL","appliedAcres":133,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":22,"category":"WATER CONDITIONER","vendor":"HEFTY","product":"Water Rite","glCode":"460","rate":1.2,"purchUnit":128,"costPerUnit":80.86,"uom":"GAL","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":23,"category":"LT PLAN","vendor":"LINCOLN INS","product":"Life Insurance","glCode":"410","rate":1,"purchUnit":1,"costPerUnit":56.65,"uom":"ACRES","appliedAcres":133.1,"dateApplied":"","isActual":true,"notes":""},{"id":24,"category":"CUSTOM WORK","vendor":"ALL","product":"Custom Spraying","glCode":"403","rate":1,"purchUnit":1,"costPerUnit":13,"uom":"ACRES","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":25,"category":"CROP INSURANCE","vendor":"FCSA","product":"RP 85% CORN","glCode":"462","rate":1,"purchUnit":1,"costPerUnit":20.71,"uom":"ACRES","appliedAcres":133.1,"dateApplied":"","isActual":true,"notes":""},{"id":26,"category":"DRYING","vendor":"HANCOCK COOP","product":"Drying LP","glCode":"458","rate":1,"purchUnit":1,"costPerUnit":22.9,"uom":"ACRES","appliedAcres":133.1,"dateApplied":"","isActual":false,"notes":""}],"5_2026":[{"id":1,"category":"N FERTILIZER","vendor":"GOLD EAGLE","product":"82-0-0","glCode":"459","rate":112,"purchUnit":1640,"costPerUnit":787.58,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":true,"notes":"","pass":"NH3 Pass"},{"id":2,"category":"N FERTILIZER","vendor":"NEW","product":"32-0-0","glCode":"459","rate":76.0928,"purchUnit":640,"costPerUnit":414,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":3,"category":"N FERTILIZER","vendor":"NEW","product":"ATS","glCode":"459","rate":38.85,"purchUnit":2000,"costPerUnit":312.3,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":4,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"0-0-60","glCode":"459","rate":166.47,"purchUnit":2000,"costPerUnit":475,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":5,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Dry Spread","glCode":"459","rate":1,"purchUnit":1,"costPerUnit":7.55,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":6,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"11-52-00","glCode":"459","rate":42.21,"purchUnit":2000,"costPerUnit":850,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":7,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Sulfur 85%","glCode":"459","rate":29.07,"purchUnit":2000,"costPerUnit":707.07,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":8,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"MicroSync Pro","glCode":"459","rate":10,"purchUnit":2000,"costPerUnit":2207.07,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":9,"category":"N STAB","vendor":"GOLD EAGLE","product":"Centuro","glCode":"459","rate":43.84,"purchUnit":128,"costPerUnit":28.13,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":true,"notes":"","pass":"NH3 Pass"},{"id":10,"category":"FERTILIZER NON-N","vendor":"MARK OLSON","product":"Smart K-B","glCode":"459","rate":32,"purchUnit":128,"costPerUnit":20,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":11,"category":"SEED","vendor":"JOHNSON","product":"VT2","glCode":"455","rate":33900,"purchUnit":80000,"costPerUnit":322.59,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":12,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Volley ATZ NXT Lite","glCode":"457","rate":57.6,"purchUnit":128,"costPerUnit":32.67,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":13,"category":"CHEM HERB","vendor":"FBN","product":"Willowwood Mesotrione","glCode":"457","rate":3,"purchUnit":128,"costPerUnit":52.21,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":14,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Atrazine 4L","glCode":"457","rate":11,"purchUnit":128,"costPerUnit":15,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":15,"category":"GLYPHOSATE","vendor":"FBN","product":"Glypho5","glCode":"456","rate":30,"purchUnit":128,"costPerUnit":12.51,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":16,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":17,"category":"CHEM HERB","vendor":"FBN","product":"Dual II","glCode":"457","rate":16,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":18,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":19,"category":"CHEM HERB","vendor":"FBN","product":"Stinger","glCode":"457","rate":0.875,"purchUnit":128,"costPerUnit":103.52,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":20,"category":"CHEM FUNG","vendor":"MUFF AG SERVICES","product":"Veltyma","glCode":"456","rate":7,"purchUnit":128,"costPerUnit":311,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":21,"category":"CHEM INSECT","vendor":"FBN","product":"Lambda-Cy","glCode":"456","rate":3.2,"purchUnit":128,"costPerUnit":42.77,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":22,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":23,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin (2nd)","glCode":"456","rate":8,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":24,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive (2nd)","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":25,"category":"FERTILIZER NON-N","vendor":"NEW COOP","product":"QLF Boost","glCode":"459","rate":16,"purchUnit":128,"costPerUnit":3.49,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":26,"category":"PGR","vendor":"MARK OLSON","product":"MegaGro L","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":179,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":27,"category":"WATER CONDITIONER","vendor":"HEFTY","product":"Water Rite","glCode":"460","rate":1.2,"purchUnit":128,"costPerUnit":80.86,"uom":"GAL","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":28,"category":"LT PLAN","vendor":"LINCOLN INS","product":"Life Insurance","glCode":"410","rate":1,"purchUnit":1,"costPerUnit":56.65,"uom":"ACRES","appliedAcres":83.9,"dateApplied":"","isActual":true,"notes":""},{"id":29,"category":"CUSTOM WORK","vendor":"ALL","product":"Custom Spraying","glCode":"403","rate":1,"purchUnit":1,"costPerUnit":13,"uom":"ACRES","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":30,"category":"CROP INSURANCE","vendor":"FCSA","product":"RP 85% CORN","glCode":"462","rate":1,"purchUnit":1,"costPerUnit":20.71,"uom":"ACRES","appliedAcres":83.9,"dateApplied":"","isActual":true,"notes":""},{"id":31,"category":"DRYING","vendor":"HANCOCK COOP","product":"Drying LP","glCode":"458","rate":1,"purchUnit":1,"costPerUnit":22.9,"uom":"ACRES","appliedAcres":83.9,"dateApplied":"","isActual":false,"notes":""}],"6_2026":[{"id":1,"category":"N FERTILIZER","vendor":"GOLD EAGLE","product":"82-0-0","glCode":"459","rate":112,"purchUnit":1640,"costPerUnit":787.58,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":true,"notes":"","pass":"NH3 Pass"},{"id":2,"category":"N FERTILIZER","vendor":"NEW","product":"32-0-0","glCode":"459","rate":76.093,"purchUnit":640,"costPerUnit":414,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":3,"category":"N FERTILIZER","vendor":"NEW","product":"ATS","glCode":"459","rate":38.85,"purchUnit":2000,"costPerUnit":312.3,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":4,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"0-0-60","glCode":"459","rate":131.74,"purchUnit":2000,"costPerUnit":475,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":5,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Dry Spread","glCode":"459","rate":1,"purchUnit":1,"costPerUnit":7.55,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":6,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"11-52-00","glCode":"459","rate":14.11,"purchUnit":2000,"costPerUnit":850,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":7,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Sulfur 85%","glCode":"459","rate":28.93,"purchUnit":2000,"costPerUnit":707.07,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":8,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"MicroSync Pro","glCode":"459","rate":9.95,"purchUnit":2000,"costPerUnit":2207.07,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":9,"category":"N STAB","vendor":"GOLD EAGLE","product":"Centuro","glCode":"459","rate":43.84,"purchUnit":128,"costPerUnit":28.13,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":true,"notes":"","pass":"NH3 Pass"},{"id":10,"category":"FERTILIZER NON-N","vendor":"MARK OLSON","product":"Smart K-B","glCode":"459","rate":32,"purchUnit":128,"costPerUnit":20,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":11,"category":"SEED","vendor":"JOHNSON","product":"VT2","glCode":"455","rate":33900,"purchUnit":80000,"costPerUnit":322.59,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":12,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Volley ATZ NXT Lite","glCode":"457","rate":57.6,"purchUnit":128,"costPerUnit":32.67,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":13,"category":"CHEM HERB","vendor":"FBN","product":"Willowwood Mesotrione","glCode":"457","rate":3,"purchUnit":128,"costPerUnit":52.21,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":14,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Atrazine 4L","glCode":"457","rate":11,"purchUnit":128,"costPerUnit":15,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":15,"category":"GLYPHOSATE","vendor":"FBN","product":"Glypho5","glCode":"456","rate":30,"purchUnit":128,"costPerUnit":12.51,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":16,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":17,"category":"CHEM HERB","vendor":"FBN","product":"Dual II","glCode":"457","rate":16,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":18,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":19,"category":"CHEM HERB","vendor":"FBN","product":"Stinger","glCode":"457","rate":0.875,"purchUnit":128,"costPerUnit":103.52,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":20,"category":"CHEM FUNG","vendor":"MUFF AG SERVICES","product":"Veltyma","glCode":"456","rate":7,"purchUnit":128,"costPerUnit":311,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":21,"category":"CHEM INSECT","vendor":"FBN","product":"Lambda-Cy","glCode":"456","rate":3.2,"purchUnit":128,"costPerUnit":42.77,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":22,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":23,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin (2nd)","glCode":"456","rate":8,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":24,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive (2nd)","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":25,"category":"FERTILIZER NON-N","vendor":"NEW COOP","product":"QLF Boost","glCode":"459","rate":16,"purchUnit":128,"costPerUnit":3.49,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":26,"category":"PGR","vendor":"MARK OLSON","product":"MegaGro L","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":179,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":27,"category":"WATER CONDITIONER","vendor":"HEFTY","product":"Water Rite","glCode":"460","rate":1.2,"purchUnit":128,"costPerUnit":80.86,"uom":"GAL","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":28,"category":"LT PLAN","vendor":"LINCOLN INS","product":"Life Insurance","glCode":"410","rate":1,"purchUnit":1,"costPerUnit":56.65,"uom":"ACRES","appliedAcres":59.1,"dateApplied":"","isActual":true,"notes":""},{"id":29,"category":"CUSTOM WORK","vendor":"ALL","product":"Custom Spraying","glCode":"403","rate":1,"purchUnit":1,"costPerUnit":13,"uom":"ACRES","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":30,"category":"CROP INSURANCE","vendor":"FCSA","product":"RP 85% CORN","glCode":"462","rate":1,"purchUnit":1,"costPerUnit":20.71,"uom":"ACRES","appliedAcres":59.1,"dateApplied":"","isActual":true,"notes":""},{"id":31,"category":"DRYING","vendor":"HANCOCK COOP","product":"Drying LP","glCode":"458","rate":1,"purchUnit":1,"costPerUnit":22.9,"uom":"ACRES","appliedAcres":59.1,"dateApplied":"","isActual":false,"notes":""}],"7_2026":[{"id":1,"category":"N FERTILIZER","vendor":"GOLD EAGLE","product":"82-0-0","glCode":"459","rate":112,"purchUnit":1640,"costPerUnit":787.58,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":true,"notes":"","pass":"NH3 Pass"},{"id":2,"category":"N FERTILIZER","vendor":"NEW","product":"32-0-0","glCode":"459","rate":76.0928,"purchUnit":640,"costPerUnit":414,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":3,"category":"N FERTILIZER","vendor":"NEW","product":"ATS","glCode":"459","rate":38.85,"purchUnit":2000,"costPerUnit":312.3,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"32 Spray Pass"},{"id":4,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"0-0-60","glCode":"459","rate":188.31,"purchUnit":2000,"costPerUnit":475,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":5,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Dry Spread","glCode":"459","rate":1,"purchUnit":1,"costPerUnit":7.55,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":6,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"11-52-00","glCode":"459","rate":32.1,"purchUnit":2000,"costPerUnit":850,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":7,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Sulfur 85%","glCode":"459","rate":29.38,"purchUnit":2000,"costPerUnit":707.07,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":8,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"MicroSync Pro","glCode":"459","rate":10.12,"purchUnit":2000,"costPerUnit":2207.07,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":9,"category":"N STAB","vendor":"GOLD EAGLE","product":"Centuro","glCode":"459","rate":43.84,"purchUnit":128,"costPerUnit":28.13,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":true,"notes":"","pass":"NH3 Pass"},{"id":10,"category":"FERTILIZER NON-N","vendor":"MARK OLSON","product":"Smart K-B","glCode":"459","rate":32,"purchUnit":128,"costPerUnit":20,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":11,"category":"SEED","vendor":"JOHNSON","product":"VT2","glCode":"455","rate":33900,"purchUnit":80000,"costPerUnit":322.59,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":12,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Volley ATZ NXT Lite","glCode":"457","rate":57.6,"purchUnit":128,"costPerUnit":32.67,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":13,"category":"CHEM HERB","vendor":"FBN","product":"Willowwood Mesotrione","glCode":"457","rate":3,"purchUnit":128,"costPerUnit":52.21,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":14,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Atrazine 4L","glCode":"457","rate":11,"purchUnit":128,"costPerUnit":15,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":15,"category":"GLYPHOSATE","vendor":"FBN","product":"Glypho5","glCode":"456","rate":30,"purchUnit":128,"costPerUnit":12.51,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":16,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":17,"category":"CHEM HERB","vendor":"FBN","product":"Dual II","glCode":"457","rate":16,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":18,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":19,"category":"CHEM HERB","vendor":"FBN","product":"Stinger","glCode":"457","rate":0.875,"purchUnit":128,"costPerUnit":103.52,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":20,"category":"CHEM FUNG","vendor":"MUFF AG SERVICES","product":"Veltyma","glCode":"456","rate":7,"purchUnit":128,"costPerUnit":311,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":21,"category":"CHEM INSECT","vendor":"FBN","product":"Lambda-Cy","glCode":"456","rate":3.2,"purchUnit":128,"costPerUnit":42.77,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":22,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":23,"category":"CHEM INSECT","vendor":"FBN","product":"Bifenthrin (2nd)","glCode":"456","rate":8,"purchUnit":128,"costPerUnit":43.51,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":24,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive (2nd)","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":25,"category":"FERTILIZER NON-N","vendor":"NEW COOP","product":"QLF Boost","glCode":"459","rate":16,"purchUnit":128,"costPerUnit":3.49,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":26,"category":"PGR","vendor":"MARK OLSON","product":"MegaGro L","glCode":"456","rate":4,"purchUnit":128,"costPerUnit":179,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":27,"category":"WATER CONDITIONER","vendor":"HEFTY","product":"Water Rite","glCode":"460","rate":1.2,"purchUnit":128,"costPerUnit":80.86,"uom":"GAL","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":28,"category":"CUSTOM WORK","vendor":"ALL","product":"Custom Spraying","glCode":"403","rate":1,"purchUnit":1,"costPerUnit":13,"uom":"ACRES","appliedAcres":136,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":29,"category":"CROP INSURANCE","vendor":"FCSA","product":"RP 85% CORN","glCode":"462","rate":1,"purchUnit":1,"costPerUnit":20.71,"uom":"ACRES","appliedAcres":136,"dateApplied":"","isActual":true,"notes":""},{"id":30,"category":"DRYING","vendor":"HANCOCK COOP","product":"Drying LP","glCode":"458","rate":1,"purchUnit":1,"costPerUnit":22.9,"uom":"ACRES","appliedAcres":136,"dateApplied":"","isActual":false,"notes":""}],"8_2026":[{"id":1,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"0-0-60","glCode":"459","rate":233.68,"purchUnit":2000,"costPerUnit":475,"uom":"TONS","appliedAcres":46.7,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":2,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"11-52-00","glCode":"459","rate":54.3,"purchUnit":2000,"costPerUnit":850,"uom":"TONS","appliedAcres":46.7,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":3,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Dry Spread","glCode":"459","rate":1,"purchUnit":1,"costPerUnit":7.55,"uom":"TONS","appliedAcres":46.7,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":4,"category":"FERTILIZER NON-N","vendor":"NEW COOP","product":"QLF Boost","glCode":"459","rate":16,"purchUnit":128,"costPerUnit":3.49,"uom":"UNITS","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":5,"category":"SEED","vendor":"SENTS","product":"Soybean NonGMO","glCode":"455","rate":130000,"purchUnit":140000,"costPerUnit":46.92,"uom":"UNITS","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":6,"category":"SEED","vendor":"SENTS","product":"Pioneer Seed Treatment","glCode":"455","rate":130000,"purchUnit":140000,"costPerUnit":33.5,"uom":"UNITS","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":7,"category":"CHEM HERB","vendor":"FBN","product":"Sulfentrazone (Authority)","glCode":"457","rate":6,"purchUnit":128,"costPerUnit":70.58,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass 2"},{"id":8,"category":"CHEM HERB","vendor":"FBN","product":"Metribuzin 75DF","glCode":"457","rate":5,"purchUnit":16,"costPerUnit":11.35,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass 2"},{"id":9,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Treflan","glCode":"457","rate":32,"purchUnit":128,"costPerUnit":28,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":10,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Anthem Maxx","glCode":"457","rate":3.25,"purchUnit":128,"costPerUnit":450,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":11,"category":"CHEM HERB","vendor":"FBN","product":"First Rate (Generic)","glCode":"457","rate":0.3,"purchUnit":1,"costPerUnit":10.72,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":12,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":13,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":14,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Outlook","glCode":"457","rate":12,"purchUnit":128,"costPerUnit":102.62,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":15,"category":"CHEM HERB","vendor":"NEW COOP","product":"BattleStar (FlexStar)","glCode":"457","rate":16,"purchUnit":128,"costPerUnit":33.41,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":16,"category":"CHEM HERB","vendor":"FBN","product":"Clethodium 2EC","glCode":"457","rate":12,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":17,"category":"CHEM HERB","vendor":"SENTS","product":"Ripara","glCode":"457","rate":8,"purchUnit":128,"costPerUnit":56,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":18,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry (2nd)","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":19,"category":"CHEM FUNG","vendor":"MUFF AG SERVICES","product":"Delaro","glCode":"456","rate":8,"purchUnit":128,"costPerUnit":223.03,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":20,"category":"CHEM INSECT","vendor":"FBN","product":"Lambda-Cy","glCode":"456","rate":3.2,"purchUnit":128,"costPerUnit":42.77,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":21,"category":"WATER CONDITIONER","vendor":"HEFTY","product":"Water Rite","glCode":"460","rate":1.2,"purchUnit":128,"costPerUnit":80.86,"uom":"GAL","appliedAcres":46.7,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":22,"category":"LT PLAN","vendor":"LINCOLN INS","product":"Life Insurance","glCode":"410","rate":1,"purchUnit":1,"costPerUnit":56.77,"uom":"ACRES","appliedAcres":46.8,"dateApplied":"","isActual":true,"notes":""},{"id":23,"category":"CROP INSURANCE","vendor":"FCSA","product":"RP 80% Beans","glCode":"462","rate":1,"purchUnit":1,"costPerUnit":7.49,"uom":"ACRES","appliedAcres":46.8,"dateApplied":"","isActual":true,"notes":""}],"9_2026":[{"id":1,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"0-0-60","glCode":"459","rate":224.25,"purchUnit":2000,"costPerUnit":475,"uom":"TONS","appliedAcres":98.9,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":2,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"11-52-00","glCode":"459","rate":46.06,"purchUnit":2000,"costPerUnit":850,"uom":"TONS","appliedAcres":98.9,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":3,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Dry Spread","glCode":"459","rate":1,"purchUnit":1,"costPerUnit":7.55,"uom":"TONS","appliedAcres":98.9,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":4,"category":"FERTILIZER NON-N","vendor":"NEW COOP","product":"QLF Boost","glCode":"459","rate":16,"purchUnit":128,"costPerUnit":3.49,"uom":"SEED","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":5,"category":"SEED","vendor":"SENTS","product":"Soybean NonGMO","glCode":"455","rate":130000,"purchUnit":140000,"costPerUnit":46.92,"uom":"SEED","appliedAcres":99,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":6,"category":"SEED","vendor":"SENTS","product":"Pioneer Seed Treatment","glCode":"455","rate":130000,"purchUnit":140000,"costPerUnit":33.5,"uom":"SEED","appliedAcres":99,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":7,"category":"CHEM HERB","vendor":"FBN","product":"Sulfentrazone (Authority)","glCode":"457","rate":6,"purchUnit":128,"costPerUnit":70.58,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass 2"},{"id":8,"category":"CHEM HERB","vendor":"FBN","product":"Metribuzin 75DF","glCode":"457","rate":5,"purchUnit":16,"costPerUnit":11.35,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass 2"},{"id":9,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Treflan","glCode":"457","rate":32,"purchUnit":128,"costPerUnit":28,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":10,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Anthem Maxx","glCode":"457","rate":3.25,"purchUnit":128,"costPerUnit":450,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":11,"category":"CHEM HERB","vendor":"FBN","product":"First Rate (Generic)","glCode":"457","rate":0.3,"purchUnit":1,"costPerUnit":10.72,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":12,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":13,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":14,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Outlook","glCode":"457","rate":12,"purchUnit":128,"costPerUnit":102.62,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":15,"category":"CHEM HERB","vendor":"NEW COOP","product":"BattleStar (FlexStar)","glCode":"457","rate":16,"purchUnit":128,"costPerUnit":33.41,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":16,"category":"CHEM HERB","vendor":"FBN","product":"Clethodium 2EC","glCode":"457","rate":12,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":17,"category":"CHEM HERB","vendor":"SENTS","product":"Ripara","glCode":"457","rate":8,"purchUnit":128,"costPerUnit":56,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":18,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry (2nd)","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":19,"category":"CHEM FUNG","vendor":"MUFF AG SERVICES","product":"Delaro","glCode":"456","rate":8,"purchUnit":128,"costPerUnit":223.03,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":20,"category":"CHEM INSECT","vendor":"FBN","product":"Lambda-Cy","glCode":"456","rate":3.2,"purchUnit":128,"costPerUnit":42.77,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":21,"category":"WATER CONDITIONER","vendor":"HEFTY","product":"Water Rite","glCode":"460","rate":1.2,"purchUnit":128,"costPerUnit":80.86,"uom":"GAL","appliedAcres":98.9,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":22,"category":"LT PLAN","vendor":"LINCOLN INS","product":"Life Insurance","glCode":"410","rate":1,"purchUnit":1,"costPerUnit":56.65,"uom":"ACRES","appliedAcres":98.9,"dateApplied":"","isActual":true,"notes":""},{"id":23,"category":"CROP INSURANCE","vendor":"FCSA","product":"RP 80% Beans","glCode":"462","rate":1,"purchUnit":1,"costPerUnit":7.47,"uom":"ACRES","appliedAcres":98.9,"dateApplied":"","isActual":true,"notes":""}],"10_2026":[{"id":1,"category":"FERTILIZER NON-N","vendor":"NEW COOP","product":"QLF Boost","glCode":"459","rate":16,"purchUnit":128,"costPerUnit":3.49,"uom":"SEED","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":2,"category":"SEED","vendor":"SENTS","product":"Soybean Seed Comm","glCode":"455","rate":130000,"purchUnit":140000,"costPerUnit":53.04,"uom":"SEED","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":3,"category":"SEED","vendor":"SENTS","product":"Pioneer Seed Treatment","glCode":"455","rate":130000,"purchUnit":140000,"costPerUnit":33.5,"uom":"SEED","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":4,"category":"CHEM HERB","vendor":"FBN","product":"Sulfentrazone (Authority)","glCode":"457","rate":6,"purchUnit":128,"costPerUnit":70.58,"uom":"GAL","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":5,"category":"CHEM HERB","vendor":"FBN","product":"Metribuzin 75DF","glCode":"457","rate":5,"purchUnit":16,"costPerUnit":11.35,"uom":"GAL","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":6,"category":"CHEM HERB","vendor":"FBN","product":"Dual II","glCode":"457","rate":16,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":7,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Enlist One","glCode":"457","rate":32,"purchUnit":128,"costPerUnit":44.69,"uom":"GAL","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":8,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Liberty Generic","glCode":"457","rate":43,"purchUnit":128,"costPerUnit":18.9,"uom":"GAL","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":9,"category":"CHEM HERB","vendor":"FBN","product":"Clethodium 2EC","glCode":"457","rate":12,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":10,"category":"CHEM HERB","vendor":"SENTS","product":"Taragon Xtra","glCode":"457","rate":6,"purchUnit":128,"costPerUnit":40.6,"uom":"GAL","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":11,"category":"CHEM HERB","vendor":"SENTS","product":"Ripara","glCode":"457","rate":8,"purchUnit":128,"costPerUnit":56,"uom":"GAL","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":12,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":13,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry Liberty","glCode":"457","rate":1,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":14,"category":"CHEM FUNG","vendor":"MUFF AG SERVICES","product":"Delaro","glCode":"456","rate":8,"purchUnit":128,"costPerUnit":223.03,"uom":"GAL","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":15,"category":"CHEM INSECT","vendor":"FBN","product":"Lambda-Cy","glCode":"456","rate":3.2,"purchUnit":128,"costPerUnit":42.77,"uom":"GAL","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":16,"category":"WATER CONDITIONER","vendor":"HEFTY","product":"Water Rite","glCode":"460","rate":1.2,"purchUnit":128,"costPerUnit":80.86,"uom":"GAL","appliedAcres":134.2,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":17,"category":"LT PLAN","vendor":"LINCOLN INS","product":"Life Insurance","glCode":"410","rate":1,"purchUnit":1,"costPerUnit":56.65,"uom":"ACRES","appliedAcres":134.2,"dateApplied":"","isActual":true,"notes":""},{"id":18,"category":"CROP INSURANCE","vendor":"FCSA","product":"RP 80% Beans","glCode":"462","rate":1,"purchUnit":1,"costPerUnit":7.47,"uom":"ACRES","appliedAcres":134.2,"dateApplied":"","isActual":true,"notes":""}],"11_2026":[{"id":1,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"0-0-60","glCode":"459","rate":160.63,"purchUnit":2000,"costPerUnit":475,"uom":"TONS","appliedAcres":150,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":2,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"11-52-00","glCode":"459","rate":37.78,"purchUnit":2000,"costPerUnit":850,"uom":"TONS","appliedAcres":150,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":3,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Dry Spread","glCode":"459","rate":1,"purchUnit":1,"costPerUnit":7.55,"uom":"TONS","appliedAcres":150.48,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":5,"category":"SEED","vendor":"SENTS","product":"Soybean NonGMO","glCode":"455","rate":130000,"purchUnit":140000,"costPerUnit":46.92,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":6,"category":"SEED","vendor":"SENTS","product":"Pioneer Seed Treatment","glCode":"455","rate":130000,"purchUnit":140000,"costPerUnit":33.5,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":7,"category":"CHEM HERB","vendor":"FBN","product":"Sulfentrazone (Authority)","glCode":"457","rate":6,"purchUnit":128,"costPerUnit":70.58,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass 2"},{"id":8,"category":"CHEM HERB","vendor":"FBN","product":"Metribuzin 75DF","glCode":"457","rate":5,"purchUnit":16,"costPerUnit":11.35,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass 2"},{"id":9,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Treflan","glCode":"457","rate":32,"purchUnit":128,"costPerUnit":28,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":10,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Anthem Maxx","glCode":"457","rate":3.25,"purchUnit":128,"costPerUnit":450,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":11,"category":"CHEM HERB","vendor":"FBN","product":"First Rate (Generic)","glCode":"457","rate":0.3,"purchUnit":1,"costPerUnit":10.72,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":12,"category":"CHEM HERB","vendor":"SENTS","product":"Precisive","glCode":"457","rate":2.2,"purchUnit":128,"costPerUnit":104,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":13,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":14,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Outlook","glCode":"457","rate":12,"purchUnit":128,"costPerUnit":102.62,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":15,"category":"CHEM HERB","vendor":"NEW COOP","product":"BattleStar (FlexStar)","glCode":"457","rate":16,"purchUnit":128,"costPerUnit":33.41,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":16,"category":"CHEM HERB","vendor":"FBN","product":"Clethodium 2EC","glCode":"457","rate":12,"purchUnit":128,"costPerUnit":38.67,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":17,"category":"CHEM HERB","vendor":"SENTS","product":"Ripara","glCode":"457","rate":8,"purchUnit":128,"costPerUnit":56,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":18,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry (2nd)","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass 2"},{"id":19,"category":"CHEM FUNG","vendor":"MUFF AG SERVICES","product":"Delaro","glCode":"456","rate":8,"purchUnit":128,"costPerUnit":223.03,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":20,"category":"CHEM INSECT","vendor":"FBN","product":"Lambda-Cy","glCode":"456","rate":3.2,"purchUnit":128,"costPerUnit":42.77,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":21,"category":"WATER CONDITIONER","vendor":"HEFTY","product":"Water Rite","glCode":"460","rate":1.2,"purchUnit":128,"costPerUnit":80.86,"uom":"SEED","appliedAcres":150,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":22,"category":"LT PLAN","vendor":"LINCOLN INS","product":"Life Insurance","glCode":"410","rate":1,"purchUnit":1,"costPerUnit":56.65,"uom":"ACRES","appliedAcres":150,"dateApplied":"","isActual":true,"notes":""},{"id":23,"category":"CROP INSURANCE","vendor":"FCSA","product":"RP 80% Beans","glCode":"462","rate":1,"purchUnit":1,"costPerUnit":7.47,"uom":"ACRES","appliedAcres":150,"dateApplied":"","isActual":true,"notes":""}],"12_2026":[{"id":1,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"0-0-60","glCode":"459","rate":128.98,"purchUnit":2000,"costPerUnit":475,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":2,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"11-52-00","glCode":"459","rate":12.41,"purchUnit":2000,"costPerUnit":850,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":3,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Dry Spread","glCode":"459","rate":1,"purchUnit":1,"costPerUnit":7.55,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":4,"category":"FERTILIZER NON-N","vendor":"NEW COOP","product":"QLF Boost","glCode":"459","rate":16,"purchUnit":128,"costPerUnit":3.49,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":5,"category":"SEED","vendor":"SENTS","product":"Soybean Seed Comm","glCode":"455","rate":130000,"purchUnit":140000,"costPerUnit":53.04,"uom":"SEED","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":6,"category":"SEED","vendor":"SENTS","product":"Pioneer Seed Treatment","glCode":"455","rate":130000,"purchUnit":140000,"costPerUnit":33.5,"uom":"SEED","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":7,"category":"CHEM HERB","vendor":"FBN","product":"Sulfentrazone (Authority)","glCode":"457","rate":6,"purchUnit":128,"costPerUnit":70.58,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":8,"category":"CHEM HERB","vendor":"FBN","product":"Metribuzin 75DF","glCode":"457","rate":5,"purchUnit":16,"costPerUnit":11.35,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":9,"category":"CHEM HERB","vendor":"FBN","product":"Dual II","glCode":"457","rate":16,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":10,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Enlist One","glCode":"457","rate":32,"purchUnit":128,"costPerUnit":44.69,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":11,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Liberty Generic","glCode":"457","rate":43,"purchUnit":128,"costPerUnit":18.9,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":12,"category":"CHEM HERB","vendor":"FBN","product":"Clethodium 2EC","glCode":"457","rate":12,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":13,"category":"CHEM HERB","vendor":"SENTS","product":"Taragon Xtra","glCode":"457","rate":6,"purchUnit":128,"costPerUnit":40.6,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":14,"category":"CHEM HERB","vendor":"SENTS","product":"Ripara","glCode":"457","rate":8,"purchUnit":128,"costPerUnit":56,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":15,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":16,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry Liberty","glCode":"457","rate":1,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":17,"category":"CHEM FUNG","vendor":"MUFF AG SERVICES","product":"Delaro","glCode":"456","rate":8,"purchUnit":128,"costPerUnit":223.03,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":18,"category":"CHEM INSECT","vendor":"FBN","product":"Lambda-Cy","glCode":"456","rate":3.2,"purchUnit":128,"costPerUnit":42.77,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":19,"category":"WATER CONDITIONER","vendor":"HEFTY","product":"Water Rite","glCode":"460","rate":1.2,"purchUnit":128,"costPerUnit":80.86,"uom":"GAL","appliedAcres":79.4,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":20,"category":"LT PLAN","vendor":"LINCOLN INS","product":"Life Insurance","glCode":"410","rate":1,"purchUnit":1,"costPerUnit":56.65,"uom":"ACRES","appliedAcres":79.4,"dateApplied":"","isActual":true,"notes":""},{"id":21,"category":"CROP INSURANCE","vendor":"FCSA","product":"RP 80% Beans","glCode":"462","rate":1,"purchUnit":1,"costPerUnit":7.47,"uom":"ACRES","appliedAcres":79.4,"dateApplied":"","isActual":true,"notes":""}],"13_2026":[{"id":1,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"0-0-60","glCode":"459","rate":177.07,"purchUnit":2000,"costPerUnit":475,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":2,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"11-52-00","glCode":"459","rate":47.04,"purchUnit":2000,"costPerUnit":850,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":3,"category":"FERTILIZER NON-N","vendor":"GOLD EAGLE","product":"Dry Spread","glCode":"459","rate":1,"purchUnit":1,"costPerUnit":7.55,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":true,"notes":"","pass":"Dry Fertilizer Pass"},{"id":4,"category":"FERTILIZER NON-N","vendor":"NEW COOP","product":"QLF Boost","glCode":"459","rate":16,"purchUnit":128,"costPerUnit":3.49,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":5,"category":"SEED","vendor":"PIONEER","product":"Soybean Seed Renwick","glCode":"455","rate":130000,"purchUnit":140000,"costPerUnit":73,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Planting Pass"},{"id":6,"category":"CHEM HERB","vendor":"FBN","product":"Sulfentrazone (Authority)","glCode":"457","rate":6,"purchUnit":128,"costPerUnit":70.58,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":7,"category":"CHEM HERB","vendor":"FBN","product":"Metribuzin 75DF","glCode":"457","rate":5,"purchUnit":16,"costPerUnit":11.35,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Pre-Emerge Spray Pass"},{"id":8,"category":"CHEM HERB","vendor":"FBN","product":"Dual II","glCode":"457","rate":16,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":9,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"Enlist One","glCode":"457","rate":32,"purchUnit":128,"costPerUnit":44.69,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":10,"category":"GLYPHOSATE","vendor":"FBN","product":"Glypho5","glCode":"456","rate":30,"purchUnit":128,"costPerUnit":12.51,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":11,"category":"CHEM HERB","vendor":"FBN","product":"Clethodium 2EC","glCode":"457","rate":12,"purchUnit":128,"costPerUnit":38.67,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":12,"category":"CHEM HERB","vendor":"SENTS","product":"Taragon Xtra","glCode":"457","rate":6,"purchUnit":128,"costPerUnit":40.6,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":13,"category":"CHEM HERB","vendor":"SENTS","product":"Ripara","glCode":"457","rate":8,"purchUnit":128,"costPerUnit":56,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":14,"category":"CHEM HERB","vendor":"MUFF AG SERVICES","product":"AMS Dry","glCode":"457","rate":2,"purchUnit":1,"costPerUnit":0.38,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Post-Emerge Spray Pass"},{"id":15,"category":"CHEM FUNG","vendor":"MUFF AG SERVICES","product":"Delaro","glCode":"456","rate":8,"purchUnit":128,"costPerUnit":223.03,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":16,"category":"CHEM INSECT","vendor":"FBN","product":"Lambda-Cy","glCode":"456","rate":3.2,"purchUnit":128,"costPerUnit":42.77,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":17,"category":"WATER CONDITIONER","vendor":"HEFTY","product":"Water Rite","glCode":"460","rate":1.2,"purchUnit":128,"costPerUnit":80.86,"uom":"GAL","appliedAcres":318.5,"dateApplied":"","isActual":false,"notes":"","pass":"Fungicide Pass"},{"id":18,"category":"LT PLAN","vendor":"LINCOLN INS","product":"Life Insurance","glCode":"410","rate":1,"purchUnit":1,"costPerUnit":56.65,"uom":"ACRES","appliedAcres":244,"dateApplied":"","isActual":true,"notes":""},{"id":19,"category":"CROP INSURANCE","vendor":"FCSA","product":"RP 80% Beans","glCode":"462","rate":1,"purchUnit":1,"costPerUnit":7.47,"uom":"ACRES","appliedAcres":318.5,"dateApplied":"","isActual":true,"notes":""}]},
-  budgets:[
-    {id:"corn",name:"Corn",totalAcres:870.4,aph:229,cropType:"corn",lineItems:[
-      {id:1,category:"Operating",label:"Land Rent",perAcre:275},
-      {id:2,category:"Operating",label:"Machinery — field ops",perAcre:0},
-    ]},
-    {id:"soy-commercial",name:"SB Commercial",totalAcres:213.6,aph:68,cropType:"soy-commercial",lineItems:[
-      {id:1,category:"Operating",label:"Land Rent",perAcre:275},
-      {id:2,category:"Operating",label:"Machinery — field ops",perAcre:0},
-    ]},
-    {id:"soy-nongmo",name:"SB Non-GMO",totalAcres:295.7,aph:63,cropType:"soy-nongmo",lineItems:[
-      {id:1,category:"Operating",label:"Land Rent",perAcre:275},
-      {id:2,category:"Operating",label:"Non-GMO Premium",perAcre:0},
-    ]},
-    {id:"soy-renwick",name:"SB Renwick",totalAcres:318.5,aph:69,cropType:"soy-renwick",lineItems:[
-      {id:1,category:"Operating",label:"Land Rent",perAcre:275},
-    ]},
-  ],
-  contracts:[
-    {id:1,crop:"corn",date:"11/14/25",type:"Hedge",  elevator:"",bu:10000,price:4.73,basis:-0.28,premium:0,delivery:"",year:"2026",notes:"Contract 150008"},
-    {id:2,crop:"corn",date:"11/14/25",type:"Hedge",  elevator:"",bu:10000,price:4.73,basis:-0.28,premium:0,delivery:"",year:"2026",notes:"Contract 150009"},
-    {id:3,crop:"corn",date:"2/27/26", type:"Hedge",  elevator:"",bu:10000,price:4.69,basis:-0.28,premium:0,delivery:"",year:"2026",notes:"Contract 151453"},
-    {id:4,crop:"corn",date:"2/27/26", type:"Cash",   elevator:"",bu:10000,price:4.69,basis:-0.23,premium:0,delivery:"",year:"2026",notes:"Contract 151452"},
-    {id:5,crop:"corn",date:"3/5/26",  type:"Cash",   elevator:"",bu:10000,price:4.75,basis:-0.23,premium:0,delivery:"",year:"2026",notes:"Contract 151691"},
-    {id:6,crop:"corn",date:"3/6/26",  type:"Cash",   elevator:"",bu:10000,price:4.83,basis:-0.23,premium:0,delivery:"",year:"2026",notes:"Contract 152036"},
-  ],
+  fields:[],
+  appPlans:{},
+  budgets:[],
+  contracts:[],
   equipment:[],
-  overhead:[
-    {id:1, category:"Machinery & Equipment", name:"Mach Rent",      vendor:"", date:"", amount:83840},
-    {id:2, category:"Insurance",              name:"Insurance",     vendor:"", date:"", amount:48900},
-    {id:3, category:"Utilities",              name:"Utilities",     vendor:"", date:"", amount:6650},
-    {id:4, category:"Miscellaneous",          name:"Misc Exp",      vendor:"", date:"", amount:14690},
-    {id:5, category:"Miscellaneous",          name:"Building Repairs",vendor:"",date:"",amount:1550},
-    {id:6, category:"Machinery & Equipment", name:"Machine Repair", vendor:"", date:"", amount:50000},
-    {id:7, category:"Fuel & Oil",            name:"Fuel & Oil",   vendor:"", date:"", amount:35000},
-    {id:8, category:"Machinery & Equipment", name:"Owned Truck",   vendor:"", date:"", amount:11500},
-    {id:9, category:"Labor",                  name:"Labor",         vendor:"", date:"", amount:100476},
-    {id:10,category:"Interest & Finance",    name:"Interest",      vendor:"", date:"", amount:6307},
-    {id:11,category:"Labor",                  name:"Family Living", vendor:"", date:"", amount:39750},
-  ],
-  loans:[
-    {id:1,lender:"John Deere",type:"Equipment",balance:66067,rate:2.7,payment:34166,frequency:"Annual",maturity:"Apr 1, 2028",notes:""},
-    {id:2,lender:"FCSA",type:"Operating",balance:0,rate:7.5,payment:0,frequency:"Annual",maturity:"—",notes:"Operating line"},
-    {id:3,lender:"Brock Bin",type:"Other",balance:45327,rate:3.0,payment:16009,frequency:"Annual",maturity:"Jul 25, 2029",notes:""},
-  ],
+  overhead:[],
+  loans:[],
   mtm:{cornPrice:4.45,cornBasis:0,cornPremium:0,soyCommPrice:10.50,soyCommBasis:0,soyNgmoPrice:10.50,soyNgmoBasis:0,soyRenwickPrice:10.50,soyRenwickBasis:0,lastFetched:null},
   products:[],
   inputPlans:[],
@@ -1825,21 +1369,8 @@ function promptSeedActiveYear(e){ if(e)e.stopPropagation(); closeYearMenu();
   alert(`Seeded ${dest} from ${src}. Review and adjust crop assignments where your rotation changes for ${dest}.`);
 }
 
-// seedMissingPlans: for any field whose plan key exists in PDF_PLANS but is absent
-// from S.appPlans, copy the PDF_PLANS data in.  This is a one-time forward migration
-// — it never overwrites existing cloud plan data.
-function seedMissingPlans(){
-  if(!S.appPlans)S.appPlans={};
-  let seeded=false;
-  Object.keys(PDF_PLANS).forEach(key=>{
-    if(!S.appPlans[key]||S.appPlans[key].length===0){
-      S.appPlans[key]=JSON.parse(JSON.stringify(PDF_PLANS[key]));
-      seeded=true;
-      console.log('Seeded plan from PDF_PLANS:',key);
-    }
-  });
-  return seeded; // caller can decide whether to save
-}
+// Total acres when none is typed in Settings: the sum of this year's fields.
+function farmAcres(){return (S.fields||[]).reduce((a,f)=>a+(+f.acres||0),0)||1;}
 
 function loadState(){
   // Build defaults in the multi-year shape, then hydrate the active year's working keys.
@@ -1947,9 +1478,6 @@ async function loadFromCloud(){
       _baseline=dataStats(data.data);
       _cloudLoadOk=true;
       pcxLoad();
-      // Seed any app plan keys that exist in PDF_PLANS but are missing from cloud.
-      const seeded=seedMissingPlans();
-      if(seeded){console.log('Saving newly seeded plans to cloud…');save();}
     } else {
       // No row returned. Saving is allowed, but only as a brand-new INSERT — if a row
       // actually exists (e.g. a permission glitch hid it) the insert is refused.
@@ -3399,14 +2927,14 @@ function deleteField(id){if(!confirm('Remove field?'))return;S.fields=S.fields.f
 function openAddFieldModal(){
   openModal(`<div class="fr fr2"><div class="fg"><label class="fl">Field Name</label><input class="fi" id="nf-name" style="width:100%"></div><div class="fg"><label class="fl">Acres</label><input class="fi" id="nf-acres" type="number" style="width:100%"></div></div>
     <div class="fr fr3"><div class="fg"><label class="fl">Enterprise</label><select class="fi" id="nf-crop" style="width:100%"><option value="corn">Corn</option><option value="soy-commercial">SB Commercial</option><option value="soy-nongmo">SB Non-GMO</option><option value="soy-renwick">SB Renwick</option></select></div>
-    <div class="fg"><label class="fl">Land Cost ($/ac)</label><input class="fi" id="nf-land" type="number" value="275" style="width:100%"></div>
+    <div class="fg"><label class="fl">Land Cost ($/ac)</label><input class="fi" id="nf-land" type="number" value="" style="width:100%"></div>
     <div class="fg"><label class="fl">APH (bu/ac)</label><input class="fi" id="nf-aph" type="number" style="width:100%"></div></div>
     <button class="btn btn-p" style="margin-top:10px" onclick="saveNewField()">Add</button>`,'Add Field');
 }
 function saveNewField(){
   const name=document.getElementById('nf-name').value.trim();const acres=parseFloat(document.getElementById('nf-acres').value)||0;
   if(!name||!acres){alert('Enter name and acres.');return;}
-  S.fields.push({id:nid(S.fields),name,acres,crop:document.getElementById('nf-crop').value,landCost:parseFloat(document.getElementById('nf-land').value)||275,aph:parseFloat(document.getElementById('nf-aph').value)||0});
+  S.fields.push({id:nid(S.fields),name,acres,crop:document.getElementById('nf-crop').value,landCost:parseFloat(document.getElementById('nf-land').value)||0,aph:parseFloat(document.getElementById('nf-aph').value)||0});
   save();closeModal();renderFields();
 }
 
@@ -4062,7 +3590,7 @@ function renderMktCropIns(){
         </div>
         <div class="fr fr2">
           <div class="fg"><label class="fl">Insured Acres</label>
-            <input class="fi" id="mci-acres" type="number" value="870.4" oninput="calcMktCropIns()" style="width:100%"></div>
+            <input class="fi" id="mci-acres" type="number" value="${Math.round(farmAcres())}" oninput="calcMktCropIns()" style="width:100%"></div>
           <div class="fg"><label class="fl">Already Sold (bu)</label>
             <input class="fi" id="mci-sold" type="number" value="0" oninput="calcMktCropIns()" style="width:100%"></div>
         </div>
@@ -4084,7 +3612,7 @@ function renderMktCropIns(){
 
 function prefillMciCorn(){
   const cornFields=S.fields.filter(f=>f.crop==='corn');
-  const cornAc=cornFields.reduce((a,f)=>a+(+f.acres),0)||870.4;
+  const cornAc=cornFields.reduce((a,f)=>a+(+f.acres),0)||farmAcres();
   const sold=contractStats('corn').bu;
   document.getElementById('mci-crop').value='corn';
   document.getElementById('mci-cov').value=S.settings.ciCornCov||0.85;
@@ -4389,17 +3917,6 @@ function saveNewContract(){
    Everything reconciles to the overhead lines it replaces, so nothing is counted
    twice. Yard/grain-handling machines and unused machines are spread by acres. */
 const MACH_POWER='power',MACH_IMPL='implement',MACH_TRUCK='truck',MACH_YARD='yard';
-const MACH_DEFAULT_MACHINES=[
-  // name, group, owned, value
-  ['S780 Combine',MACH_POWER,true,450000],['Cornhead',MACH_IMPL,true,50000],['Beanhead',MACH_IMPL,true,105000],
-  ['8370RT',MACH_POWER,true,255000],['1775NT Planter',MACH_IMPL,true,245000],
-  ['9530T',MACH_POWER,false,175000],['8320RT',MACH_POWER,false,125000],
-  ['2210 Field Cult',MACH_IMPL,false,45000],['2730 Ripper',MACH_IMPL,false,40000],['1790 Planter',MACH_IMPL,false,55000],
-  ['9524T Sprayer',MACH_IMPL,false,55000],['Fast 8100',MACH_IMPL,false,25000],['Grain Cart',MACH_IMPL,false,35000],
-  ['6115D',MACH_YARD,false,40000],['6115D Cab',MACH_YARD,false,55000],['Skidloader',MACH_YARD,false,50000],
-  ['2015 Mack CXU613 #1',MACH_TRUCK,false,40000],['2015 Mack CXU613 #2',MACH_TRUCK,false,40000],
-  ['2011 Wilson Trailer',MACH_TRUCK,false,25000],['2017 Wilson Trailer',MACH_TRUCK,false,33000],
-];
 const MACH_SPRAY_PASSES=['32 Spray Pass','Pre-Emerge Spray Pass','Pre-Emerge Spray Pass 2','Post-Emerge Spray Pass','Post-Emerge Spray Pass 2'];
 const MACH_ALL_CROPS=['corn','soy-commercial','soy-nongmo','soy-renwick'];
 const MACH_SOY=['soy-commercial','soy-nongmo','soy-renwick'];
@@ -4407,25 +3924,7 @@ let machTab='summary';
 
 function ensureMach(){
   if(!S.machinery||typeof S.machinery!=='object'){
-    const cy=String(new Date().getFullYear());
-    const machines=MACH_DEFAULT_MACHINES.map((m,i)=>({id:i+1,name:m[0],group:m[1],owned:m[2],value:m[3],vals:m[2]&&m[3]>0?{[cy]:m[3]}:{},deprRate:null}));
-    const id=n=>(machines.find(m=>m.name===n)||{}).id;
-    const trucks=machines.filter(m=>m.group===MACH_TRUCK).map(m=>m.id);
-    const P=(name,mids,acPerHr,gph,src,extra)=>Object.assign({name,machines:mids,acPerHr,gph,basis:'acres',customRate:0},src,extra||{});
-    const passes=[
-      P('Field cultivate',[id('9530T'),id('2210 Field Cult')],30,23,{crops:MACH_ALL_CROPS}),
-      P('Rip (corn stalks → beans)',[id('9530T'),id('2730 Ripper')],10,25,{crops:MACH_SOY}),
-      P('NH3',[id('9530T')],30,25,{planPasses:[['NH3 Pass',[]]]}),
-      P('32% sidedress',[id('8320RT'),id('Fast 8100')],27,12,{planPasses:[['32 Spray Pass',[],[4]]]}),
-      P('Plant corn',[id('8370RT'),id('1775NT Planter')],30,10,{crops:['corn']}),
-      P('Plant beans',[id('8320RT'),id('1790 Planter')],15,20,{crops:MACH_SOY}),
-      P('Spray',[id('8320RT'),id('9524T Sprayer')],80,5,{planPasses:MACH_SPRAY_PASSES.map(n=>[n,n==='32 Spray Pass'?[4]:[]])}),
-      P('Combine corn',[id('S780 Combine'),id('Cornhead')],10,25,{crops:['corn']}),
-      P('Combine beans',[id('S780 Combine'),id('Beanhead')],12.5,25,{crops:MACH_SOY}),
-      P('Grain cart',[id('8370RT'),id('Grain Cart')],9,5,{crops:MACH_ALL_CROPS}),
-      P('Hauling',trucks,0,0,{crops:MACH_ALL_CROPS},{basis:'bushels'}),
-    ].map((p,i)=>({id:i+1,...p}));
-    S.machinery={machines,passes,settings:{deprRate:0.10,binRent:0,costOfMoney:0.06,replInflation:0.03}};
+    S.machinery={machines:[],passes:[],settings:{deprRate:0.10,binRent:0,costOfMoney:0.06,replInflation:0.03}};
   }
   const M=S.machinery;
   if(!Array.isArray(M.machines))M.machines=[];
@@ -4442,14 +3941,6 @@ function ensureMach(){
     }
     delete m.priorValue;
   });
-  // One-time fix: the semis and trailers are rented (part of Mach Rent), not owned by the corporation
-  if(!M.settings.trucksRentedV1){
-    const dv={'2015 Mack CXU613 #1':40000,'2015 Mack CXU613 #2':40000,'2011 Wilson Trailer':25000,'2017 Wilson Trailer':33000};
-    M.machines.forEach(m=>{if(m.name in dv&&m.owned){
-      const yv=Object.keys(m.vals||{}).sort((a,b)=>b-a).map(k=>+m.vals[k]).find(v=>v>0);
-      m.owned=false;m.value=+m.value>0?+m.value:(yv||dv[m.name]);m.vals={};}});
-    M.settings.trucksRentedV1=true;
-  }
   if(M.settings.rentedFromFamily==null)M.settings.rentedFromFamily=true;
   return M;
 }
@@ -5488,7 +4979,7 @@ function updateSaleDecision(){
   const matFields=S.fields.filter(f=>f.crop===matCrop);
   const matAc=matFields.reduce((a,f)=>a+(+f.acres),0)||1;
   const matInputCPA=matFields.length?matFields.reduce((a,f)=>a+(+f.acres)*getFieldCostPerAcre(f),0)/matAc:0;
-  const matRentCPA=matFields.length?matFields.reduce((a,f)=>a+(+f.acres)*(+f.landCost||0),0)/matAc:275;
+  const matRentCPA=matFields.length?matFields.reduce((a,f)=>a+(+f.acres)*(+f.landCost||0),0)/matAc:0;
   const matFullCPA=matInputCPA+matRentCPA+ohPA+machPAFields(matFields);
   const baseCost=costBasis==='full'?matFullCPA:matInputCPA;
 
@@ -6345,7 +5836,7 @@ function saveSettings(){
   S.settings.nongmoPremium=parseFloat(document.getElementById('st-nongmo-premium').value)||2.50;
   {const v=parseFloat(document.getElementById('st-renwick-premium').value);S.settings.renwickPremium=v>=0?v:0.70;}
   S.settings.renwickPrice=parseFloat(document.getElementById('st-renwick').value)||0;
-  S.settings.totalAcres=parseFloat(document.getElementById('st-acres').value)||1698.2;
+  S.settings.totalAcres=parseFloat(document.getElementById('st-acres').value)||farmAcres();
   S.settings.ciCornAph=parseFloat(document.getElementById('ci-st-corn-aph').value)||229;
   S.settings.ciCornCov=parseFloat(document.getElementById('ci-st-corn-cov').value)||0.85;
   S.settings.ciCornSpring=parseFloat(document.getElementById('ci-st-corn-spring').value)||4.62;
@@ -6388,7 +5879,7 @@ function deleteCat(i){if(!confirm('Remove category?'))return;S.appCategories.spl
 
 /* ══════════ JSON BACKUP ══════════ */
 async function resetAllData(){
-  const typed=prompt('This erases ALL farm data (every crop year, field, plan and contract) and replaces it with the original defaults.\n\nDownload a backup first if you might want it back.\n\nType RESET to confirm:');
+  const typed=prompt('This erases ALL farm data (every crop year, field, plan and contract) and leaves the site blank.\n\nDownload a backup first if you might want it back.\n\nType RESET to confirm:');
   if(typed===null) return;
   if(typed.trim()!=='RESET'){ alert('Reset cancelled — you must type RESET exactly.'); return; }
   S=mergeDefaults(JSON.parse(JSON.stringify(DEFAULTS)),true);
@@ -7844,7 +7335,7 @@ function renderInputsPlans(cont){
 function renderIPBuilder(plan){
   const passes=[...new Set((plan.items||[]).map(i=>i.pass||'General'))];
   if(!passes.length) passes.push('General');
-  const acres=plan.acres||S.settings?.totalAcres||1698.2;
+  const acres=plan.acres||S.settings?.totalAcres||farmAcres();
   let totalCPA=0;
   let passHTML='';
 
@@ -7892,7 +7383,7 @@ function renderIPComparison(){
   const calc=p=>{ let t=0; (p.items||[]).forEach(li=>{t+=(li.rate||0)*(li.price||0)/(li.purchUnit||128);}); return t; };
   const tA=calc(pA), tB=calc(pB);
   const diff=tA-tB;
-  const acres=Math.max(pA.acres||1698.2,pB.acres||1698.2);
+  const acres=Math.max(pA.acres||farmAcres(),pB.acres||farmAcres());
   const allProds=[...new Set([...(pA.items||[]).map(i=>i.product),...(pB.items||[]).map(i=>i.product)])];
   let rows='';
   allProds.forEach(prod=>{
@@ -7931,7 +7422,7 @@ function ipCreatePlan(){
   const name=prompt('Plan name (e.g. "Corn Pre-Emerge — Option A"):');
   if(!name) return;
   const id='ip'+Date.now();
-  S.inputPlans.push({id,name,acres:S.settings?.totalAcres||1698.2,items:[]});
+  S.inputPlans.push({id,name,acres:S.settings?.totalAcres||farmAcres(),items:[]});
   window._curInputPlan=id; save(); renderInputsPage();
 }
 function ipDeletePlan(id){
@@ -7940,7 +7431,7 @@ function ipDeletePlan(id){
   window._curInputPlan=''; save(); renderInputsPage();
 }
 function ipUpdateName(id,val){ const p=(S.inputPlans||[]).find(x=>x.id===id); if(p){p.name=val;save();} }
-function ipUpdateAcres(id,val){ const p=(S.inputPlans||[]).find(x=>x.id===id); if(p){p.acres=parseFloat(val)||1698.2;save();renderInputsPage();} }
+function ipUpdateAcres(id,val){ const p=(S.inputPlans||[]).find(x=>x.id===id); if(p){p.acres=parseFloat(val)||farmAcres();save();renderInputsPage();} }
 function ipNewPass(planId){
   const name=prompt('Pass name (e.g. "Post-Emerge Pass"):'); if(!name) return;
   ipAddLine(planId,name);
@@ -9251,7 +8742,7 @@ function renderInputsSummary(cont){
       <tbody>${rows}</tbody></table>
     </div>`;
   });
-  const totalAcres=S.settings?.totalAcres||1698.2;
+  const totalAcres=S.settings?.totalAcres||farmAcres();
   cont.innerHTML=`
     <div class="mg" style="grid-template-columns:repeat(3,1fr);margin-bottom:14px">
       <div class="mc"><div class="ml">Total input cost</div><div class="mv">$${grandTotal.toLocaleString('en-US',{maximumFractionDigits:0})}</div><div class="ms">all fields</div></div>
@@ -10994,14 +10485,6 @@ const GRAIN_CROPS=[
   {key:'soy-nongmo',label:'SB Non-GMO',icon:'🟢'},
   {key:'soy-renwick',label:'SB Renwick',icon:'🔵'},
 ];
-const GRAIN_DEFAULT_BINS=[
-  ['1',19500,'corn','storage'],['2',19500,'corn','storage'],['3',19500,'corn','storage'],
-  ['11',27500,'corn','storage'],['14',58000,'corn','storage'],['Pennington',5500,'corn','storage'],
-  ['Wet',27500,'corn','overflow'],['Cooling',4500,'corn','overflow'],['Overhead',2000,'corn','overflow'],
-  ['GSI (Bin 15)',33500,'soy-nongmo','storage'],
-  ['5',13000,'soy-renwick','storage'],['6',9500,'soy-renwick','storage'],['7',9500,'soy-renwick','storage'],
-];
-const GRAIN_DEFAULT_BUYERS=['Five Star - Klemme','Gold Eagle','Puris','Pioneer Renwick','NEW Coop'];
 let grainTab='position';
 
 function gEsc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -11010,13 +10493,10 @@ function gYear(){return String(S.activeYear||S.settings.year);}
 function gCropLabel(k){const c=GRAIN_CROPS.find(x=>x.key===k);return c?c.label:(k||'—');}
 function gCropIcon(k){const c=GRAIN_CROPS.find(x=>x.key===k);return c?c.icon:'';}
 
-// Create S.grain with your bins the first time the page opens. Only fills what's missing.
+// Create an empty S.grain the first time the page opens. Only fills what's missing.
 function ensureGrain(){
   if(!S.grain||typeof S.grain!=='object'){
-    S.grain={
-      bins:GRAIN_DEFAULT_BINS.map((b,i)=>({id:i+1,name:b[0],capacity:b[1],crop:b[2],type:b[3]})),
-      loads:[],deliveries:[],complete:{},buyers:GRAIN_DEFAULT_BUYERS.slice()
-    };
+    S.grain={bins:[],loads:[],deliveries:[],complete:{},buyers:[]};
   }
   const g=S.grain;
   ['bins','loads','deliveries','buyers'].forEach(k=>{if(!Array.isArray(g[k]))g[k]=[];});
@@ -12018,48 +11498,10 @@ const BS_GL_LABEL={'455':'Seed','459':'Fertilizer','456':'Chemicals — insectic
 let bsOpen={};
 function ensureBS(){
   if(!S.balanceSheet||typeof S.balanceSheet!=='object'){
-    // First time: start from the FINPACK 5/31/2026 schedules and the 9/1/2026 cash balance
-    S.balanceSheet={
-      start:{date:'2026-09-01',cash:-136000},
-      months:[],snapshots:[],
-      items:{
-        prepaid:[],ar:[],otherCur:[],
-        hedge:[{name:'RCG account balance (114)',amt:116}],
-        payables:[],
-        buildings:[
-          {name:'Bin site — leg, pit & bins (175)',year:2015,cost:172734,market:125923},
-          {name:'Improvements — kitchen (179)',year:2015,cost:3044,market:2219},
-          {name:'House new roof, gutter',year:2019,cost:12539,market:9140},
-          {name:'Bin #15 (GSI)',year:2021,cost:121663,market:88692},
-          {name:'Bin #13 — moved bin',year:2022,cost:13834,market:11287},
-        ],
-        otherLT:[
-          {name:'Five Star Coop stock',cost:100,market:100},{name:'Five Star Coop Local',cost:1313,market:1313},{name:'Five Star Coop Regional',cost:1444,market:1444},
-          {name:'Gold Eagle Class A',cost:500,market:500},{name:'Gold Eagle A Local',cost:3150,market:3150},{name:'Gold Eagle A Regional Pref',cost:1735,market:1735},
-          {name:'Preferred Class D',cost:1941,market:1941},{name:'Gold Eagle 2016 Allocation',cost:1213,market:1213},
-        ],
-      },
-      finpack:{date:'2026-05-31',netWorth:2075758},
-    };
-    // Loans: actual balances at 9/30/2026, FINPACK rates, payment month, balance-sheet class, PCMARS code
-    (S.loans||[]).forEach(l=>{
-      const n=(l.lender||'').toLowerCase();
-      if(/deere/.test(n)){Object.assign(l,{balance:66067.30,rate:2.65,dueMonth:4,cls:'intermediate',pcCode:'257'});}
-      else if(/brock/.test(n)){Object.assign(l,{balance:30650.32,rate:2.91,dueMonth:8,cls:'long',pcCode:'266'});}
-      else if(/fcsa|farm credit/.test(n)&&/operat/i.test(l.type||'')){Object.assign(l,{cls:'current',pcCode:'222'});}
-    });
-    // Machinery: FINPACK cost (book) values; add the BATCO conveyor
-    const M=ensureMach(),cy=new Date().getFullYear();
-    const book={'S780 Combine':748552,'8370RT':250182,'1775NT Planter':318500};
-    M.machines.forEach(m=>{if(m.name in book&&m.book==null)m.book=book[m.name];});
-    if(!M.machines.some(m=>/batco/i.test(m.name)))M.machines.push({id:nid(M.machines),name:'BATCO conveyor',group:MACH_YARD,owned:true,value:9315,vals:{[cy]:9315},deprRate:null,book:11500,cost:11500,boughtYear:2023});
+    S.balanceSheet={start:{date:bsToday(),cash:0},months:[],snapshots:[],items:{}};
   }
   const B=S.balanceSheet;
-  if(!B.hedgeLineV1){
-    if(!(S.loans||[]).some(l=>/hedg/i.test(l.lender||'')))S.loans.push({id:nid(S.loans),lender:'FCSA Hedge line',type:'Operating',balance:-2.67,rate:0,payment:0,frequency:'Annual',maturity:'—',notes:'CBOT futures & options',cls:'current',limit:0});
-    B.hedgeLineV1=true;
-  }
-  if(!B.start)B.start={date:'2026-09-01',cash:0};
+  if(!B.start)B.start={date:bsToday(),cash:0};
   ['months','snapshots'].forEach(k=>{if(!Array.isArray(B[k]))B[k]=[];});
   if(!B.items)B.items={};
   ['prepaid','ar','otherCur','hedge','payables','buildings','otherLT'].forEach(k=>{if(!Array.isArray(B.items[k]))B.items[k]=[];});
@@ -12702,9 +12144,13 @@ function pcxDrillOH(k){
     <div class="table-scroll" style="max-height:300px;overflow:auto"><table><thead><tr><th>Date</th><th>Vendor</th><th>Description</th><th>Code</th><th class="tr">Amount</th></tr></thead><tbody>${ar+pay||'<tr><td colspan="5" style="color:var(--g400)">None</td></tr>'}</tbody></table></div>`,`${g?g[1]:k} — ${pcxYear}`,true);
 }
 
-const CF_LY_FY='2026';
-const CF_LY={"167":[0,0,0,1491,0,0,0,0,0,0,0,0],"175":[0,0,0,0,0,0,0,0,0,0,34952,15070],"222":[50000,-50000,0,0,0,0,0,0,0,0,0,0],"223":[0,0,0,0,0,0,0,0,0,0,0,0],"256":[0,0,0,0,0,0,0,-31000,0,0,0,0],"265":[-26513,0,0,0,0,0,0,0,0,0,0,0],"266":[0,0,0,0,0,0,0,0,0,0,-14676,0],"301":[0,108175,101919,199189,0,33876,48342,0,183667,88142,644,0],"302":[14146,175499,51541,0,7223,191021,51962,0,0,36068,0,4579],"320":[0,0,0,0,32802,0,0,0,0,0,0,0],"352":[8666,18724,0,0,0,0,82701,19179,69069,0,0,0],"356":[18,0,0,1491,0,0,542,0,0,0,0,0],"357":[0,0,0,1491,0,0,0,0,0,0,0,0],"360":[0,0,0,0,0,0,0,0,0,0,0,0],"401":[53,8570,4050,276,1426,911,0,10003,2764,13543,102,16675],"402":[0,5494,2274,14043,0,592,9810,4529,1104,615,642,1301],"403":[2160,11075,0,0,0,2381,2790,0,0,570,14322,4829],"404":[0,42,0,1490,3121,0,5965,25,0,0,50,477],"406":[382,464,3421,726,361,0,757,344,344,378,434,501],"407":[0,0,0,91580,0,77051,0,0,0,158480,0,117051],"409":[568,59,4,4,4,4,4,3170,4,104,1337,4],"410":[0,0,0,0,0,0,0,48980,0,0,0,0],"411":[0,169,0,169,85,0,85,85,0,93,0,0],"412":[0,0,20925,0,0,20925,0,0,20925,0,0,20925],"413":[0,0,0,0,0,0,0,133220,-66610,0,0,0],"414":[0,0,0,0,0,0,0,0,78,0,0,92],"415":[0,39,665,150,3015,497,0,300,390,150,0,800],"422":[0,0,670,0,0,0,0,690,0,0,0,0],"426":[419,420,433,433,444,451,451,451,451,451,557,472],"455":[0,32708,5197,130142,0,8315,5197,0,0,2079,0,-2844],"456":[0,0,3481,0,30487,0,12530,-7160,0,0,3161,0],"457":[-1260,0,23078,0,55892,0,195,0,0,3172,0,0],"458":[0,8304,0,0,0,0,0,0,0,0,0,8648],"459":[0,0,12107,0,6018,0,0,0,0,764,5000,140089],"460":[0,0,0,0,0,0,0,0,0,0,0,1878],"462":[29256,0,0,0,0,0,0,0,0,0,0,0],"480":[0,0,35390,0,0,0,0,0,0,0,4388,0],"510":[2249,2249,2249,2249,2249,2249,2249,2249,2249,2249,2249,2249],"511":[0,1320,0,0,0,1320,0,0,1320,0,1320,0],"512":[0,0,0,0,0,84,0,0,0,0,0,0],"541":[3356,3356,3356,3356,3356,3356,3356,3356,3356,3356,3356,3356],"542":[2321,2321,2321,2321,2321,2321,2321,2321,2321,2321,2321,2321],"595":[0,0,0,0,0,3799,0,0,7000,0,0,7000],"596":[0,0,0,7488,0,65,1830,0,0,0,0,3660],"903":[0,0,1766,0,0,2503,0,0,1136,0,0,6714],"904":[0,0,0,4753,5155,0,0,0,0,9908,0,0],"951":[0,0,3738,0,0,4094,0,0,2683,0,0,3200]};
-const CF_LY_BU={corn:[0,28201,24315,46090,0,8085,10873,0,42220,22166,0,0],soy:[0,18559,4989,0,0,16288,4793,0,0,2113,0,0]};
+// Last year's cash flow by PCMARS code and month (Sep–Aug), and bushels sold by month. It lives in the saved data
+// (S.cfLastYear = {fy, codes:{code:[12]}, bu:{corn:[12],soy:[12]}}), not in this file, which anyone can read.
+var CF_LY_FY='',CF_LY={},CF_LY_BU={corn:[],soy:[]};
+function cfUseLastYear(){
+  const x=S.cfLastYear&&typeof S.cfLastYear==='object'?S.cfLastYear:{};
+  CF_LY_FY=x.fy||'';CF_LY=x.codes||{};CF_LY_BU={corn:(x.bu&&x.bu.corn)||[],soy:(x.bu&&x.bu.soy)||[]};
+}
 /* ══════════ CASH FLOW — fiscal year Sep–Aug, PCMARS codes × months (your spreadsheet layout) ══════════
    Actual months come from the PCMARS uploads. Projected months start from the plan (field plans, rent,
    overhead, loans, grain contracts) spread the way each code was paid last year; any cell can be overridden. */
@@ -12730,7 +12176,6 @@ function ensureCF(){
   if(!C.v1){
     (S.loans||[]).forEach(l=>{
       if(/deere/i.test(l.lender||'')&&String(l.pcCode)==='257')l.pcCode='256';            // PCMARS posts the planter note to 256
-      if(String(l.pcCode)==='222'&&!(+l.limit>0))l.limit=372500;
     });
     C.v1=true;
   }
@@ -12757,6 +12202,7 @@ function cfActual(fy){
 
 /* ── budget for each code (crop year = fiscal year) ── */
 function cfBudgets(fy){
+  cfUseLastYear();
   const yr=String(fy),fields=bsFieldsFor(yr),B={},src={};
   const put=(code,v,s)=>{B[code]=(B[code]||0)+v;src[code]=src[code]||s;};
   const split=(codes,v,s)=>{const ly=codes.map(c=>Math.max(0,(CF_LY[c]||[]).reduce((a,b)=>a+b,0)));const t=ly.reduce((a,b)=>a+b,0);
@@ -12829,6 +12275,7 @@ function cfGrain(fy,nAct,soldBy){
 
 /* ── the whole projection ── */
 function cfCompute(fy){
+  cfUseLastYear();
   fy=String(fy);const C=ensureCF(),ov=C.ov[fy]||{},budOv=C.bud[fy]||{};
   const act=cfActual(fy),n=act.nAct,{B,src}=cfBudgets(fy);
   const rows={};
@@ -12991,7 +12438,7 @@ function renderCashflow(){
     </div>
     <div class="card"><div class="ch"><div><div class="ct">Cash and operating line by month</div><div class="cs">Shaded = actual months from PCMARS. The line draws when cash would drop below ${fmtD(R.minCash,0)} and repays when there's room (${((R.rate||0)*100).toFixed(2)}% from the Loans page${R.rate?'':' — set the rate there'}).</div></div></div>${cfChart(R)}</div>
     <div class="card"><div class="ch"><div><div class="ct">FY${cfFy} cash flow</div><div class="cs">Gray = actual (from PCMARS, same as your YTD Cashflow report). White = projected: the code's budget minus what's been paid, spread the way it was paid in FY${CF_LY_FY}. Click any projected number to type your own (shown in <span style="color:#1d4ed8;font-weight:700">blue</span>); click a budget to change it. Begin cash <span class="ie" onclick="cfEditSetting('begin',this)">${(R.begin<0?'−':'')+fmtD(Math.abs(R.begin),0)}</span> on Sep 1, ${+cfFy-1}. <span class="ie" onclick="cfClearOverrides()">Clear my numbers</span></div></div></div>
-      <div class="table-scroll"><table style="font-size:11.5px"><thead><tr><th>Code</th>${th}<th class="tr">FY total</th><th class="tr">Budget</th><th class="tr">FY${CF_LY_FY}</th></tr></thead><tbody>
+      <div class="table-scroll"><table style="font-size:11.5px"><thead><tr><th>Code</th>${th}<th class="tr">FY total</th><th class="tr">Budget</th><th class="tr">${CF_LY_FY?'FY'+CF_LY_FY:'Last year'}</th></tr></thead><tbody>
       ${head('Farm income')}${gRow('corn','🌽 Corn')}${gRow('soy','🌱 Soybeans')}${incRows.map(rowHtml).join('')}
       ${tline('Farm income total',R.out.inc)}
       ${head('Farm expense')}${expRows.map(rowHtml).join('')}
