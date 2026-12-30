@@ -6576,25 +6576,20 @@ function regMatches(){
     return matchQ&&matchT;
   });
 }
-// Printable price list: every matching quote, by type, then product, cheapest supplier first
+// Printable price list: every matching quote, products A to Z, cheapest supplier first
 function regPrintHtml(){
-  const list=regMatches(), plans=stdPlanRates(), by=new Map(), types=new Map();
+  const list=regMatches(), plans=stdPlanRates(), by=new Map();
   list.forEach(p=>{const n=chemNorm(p.name);by.has(n)?by.get(n).push(p):by.set(n,[p]);});
-  [...by.values()].forEach(g=>{
-    const qs=supSort(g,cpRates(g[0].name,g[0]).unit), t=(g.find(p=>p.selected)||qs[0]).type||'OTHER';
-    types.has(t)?types.get(t).push(qs):types.set(t,[qs]);});
-  const at=t=>{const i=REG_TYPES.indexOf(t);return i<0?999:i;};
-  const body=[...types.keys()].sort((a,b)=>at(a)-at(b)||a.localeCompare(b)).map(t=>`<tbody><tr class="sec"><td colspan="7">${chemEsc(t)}</td></tr></tbody>`+
-    types.get(t).sort((a,b)=>String(a[0].name).localeCompare(String(b[0].name))).map(qs=>`<tbody class="prod">${qs.map((p,i)=>{
+  const body=[...by.values()].map(g=>supSort(g,cpRates(g[0].name,g[0]).unit)).sort((a,b)=>String(a[0].name).trim().localeCompare(String(b[0].name).trim(),undefined,{numeric:true,sensitivity:'base'})).map(qs=>`<tbody class="prod">${qs.map((p,i)=>{
       const n=chemNet(p).net, u='/'+chemEsc(String(p.unit||'GAL').toLowerCase()), age=regPriceAge(p), sr=stdRate(p.name,plans), sc=stdCost(p,sr);
       return `<tr><td>${i?'':`<b>${chemEsc(p.name)}</b>${sr&&!sc.perAc?` <span class="muted">${cpNum(sr.rate)} ${chemEsc(sr.ru)}/ac</span>`:''}`}</td>
         <td>${p.selected?'✓ ':''}${chemEsc(p.vendor)||'—'}</td>
         <td class="tr">${+p.price>0?cpMoney(p.price)+u:'—'}</td><td class="tr"><b>${n>0?cpMoney(n)+u:'no price'}</b></td>
         <td class="tr">${sc.cpa!=null?cpMoney(sc.cpa):'—'}</td>
         <td>${+p.container>0?`${+p.container} ${chemEsc(String(p.containerUnit||p.unit||'').toLowerCase())}`:''}</td>
-        <td>${age.date||'no date'}${age.tag?` <span class="muted">${chemEsc(age.tag)}</span>`:''}</td></tr>`;}).join('')}</tbody>`).join('')).join('');
+        <td>${age.date||'no date'}${age.tag?` <span class="muted">${chemEsc(age.tag)}</span>`:''}</td></tr>`;}).join('')}</tbody>`).join('');
   const tf=window._regTypeFilter||'ALL', s=(window._regSearch||'').trim(), only=[tf!=='ALL'?tf:'',s?`matching "${s}"`:''].filter(Boolean).join(', ');
-  return `<style>tbody.prod{break-inside:avoid}tbody.prod tr:not(:last-child) td{border-bottom:0}tr.sec{break-after:avoid}thead{display:table-header-group}td,th{white-space:nowrap}td:first-child{white-space:normal}</style>
+  return `<style>tbody.prod{break-inside:avoid}tbody.prod td{border-bottom:1px solid #bbb}tbody.prod tr:last-child td{border-bottom:1px solid #444}thead th{border-bottom:2px solid #111}thead{display:table-header-group}td,th{white-space:nowrap}td:first-child{white-space:normal}</style>
     <h1>${chemEsc(S.settings?.farmName||'')} price list, ${chemEsc(S.settings?.year||'')}</h1>
     <div class="muted">${only?'Only '+chemEsc(only)+' · ':''}${by.size} products, ${list.length} prices · printed ${new Date().toLocaleDateString()}</div>
     <div class="muted" style="margin-bottom:8px">✓ = the quote checked in the Registry. Net price is after prepay, early-pay and rebates; per-acre and flat rebates aren't included. $/acre uses the rate beside the product name.</div>
