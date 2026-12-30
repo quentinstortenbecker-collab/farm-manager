@@ -170,6 +170,9 @@ tr.sup td{background:#f8fafc}
 #page-inputs[data-tab=programs] .ppt .u{font-size:11px;color:#7b8580}
 #page-inputs[data-tab=programs] .ppt .nt{font-size:11px;color:#7b8580}
 #page-inputs[data-tab=programs] .ppt .nt.w{color:#b45309}
+#page-inputs[data-tab=programs] .ppt tr.ln-cheap td{padding:0 8px 4px 30px}
+#page-inputs[data-tab=programs] .cp-cheap{font-size:11px;font-weight:600;color:#92400e;line-height:1.35}
+#page-inputs[data-tab=programs] .cp-cheap.old{font-weight:400;color:#7b8580}
 #page-inputs[data-tab=programs] .ppt .sup-ar{margin-right:2px}
 #page-inputs[data-tab=programs] .ppt .b{font-size:9.5px;padding:0 5px}
 #page-inputs[data-tab=programs] .qdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#f0b429;margin-left:5px;vertical-align:1px}
@@ -7717,7 +7720,7 @@ function renderInputsPrograms(cont){
     const rows=progs.map(p=>{const t=cpTotals(p);
       return `<tr>
         <td><span class="ie" style="font-weight:600" onclick="window._cpCur='${p.id}';renderInputsPage()">${chemEsc(p.name)||'(no name)'}</span>
-          ${p.notes?`<div style="font-size:10px;color:var(--g400)">${chemEsc(p.notes)}</div>`:''}</td>
+          ${p.notes?`<div style="font-size:10px;color:var(--g400)">${chemEsc(p.notes)}</div>`:''}${cpLinked(p).length?`<div style="font-size:10px;color:var(--g400)">🔗 totals linked with ${cpLinked(p).map(x=>chemEsc(x.name)).join(', ')}</div>`:''}</td>
         <td class="tr"><b>${cpMoney(t.baseCpa)}</b>${t.feeCpa?`<div style="font-size:10px;color:var(--g400)">+ ${cpMoney(t.feeCpa)} custom appl.</div>`:''}</td>
         <td class="tc">${t.passes}</td>
         <td>${t.groups.map(cpGroupBadge).join(' ')||'<span style="color:var(--g400)">—</span>'}</td>
@@ -7750,7 +7753,7 @@ function renderInputsPrograms(cont){
 }
 
 function cpEditorHtml(prog){
-  const t=cpTotals(prog), e=cpEnt(prog.ent);
+  const t=cpTotals(prog), e=cpEnt(prog.ent), fams=cmpFamilies();
   const passOpts=cur=>{const list=cpPassNames();if(cur&&!list.includes(cur))list.unshift(cur);
     return list.map(p=>`<option ${p===cur?'selected':''}>${chemEsc(p)}</option>`).join('')+`<option value="__custom">Other name…</option>`;};
   const passes=(prog.passes||[]).map((ps,pi)=>{
@@ -7772,6 +7775,7 @@ function cpEditorHtml(prog){
         pr.q&&pr.ru==='unit'?`<span class="nt">${+pr.q.purchUnit} units per ${chemEsc(pr.unit.toLowerCase())}, from the Registry</span>`:''].filter(Boolean).join(' · ');
       const premix=lbl&&(lbl.actives||[]).length>1&&!pr.other;
       const supK='cp|'+l.id, open=supOpen(supK)&&qs.length>1;
+      const cheap=cpCheaper(pr,l,fams);
       const sup=open?supSort(qs,pr.unit).filter(q=>q!==pr.q).map(q=>{
         const x=cpPriceLine({...l,ru:pr.ru,quoteId:q.id}), ok=x.ru===pr.ru&&x.net>0;
         return `<tr class="sup"><td colspan="2"></td>
@@ -7787,7 +7791,7 @@ function cpEditorHtml(prog){
         <td class="tr" style="white-space:nowrap">${pr.q?`${cpMoney(pr.net)}<span class="u">/${chemEsc(pr.unit.toLowerCase())}</span>${dot(pr.q)}`:''}</td>
         <td class="tr" style="white-space:nowrap"><b>${cpMoney(pr.cpa)}</b></td>
         <td>${[ai,notes].filter(Boolean).join(' · ')}</td>
-        <td class="tr" style="white-space:nowrap">${premix?`<button class="pgh" title="Compare this premix to buying the actives separately" onclick="cpCheckFromLine(${pi},${li})">⚖ Tank mix?</button>`:''}<button class="pgh del" title="Remove this product" onclick="cpDelLine(${pi},${li})">✕</button></td></tr>${sup}`;}).join('');
+        <td class="tr" style="white-space:nowrap">${premix?`<button class="pgh" title="Compare this premix to buying the actives separately" onclick="cpCheckFromLine(${pi},${li})">⚖ Tank mix?</button>`:''}<button class="pgh del" title="Remove this product" onclick="cpDelLine(${pi},${li})">✕</button></td></tr>${cheap.length?`<tr class="ln-cheap${li%2?' odd':''}"><td colspan="7">${cpCheaperHtml(cheap,qs.length>1?supK:'')}</td></tr>`:''}${sup}`;}).join('');
     return `<div class="pp" data-pi="${pi}">
       <div class="pph">
         <select class="fi pname" title="Change the pass" onchange="cpSetPass(${pi},this.value)">${passOpts(ps.name)}</select>
@@ -7833,7 +7837,90 @@ function cpEditorHtml(prog){
       <button class="btn btn-o" onclick="cpAddPass()">+ Add a pass</button>
       ${actList?`<div style="margin-top:14px;font-size:11px;color:var(--g600)"><b>Total active per acre (lb):</b> ${actList}</div>`:''}
     </div>
+    ${cpNeedHtml(prog)}
     ${cpExceptionsHtml(prog)}`;
+}
+
+/* ── Product totals: how much of each product the program takes, by supplier. Programs can be linked
+   (same linkGroup) so a product used on corn and soybeans adds up, e.g. to check a supplier's bulk minimum. ── */
+function cpLinked(prog){return prog&&prog.linkGroup?(S.chemPrograms||[]).filter(p=>p!==prog&&p.linkGroup===prog.linkGroup):[];}
+function cpLink(id){
+  const p=cpProg(), o=(S.chemPrograms||[]).find(x=>x.id===id); if(!p||!o||o===p)return;
+  const g=p.linkGroup||o.linkGroup||cpNewId('lg'), was=[p.linkGroup,o.linkGroup].filter(Boolean);
+  S.chemPrograms.forEach(x=>{if(x===p||x===o||was.includes(x.linkGroup))x.linkGroup=g;});
+  cpSave();
+}
+function cpUnlink(id){
+  const o=(S.chemPrograms||[]).find(x=>x.id===id); if(!o)return;
+  const left=cpLinked(o); delete o.linkGroup;
+  if(left.length===1)delete left[0].linkGroup;
+  cpSave();
+}
+// Every product on the programs' fields, field exceptions included: one row per product and supplier
+function cpNeeds(progs){
+  const need=new Map();
+  progs.forEach(p=>cpProgFields(p).forEach(f=>cpFieldLines(p,f.id).forEach(l=>{
+    if(!String(l.product||'').trim())return;
+    const pr=cpPriceLine(l), ac=+f.acres||0, vendor=pr.q?pr.q.vendor||'':'', base=chemNorm(l.product)+'|'+chemNorm(vendor);
+    let k=base, e=need.get(k), qty=pr.units*ac;
+    if(e&&e.unit!==pr.unit){                             // two quotes priced per different units: restate, or keep them apart
+      const a=chemUnitAmount(pr.unit,pr.form), b=chemUnitAmount(e.unit,pr.form);
+      if(a&&b)qty*=a/b; else {k=base+'|'+pr.unit;e=need.get(k);}
+    }
+    if(!e){e={n:chemNorm(l.product),name:l.product,vendor,unit:pr.unit,q:pr.q,qty:0,cost:0,by:{}};need.set(k,e);}
+    e.qty+=qty; e.cost+=pr.cpa*ac; e.by[p.id]=(e.by[p.id]||0)+qty;
+  })));
+  return [...need.values()];
+}
+function cpNeedHtml(prog){
+  const linked=cpLinked(prog), progs=[prog,...linked], rows=cpNeeds(progs).filter(r=>r.qty>0), multi=progs.length>1;
+  const q2=n=>(Math.round(n*100)/100).toLocaleString('en-US'), u=r=>chemEsc(r.unit.toLowerCase());
+  const others=(S.chemPrograms||[]).filter(p=>!progs.includes(p));
+  const seen=new Map(), twice=new Set(); progs.forEach(p=>cpProgFields(p).forEach(f=>{if(seen.has(f.id))twice.add(f.name);seen.set(f.id,1);}));
+  const byV=new Map(); rows.forEach(r=>{const v=chemNorm(r.vendor);(byV.get(v)||byV.set(v,[]).get(v)).push(r);});   // "Hefty" and "HEFTY" are one supplier
+  const cols=multi?progs.length+4:4;
+  const body=[...byV.entries()].sort((a,b)=>(a[0]===''?1:0)-(b[0]===''?1:0)||a[0].localeCompare(b[0])).map(([v,rs])=>
+    `<tr class="blend"><td colspan="${cols-1}">${chemEsc(rs[0].vendor)||'No supplier yet'}</td><td class="tr">${cpMoney(rs.reduce((s,r)=>s+r.cost,0),0)}</td></tr>`+
+    rs.sort((a,b)=>a.name.localeCompare(b.name)).map((r,i)=>{
+      const box=buyBox(r,r.qty,r.q), shared=multi&&Object.values(r.by).filter(x=>x>0).length>1, also=rows.filter(x=>x!==r&&x.n===r.n);
+      return `<tr class="${i%2?'odd':''}"><td><b>${chemEsc(r.name)}</b>${shared?' <span class="b bg" style="font-size:9px;padding:0 4px" title="Used in more than one of these programs">shared</span>':''}${also.length?` <span class="nt w" style="color:#b45309" title="The same product is priced from more than one supplier, so neither total is the full amount">also ${also.map(x=>`${q2(x.qty)} ${u(x)} from ${chemEsc(x.vendor||'no supplier')}`).join(', ')}</span>`:''}</td>
+        ${multi?progs.map(p=>`<td class="tr" style="white-space:nowrap">${r.by[p.id]>0?`${q2(r.by[p.id])} <span class="u">${u(r)}</span>`:'—'}</td>`).join(''):''}
+        <td class="tr" style="white-space:nowrap"><b>${q2(r.qty)}</b> <span class="u">${u(r)}</span></td>
+        <td style="white-space:nowrap">${box.containers?`${box.containers} × ${chemEsc(box.contTxt)}`:'<span class="nt">—</span>'}</td>
+        <td class="tr">${cpMoney(r.cost,0)}</td></tr>`;}).join('')).join('');
+  const ac=progs.reduce((s,p)=>s+cpProgFields(p).reduce((a,f)=>a+(+f.acres||0),0),0);
+  return `<div class="card" id="cp-need">
+    <div class="ch"><div><div class="ct">Product totals${multi?' with linked programs':''}</div><div class="cs">What ${multi?'these programs take':'this program takes'} on ${cpAc(ac)} acres, field exceptions included. Nothing on hand or already bought is taken off; the Buy list does that.</div></div>
+      ${others.length?`<select class="fi" style="width:210px" title="Add another program's products to these totals" onchange="if(this.value)cpLink(this.value)"><option value="">🔗 Link a program…</option>
+        ${others.map(p=>`<option value="${p.id}">${chemEsc(p.name)||'(no name)'} (${chemEsc(cpEnt(p.ent).name)})</option>`).join('')}</select>`:''}</div>
+    ${multi?`<div style="font-size:12px;margin-bottom:8px">🔗 Linked with ${linked.map(p=>`<span class="ie" style="font-weight:600" title="Open this program" onclick="window._cpCur='${p.id}';renderInputsPage()">${chemEsc(p.name)||'(no name)'}</span> <button class="pgh del" title="Stop adding this program's totals" onclick="cpUnlink('${p.id}')">✕ Unlink</button>`).join(' ')}</div>`:''}
+    ${twice.size?`<div class="alert alert-warn" style="margin-bottom:8px;font-size:12px"><b>Counted twice:</b> ${[...twice].map(chemEsc).join(', ')} ${twice.size===1?'is':'are'} on more than one of these programs, so the totals are too high. Unlink one, or uncheck the field on one of them.</div>`:''}
+    ${rows.length?`<div class="table-scroll"><table class="zt"><thead><tr><th>Product, by supplier</th>${multi?progs.map(p=>`<th class="tr">${chemEsc(p.name)||'(no name)'}</th>`).join(''):''}<th class="tr">Total</th><th>Containers</th><th class="tr">Cost</th></tr></thead><tbody>${body}</tbody></table></div>`
+      :`<div style="color:var(--g400);font-size:12px">Nothing to add up yet. Pick fields and enter rates above.</div>`}
+  </div>`;
+}
+
+// Is there a cheaper way to buy this line? Another supplier's quote for the same product, or the same actives in the same
+// proportions under another name. This season's prices win over old ones. Information only: nothing is changed.
+function cpCheaper(pr,l,fams){
+  const out=[], q=pr.q; if(!q||!(pr.net>0))return out;
+  const stale=x=>!!regPriceAge(x).warn, first=(a,b)=>stale(a.x)-stale(b.x)||a.v-b.v;
+  const alt=cpQuotes(l.product).filter(x=>x!==q).map(x=>({x,v:supNetIn(x,pr.unit)})).filter(a=>a.v!=null&&a.v<pr.net-.005).sort(first)[0];
+  if(alt)out.push({kind:'supplier',x:alt.x,same:chemNorm(alt.x.vendor)===chemNorm(q.vendor),price:alt.v,unit:pr.unit,save:(pr.net-alt.v)*pr.units,stale:stale(alt.x),odd:alt.v<pr.net*.5});
+  const F=fams.find(f=>f.rows.some(c=>c.p===q)), B=F&&!F.basis&&F.blends.find(b=>b.rows.some(c=>c.p===q)), me=B&&B.rows.find(c=>c.p===q);
+  if(me&&me.perLb!=null){
+    const lb=pr.ai.reduce((s,a)=>s+a.lb,0), g=B.rows.filter(c=>c.perLb!=null&&chemNorm(c.p.name)!==chemNorm(q.name)&&c.perLb<me.perLb*.98).map(c=>({x:c.p,v:c.perLb,c})).sort(first)[0];
+    const save=g?(me.perLb-g.v)*lb:0;
+    if(g&&save>(alt?out[0].save*1.05:0))out.push({kind:'generic',x:g.x,save,stale:stale(g.x),check:!!(me.l.check||g.c.l.check)});
+  }
+  return out;
+}
+function cpCheaperHtml(list,supK){
+  return list.map(a=>{
+    const who=chemEsc(a.x.vendor||'Another quote')+(a.kind==='supplier'&&a.same&&+a.x.container?` in ${+a.x.container} ${chemEsc(String(a.x.containerUnit||a.x.unit||'').toLowerCase())}`:''), save=a.save>=.005?`, ${cpMoney(a.save)}/ac less`:'', old=a.stale?' (old price)':'';
+    const tip=a.kind==='supplier'?`${a.x.vendor||'Another quote'} has the same product for less.${a.stale?' That price looks like last year\'s, so check it.':''}${a.odd?' It is less than half, so one of the prices or units may be wrong.':''}${supK?' Click to see every supplier.':''}`
+      :`${a.x.name} has the same active ingredients in the same proportions. Check the label before switching.${a.stale?' That price looks like last year\'s, so check it.':''}${a.check?' A strength here is not confirmed yet.':''}`;
+    return `<div class="cp-cheap${a.stale?' old':''}" title="${chemEsc(tip)}" ${a.kind==='supplier'&&supK?`style="cursor:pointer" onclick="supToggle(${chemEsc(JSON.stringify(supK))})"`:''}>💲 ${a.kind==='supplier'?`${who} is cheaper: ${cpMoney(a.price)}/${chemEsc(a.unit.toLowerCase())}`:`Same actives: ${chemEsc(a.x.name)} from ${who}`}${save}${old}</div>`;}).join('');
 }
 
 // Check the fields this program goes on. Starts with the enterprise's fields; any field can be added or taken off.
@@ -7865,7 +7952,7 @@ function cpPickGroup(k,checked){
 }
 
 function cpExceptionsHtml(prog){
-  const fields=cpProgFields(prog), byId=new Map(fields.map(f=>[String(f.id),f]));
+  const fields=cpProgFields(prog), fams=(prog.exceptions||[]).length?cmpFamilies():[], byId=new Map(fields.map(f=>[String(f.id),f]));
   const baseCpa=cpLinesCpa(cpAllLines(prog));
   const desc=x=>{
     const r=`${cpNum(x.rate)} ${chemEsc(x.ru||'')}`;
@@ -7876,7 +7963,7 @@ function cpExceptionsHtml(prog){
     const names=(x.fieldIds||[]).map(id=>byId.get(String(id))).filter(Boolean);
     const diff=names.length?cpLinesCpa(cpFieldLines(prog,names[0].id))-baseCpa:0;
     return `<tr><td>${names.map(f=>chemEsc(f.name)).join(', ')||'<span style="color:#b45309">no matching fields</span>'}</td>
-      <td>${desc(x)}</td>
+      <td>${desc(x)}${x.kind==='remove'?'':cpCheaperHtml(cpCheaper(cpPriceLine(x),x,fams),'')}</td>
       <td class="tr" style="white-space:nowrap">${names.length?`${diff>=0?'+':'−'}${cpMoney(Math.abs(diff))}/ac`:''}</td>
       <td><button class="btn btn-r btn-s" onclick="cpDelExc('${x.id}')">✕</button></td></tr>`;}).join('');
   return `<div class="card">
@@ -7941,7 +8028,7 @@ function cpCreate(ent){
   S.chemPrograms.push(prog); window._cpCur=prog.id; closeModal(); cpSave();
 }
 function cpClone(o){
-  const c=JSON.parse(JSON.stringify(o));c.id=cpNewId('cp');
+  const c=JSON.parse(JSON.stringify(o));c.id=cpNewId('cp');delete c.linkGroup;   // a copy is another version, so it isn't added into the totals
   (c.passes||[]).forEach(ps=>{ps.id=cpNewId('ps');(ps.lines||[]).forEach(l=>l.id=cpNewId('l'));});
   (c.exceptions||[]).forEach(x=>x.id=cpNewId('x'));
   return c;
