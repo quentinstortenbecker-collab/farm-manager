@@ -2017,7 +2017,8 @@ function renderDashboard(){
         <th class="tr" title="Your avg price × yield − full cost per acre">Profit/ac</th>
       </tr></thead>
       <tbody>${rows||'<tr><td colspan="7" style="text-align:center;color:var(--g400)">No fields for this crop year yet</td></tr>'}</tbody>
-    </table></div>`;
+    </table></div>
+    ${dbSensitivity()}`;
 
   // ── Marketing progress ──
   const bar=(s,label,sub)=>`<div style="margin-bottom:16px">
@@ -2031,6 +2032,20 @@ function renderDashboard(){
     ${cornS?bar(cornS,'🌽 Corn'):''}
     ${soyS?bar(soyS,'🌱 Soybeans',soySub):''}
     <button class="btn btn-o btn-s" onclick="goMarketing()">Open Marketing →</button>`;
+}
+
+// What a futures move does to Net Profit. Only bushels not under contract move with the market.
+function dbSensitivity(){
+  const open=cs=>cs.reduce((a,c)=>{const s=cropSnapshot([c]);return a+(s&&s.market>0?s.unsold:0);},0);
+  const list=[['🌽 Corn',open(['corn'])],['🌱 Soybeans',open(SOY_CROPS)]].filter(x=>x[1]>=1);
+  if(!list.length)return'';
+  const m=(bu,c)=>'±'+fmtD(bu*c/100,0);
+  return`<div id="db-sens" style="margin-top:16px"><div class="ct" style="font-size:13px">If the market moves</div>
+    <div class="cs" style="margin-bottom:6px">Change in Net Profit, up or down, on bushels you haven't priced yet</div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Crop</th><th class="tr">Unpriced bu</th><th class="tr">1¢ move</th><th class="tr">10¢ move</th></tr></thead>
+      <tbody>${list.map(([l,bu])=>`<tr><td><strong>${l}</strong></td><td class="tr">${fmt(bu,0)}</td><td class="tr" style="font-weight:700">${m(bu,1)}</td><td class="tr">${m(bu,10)}</td></tr>`).join('')}</tbody>
+    </table></div></div>`;
 }
 
 /* ══════════ DASHBOARD: AT-A-GLANCE ══════════
@@ -6580,7 +6595,7 @@ function renderInputsRegistry(cont){
       else if(!lbl&&chemWantsLabel(p)&&chemLooksDry(p.name)&&!['LB','OZ','TON'].includes(String(p.unit||'').toUpperCase()))
         perLb=mkUnit(`dry product priced per ${chemEsc(String(p.unit||'').toLowerCase())}`);
     } else actCell=`<span class="ie" style="font-size:11px" onclick="regEditCell('${p.id}','ai',this)">${chemEsc(p.ai)||'—'}</span>`;
-    const quoted=p.quoteDate?new Date(p.quoteDate+'T12:00:00').toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'}):'—';
+    const age=regPriceAge(p);
     const sub=subs.has(p), sr=stdRate(p.name,plans), sc=stdCost(p,sr), rus=Object.keys(sc.R.opts), ru0=sr?sr.ru:sc.R.def;
     const rateTip=!sr?'Type the rate you would normally run':sr.src==='typed'?'Your standard rate. Clear it to go back to the rate in your plans':sr.src==='plan'?'The rate on the most planned acres this year. Type over it to set your own':'The rate in your program. Type over it to set your own';
     rows+=`<tr class="${sub?'sup':band%2?'':'odd'}" id="reg-row-${p.id}">
@@ -6591,6 +6606,7 @@ function renderInputsRegistry(cont){
       <td><span class="ie" onclick="regEditCell('${p.id}','vendor',this)">${chemEsc(p.vendor)||'—'}</span></td>
       <td class="tr" style="white-space:nowrap"><span class="ie" style="font-weight:600" title="Click for the list price and how it gets to this" onclick="chemTermsModal('${p.id}')">${n.net>0?cpMoney(n.net):'no price'}</span><span class="u">/</span><select class="fi u" style="width:58px;padding:1px 0" title="Unit the price is per" onchange="regEditSelect('${p.id}','unit',this.value)">
         ${['GAL','QT','LB','OZ','TON','BAG','UNIT','SEED','ACRES'].map(u=>`<option value="${u}" ${(p.unit||'GAL')===u?'selected':''}>${u.toLowerCase()}</option>`).join('')}</select>${inDot(p)}${mine!=null&&ref!=null?` ${supDiff(mine-ref,leadUnit!==String(p.unit||'').toUpperCase()?'/'+leadUnit.toLowerCase():'')}`:''}</td>
+      <td style="white-space:nowrap" title="${chemEsc(age.tip)}"><span class="ie" onclick="regEditCell('${p.id}','quoteDate',this,'date')">${age.date||'no date'}</span>${age.tag?` <span class="nt" style="${age.warn?'color:#b45309;font-weight:600':''}">${age.tag}</span>`:''}</td>
       <td class="tr" style="white-space:nowrap">${sub||!first?'':sc.perAc?'<span class="nt">priced per acre</span>':`<input class="fi rt8 ${sr&&sr.src!=='typed'?'auto':''}" type="number" step="any" min="0" value="${sr?cpNum(sr.rate):''}" placeholder="rate" title="${rateTip}" onchange="stdSet('${p.id}','rate',this.value)">
         <select class="fi u" style="width:58px;padding:1px 0" title="Unit for the rate" onchange="stdSet('${p.id}','ru',this.value)">${(rus.includes(ru0)?rus:[ru0,...rus]).map(u=>`<option ${u===ru0?'selected':''}>${u}</option>`).join('')}</select>`}</td>
       <td class="tr ac" style="white-space:nowrap">${sc.cpa!=null?cpMoney(sc.cpa)+(sc.warn?`<span class="nt w" title="${chemEsc(sc.warn)}"> ⚠</span>`:''):sc.bad?`<span class="nt w" style="font-weight:400" title="${chemEsc(sc.R.warn||`Priced per ${String(p.unit||'?').toLowerCase()}, which can't be matched to a rate in ${sr.ru}`)}">check unit</span>`:'<span class="nt" style="font-weight:400">—</span>'}</td>
@@ -6598,7 +6614,6 @@ function renderInputsRegistry(cont){
       <td class="tr" style="white-space:nowrap">${perLb}</td>
       ${more?`<td class="tr" style="white-space:nowrap">${sub?'':perOz}</td>
       <td class="tr" style="white-space:nowrap"><span class="ie" onclick="regEditCell('${p.id}','price',this,'number')">${cpMoney(p.price)}</span></td>
-      <td style="white-space:nowrap"><span class="ie" onclick="regEditCell('${p.id}','quoteDate',this,'date')">${quoted}</span></td>
       <td style="white-space:nowrap"><span class="ie" onclick="regEditCell('${p.id}','container',this,'number')">${p.container?(+p.container)+' '+(p.containerUnit||p.unit||'').toLowerCase():'—'}</span></td>
       <td>${ru?`<select class="fi" style="padding:2px 4px;width:62px" onchange="regEditSelect('${p.id}','purchUnit',+this.value)" title="Unit your field plan rates are written in">
           ${ru.map(([l,v])=>`<option value="${v}" ${(+p.purchUnit||0)===v?'selected':''}>${l}</option>`).join('')}${ru.some(([,v])=>v===(+p.purchUnit||0))?'':`<option selected value="${+p.purchUnit||1}">${+p.purchUnit||1}/unit</option>`}</select>`
@@ -6632,7 +6647,7 @@ function renderInputsRegistry(cont){
             ${cats.map(c=>`<option ${c===tf?'selected':''}>${c}</option>`).join('')}</select>
           ${shown<S.products.length?`<span style="font-size:11px;color:var(--g700)">${shown} of ${S.products.length} quotes</span>`:''}
           ${flat?'':`<button class="btn btn-o btn-s" title="${window._supAll?'Back to one row per product':'Open every product to all its quotes'}" onclick="window._supAll=${!window._supAll};renderInputsPage()">${window._supAll?'▾ One row per product':'▸ Show all suppliers'}</button>`}
-          <button class="btn btn-o btn-s" title="List price, quote date, container, plan rate unit and lb active per oz" onclick="regSetMore(${!more})">${more?'− Fewer columns':'+ More columns'}</button>
+          <button class="btn btn-o btn-s" title="List price, container, plan rate unit and lb active per oz" onclick="regSetMore(${!more})">${more?'− Fewer columns':'+ More columns'}</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-o" onclick="regImportFromAppPlans()">📥 Import from app plans</button>
@@ -6644,12 +6659,12 @@ function renderInputsRegistry(cont){
       </div>
       <div class="alert alert-info hlp" style="margin-bottom:10px;font-size:11px">
         <b>Net price</b> is your final price after prepay, early-pay and rebates. Click it for the list price and how it gets there. <b>$/acre</b> is that price at your standard rate: a gray rate comes from your plans, and you can type your own.
-        Each product shows the ✓ quote, or the cheapest if none is checked. Click <b>▸</b> for every supplier's price. <span class="qdot" style="margin:0 2px"></span> means the quote is old or has no date.
+        Each product shows the ✓ quote, or the cheapest if none is checked. Click <b>▸</b> for every supplier's price. <b>Price date</b> is when you got that price. If it has no date, it's checked against last year's list: <b>same as</b> last year means it was probably carried over. <span class="qdot" style="margin:0 2px"></span> means the quote is old or has no date.
         The same $/acre doesn't mean the same weed control: to compare brands with the same actives at equal strength, use <b>Compare products</b>. <b>ae</b> = acid equivalent; a premix's price per lb covers all its actives together. Per-acre and flat rebates aren't in these prices.
       </div>
       <div class="table-scroll"><table class="rt zt">
-        <thead><tr><th class="tc" title="Use this quote">✓</th>${sortHdr('Product','name')}${sortHdr('Type','type')}${sortHdr('Supplier','vendor')}${sortHdr('Net price','net','tr')}<th class="tr">Standard rate</th>${sortHdr('$/acre','cpa','tr')}${sortHdr('Active ingredients','active')}${sortHdr('$/lb active','perLb','tr')}
-          ${more?`<th class="tr">lb active per oz</th>${sortHdr('List price','price','tr')}${sortHdr('Quoted','quoteDate')}<th>Container</th><th>Plan rate in</th>`:''}<th>Notes</th><th></th></tr></thead>
+        <thead><tr><th class="tc" title="Use this quote">✓</th>${sortHdr('Product','name')}${sortHdr('Type','type')}${sortHdr('Supplier','vendor')}${sortHdr('Net price','net','tr')}${sortHdr('Price date','quoteDate')}<th class="tr">Standard rate</th>${sortHdr('$/acre','cpa','tr')}${sortHdr('Active ingredients','active')}${sortHdr('$/lb active','perLb','tr')}
+          ${more?`<th class="tr">lb active per oz</th>${sortHdr('List price','price','tr')}<th>Container</th><th>Plan rate in</th>`:''}<th>Notes</th><th></th></tr></thead>
         <tbody>${rows}</tbody></table></div>
     </div>
     ${chemRebatesCard()}`;
@@ -7102,6 +7117,7 @@ function regEditCell(id,field,el,type){
   iePop(el,LBL[field]||`Edit ${field}`,cur,(nv)=>{
     const oldVal=p[field];
     p[field]=type==='number'?(parseFloat(nv)||0):nv;
+    if(field==='price'&&(+p.price||0)!==(+oldVal||0)){const d=new Date();p.quoteDate=d.toLocaleDateString('en-CA');}
     if(field==='name'&&S.stdRates){const a=chemNorm(oldVal),b=chemNorm(nv);if(S.stdRates[a]&&!S.stdRates[b])S.stdRates[b]={...S.stdRates[a]};}
     if(field==='name')(window._supOpen||(window._supOpen=new Set())).add('reg|'+chemNorm(nv));   // keep the row in sight if that product already has quotes
     // If a SELECTED vendor's price actually changed, flow it to planned app lines.
@@ -7536,6 +7552,19 @@ function cpProgWrongFields(prog){return cpProgFields(prog).filter(f=>{const k=cs
 function cpWrongTxt(prog,list){return list.map(f=>`${f.name} (${cpEnt(csFieldEnt(f)).name})`).join(', ');}
 // An enterprise is shown when it has fields, or when one of its programs still reaches a field.
 function cpEntShown(k){return cpEntHasFields(k)||(S.chemPrograms||[]).some(p=>p.ent===k&&cpProgFields(p).length);}
+// Where a Registry price comes from: its date, or how it compares with the same quote in last year's list when the date is old or missing.
+function regPriceAge(p){
+  const cut=chemQuoteCutoff(), date=p.quoteDate?new Date(p.quoteDate+'T12:00:00').toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'}):'';
+  if(p.quoteDate&&p.quoteDate>=cut)return {date,tag:'',tip:'Priced for this season'};
+  if(!(+p.price>0))return {date,tag:'',tip:'No price entered'};
+  const yr=parseInt(S.settings?.year)||new Date().getFullYear(), ly=yr-1, L=((S.years||{})[ly]||{}).products||[];
+  const same=x=>chemNorm(x.name)===chemNorm(p.name)&&chemNorm(x.vendor)===chemNorm(p.vendor)&&String(x.unit||'')===String(p.unit||'');
+  const old=L.filter(x=>x.id===p.id||same(x)), why=date?`Dated before ${chemCutoffTxt()}. `:'No date entered. ';
+  if(old.some(x=>Math.abs((+x.price||0)-(+p.price||0))<0.005))return {date,tag:`same as ${ly}`,warn:true,tip:why+`Same price as your ${ly} list, so it was probably carried over.`};
+  if(old.length)return {date,tag:`changed from ${ly}`,tip:why+`Your ${ly} price was ${cpMoney(old[0].price)}, so this was updated for ${yr}. Click to add the date.`};
+  if(L.length)return {date,tag:`not in ${ly}`,tip:why+`This supplier's price isn't in your ${ly} list, so it was added for ${yr}. Click to add the date.`};
+  return {date,tag:date?'old':'',warn:!!date,tip:why};
+}
 // Quotes from before this season (Sept 1 of the year before the crop year) are flagged so they get re-quoted.
 function chemQuoteCutoff(){const y=parseInt(S.settings?.year)||new Date().getFullYear();return `${y-1}-09-01`;}
 function chemCutoffTxt(){const c=chemQuoteCutoff().split('-');return `${+c[1]}/${+c[2]}/${c[0].slice(2)}`;}
