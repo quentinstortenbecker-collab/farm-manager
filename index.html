@@ -339,6 +339,9 @@ body.cpdrag,body.cpdrag *{cursor:grabbing!important;user-select:none!important;-
 /* Loans, Machinery, Overhead */
 :is(#page-loans,#page-equipment,#page-overhead) .zt tfoot tr.tot td{background:#d3e4da!important}
 @media(max-width:640px){#page-equipment .in-sub button{padding:6px 2px}:is(#page-loans,#page-equipment,#page-overhead) .ch{flex-wrap:wrap}}
+/* Reports */
+#rep-fieldcost-view .zt thead th{white-space:normal}
+@media(max-width:640px){#page-reports .ch{flex-wrap:wrap}#sd-result>div{grid-template-columns:1fr 1fr!important}#sd-result>div+div{grid-template-columns:1fr!important}#rep-fieldnotes-view .card>div+div{grid-template-columns:1fr!important}}
 /* Registry heads-up notes */
 #page-inputs .hub{border:1px solid #d9c48a;border-radius:10px;background:#fffaeb;margin-bottom:8px;overflow:hidden}
 #page-inputs .hub-h{display:flex;gap:12px;align-items:center;padding:5px 12px;font-size:12.5px;color:#5c4510;cursor:pointer}
@@ -540,11 +543,7 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
   /* Show only active page */
   .page { display: none !important; }
   .page.active { display: block !important; }
-  /* Show only active report view */
-  #rep-fullcost-view, #rep-saledecision-view, #rep-breakeven-view,
-  #rep-marketing-view, #rep-pcmars-view,
-  #rep-fieldcost-view, #rep-fieldnotes-view { display: none !important; }
-  /* The JS will set display:block on the active one — we need to allow that */
+  .page.bandpg { background: #fff !important; min-height: 0 !important; }
   /* Force fieldcost tables to print cleanly */
   .table-scroll, div[style*="overflow-x:auto"] { overflow: visible !important; }
   table { page-break-inside: auto; font-size: 10px !important; }
@@ -963,28 +962,16 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 </div>
 
 <!-- REPORTS -->
-<div id="page-reports" class="page">
+<div id="page-reports" class="page bandpg">
   <div class="topbar"><div><h1>Reports</h1><div class="sub">Cost and return by field and by enterprise · use 🖨 Print on each table</div></div>
   </div>
+  <div class="in-nav"><div class="in-main">
+    <button id="rt-fieldcost" onclick="showRepTab('fieldcost')">Field Cost Detail</button>
+    <button id="rt-enterprise" onclick="showRepTab('enterprise')">Enterprise Summary</button>
+    <button id="rt-fieldnotes" onclick="showRepTab('fieldnotes')">Metric Guide</button>
+    <button id="rt-saledecision" onclick="showRepTab('saledecision')" style="display:none">Check a sale</button></div></div>
   <div class="content">
-    <!-- Only Field Cost Detail + its Metric Guide are in use. The other reports are kept but hidden
-         (Sale Decision is still reachable from the Dashboard's "Check a sale"). -->
-    <div class="mg" id="rep-metrics" style="display:none"></div>
-    <div class="tabs">
-      <div class="tab" id="rt-fullcost" onclick="showRepTab('fullcost',this)" style="display:none">Full Cost Profitability</div>
-      <div class="tab" id="rt-saledecision" onclick="showRepTab('saledecision',this)" style="display:none">💡 Sale Decision</div>
-      <div class="tab" id="rt-breakeven" onclick="showRepTab('breakeven',this)" style="display:none">Break-Even</div>
-      <div class="tab" id="rt-marketing" onclick="showRepTab('marketing',this)" style="display:none">Mkt Coverage</div>
-      <div class="tab" id="rt-pcmars" onclick="showRepTab('pcmars',this)" style="display:none">PCMARS Reconcile</div>
-      <div class="tab" id="rt-fieldcost" onclick="showRepTab('fieldcost',this)">📋 Field Cost Detail</div>
-      <div class="tab" id="rt-enterprise" onclick="showRepTab('enterprise',this)">📊 Enterprise Summary</div>
-      <div class="tab" id="rt-fieldnotes" onclick="showRepTab('fieldnotes',this)">📖 Metric Guide</div>
-    </div>
-    <div id="rep-fullcost-view"></div>
     <div id="rep-saledecision-view" style="display:none"></div>
-    <div id="rep-breakeven-view" style="display:none"></div>
-    <div id="rep-marketing-view" style="display:none"></div>
-    <div id="rep-pcmars-view" style="display:none"></div>
     <div id="rep-fieldcost-view" style="display:none"></div>
     <div id="rep-enterprise-view" style="display:none"></div>
     <div id="rep-fieldnotes-view" style="display:none"></div>
@@ -1929,13 +1916,6 @@ function totals(){return getVariableCostTotals();}
 function _sameYear(c){return String(c.year)===String(S.activeYear||(S.settings&&S.settings.year)||'');}
 function contractStats(crop){
   const cs=S.contracts.filter(c=>c.crop===crop&&_sameYear(c));
-  const bu=cs.reduce((a,c)=>a+(+c.bu),0);
-  const rev=cs.reduce((a,c)=>a+(+c.bu)*(contractFinalPrice(c)),0);
-  return{bu,rev,avg:bu?rev/bu:0,count:cs.length};
-}
-function contractStatsSoyAll(){
-  const crops=['soy-commercial','soy-nongmo','soy-renwick'];
-  const cs=S.contracts.filter(c=>crops.includes(c.crop)&&_sameYear(c));
   const bu=cs.reduce((a,c)=>a+(+c.bu),0);
   const rev=cs.reduce((a,c)=>a+(+c.bu)*(contractFinalPrice(c)),0);
   return{bu,rev,avg:bu?rev/bu:0,count:cs.length};
@@ -4419,41 +4399,20 @@ function getFullCostBreakEven(f){
   return getFullCostPerAcre(f)/aph;
 }
 
-function renderReports(){
-  const ohPA=getOverheadPerAcre();
-  const dsPA=getDebtServicePerAcre();
-  const tAc=S.fields.reduce((a,f)=>a+(+f.acres),0)||1;
-  const totRev=S.fields.reduce((a,f)=>a+(+f.acres)*getFieldRevPA(f),0);
-  const totFullCost=S.fields.reduce((a,f)=>a+(+f.acres)*getFullCostPerAcre(f),0);
-  const totNet=totRev-totFullCost;
-  const totRent=S.fields.reduce((a,f)=>a+(+f.acres)*(+f.landCost||0),0);
-  const totInputs=S.fields.reduce((a,f)=>a+(+f.acres)*getFieldCostPerAcre(f),0);
-  const totOH=S.overhead.reduce((a,e)=>a+(+e.amount),0);
-  const totDS=S.loans.reduce((a,l)=>a+(+l.payment),0);
-  document.getElementById('rep-metrics').innerHTML=`
-    <div class="mc green"><div class="ml">Gross Revenue</div><div class="mv">${fmtD(totRev,0)}</div><div class="ms">${fmtD(totRev/tAc,2)}/ac</div></div>
-    <div class="mc amber"><div class="ml">Full Cost</div><div class="mv">${fmtD(totFullCost,0)}</div><div class="ms">${fmtD(totFullCost/tAc,2)}/ac</div></div>
-    <div class="mc ${totNet>=0?'blue':'red'}"><div class="ml">Net Return (Full)</div><div class="mv">${fmtD(totNet,0)}</div><div class="ms">${fmtD(totNet/tAc,2)}/ac</div></div>
-    <div class="mc"><div class="ml">Cost Stack / Acre</div><div class="mv" style="font-size:13px">In:${fmtD(totInputs/tAc,0)} Rent:${fmtD(totRent/tAc,0)} OH:${fmtD(ohPA,0)} Mach:${fmtD(machPAFields(S.fields),0)}</div></div>`;
-  showRepTab(activeRepTab);
-}
-function showRepTab(tab,el){
+function renderReports(){showRepTab(activeRepTab);}
+const REP_TABS=['fieldcost','enterprise','fieldnotes','saledecision'];
+function showRepTab(tab){
   activeRepTab=tab;
-  ['fullcost','saledecision','breakeven','marketing','pcmars','fieldcost','enterprise','fieldnotes'].forEach(t=>{
+  REP_TABS.forEach(t=>{
     document.getElementById('rep-'+t+'-view').style.display=t===tab?'block':'none';
-    const te=document.getElementById('rt-'+t);if(te)te.classList.toggle('active',t===tab);
+    const b=document.getElementById('rt-'+t);b.classList.toggle('on',t===tab);b.setAttribute('aria-pressed',t===tab);
   });
+  document.getElementById('rt-saledecision').style.display=tab==='saledecision'?'':'none'; // opened from the Dashboard's "Check a sale"
   renderRepTab(tab);
 }
 function renderRepTab(tab){
-  if(tab==='fullcost')renderRepFullCost();
-  else if(tab==='saledecision')renderRepSaleDecision();
-  else if(tab==='breakeven')renderRepBreakeven();
-  else if(tab==='marketing')renderRepMarketing();
-  else if(tab==='pcmars')renderRepPcmars();
-  else if(tab==='fieldcost')renderRepFieldCost();
-  else if(tab==='enterprise')renderRepEnterprise();
-  else if(tab==='fieldnotes')renderRepFieldNotes();
+  ({fieldcost:renderRepFieldCost,enterprise:renderRepEnterprise,fieldnotes:renderRepFieldNotes,saledecision:renderRepSaleDecision})[tab]();
+  inBand(document.getElementById('rep-'+tab+'-view'));
 }
 function getOverheadPerAcre(){
   // Machinery lines (Machinery & Equipment, Fuel & Oil) are charged through the
@@ -4471,165 +4430,7 @@ function getDebtServicePerAcre(){
   return tot/tAc;
 }
 
-function renderRepFullCost(){
-  const ohPA=getOverheadPerAcre();
-  const dsPA=getDebtServicePerAcre();
-  const totOH=S.overhead.reduce((a,e)=>a+(+e.amount),0);
-  const totDS=S.loans.reduce((a,l)=>a+(+l.payment),0);
-  const tAc=S.fields.reduce((a,f)=>a+(+f.acres),0)||1;
 
-  // Enterprise summary — rent is field-specific so weighted average per enterprise
-  const enterprises=['corn','soy-commercial','soy-nongmo','soy-renwick'];
-  const entLabels={corn:'Corn','soy-commercial':'SB Commercial','soy-nongmo':'SB Non-GMO','soy-renwick':'SB Renwick'};
-  let entRows='';
-  enterprises.forEach(crop=>{
-    const fields=S.fields.filter(f=>f.crop===crop);
-    if(!fields.length)return;
-    const ac=fields.reduce((a,f)=>a+(+f.acres),0);
-    const inputCPA=fields.reduce((a,f)=>a+(+f.acres)*getFieldCostPerAcre(f),0)/ac;
-    const rentCPA=fields.reduce((a,f)=>a+(+f.acres)*(+f.landCost||0),0)/ac;
-    const machCPA=machPAFields(fields);const fullCPA=inputCPA+rentCPA+ohPA+machCPA;
-    const price=getPrice(crop);
-    const aph=fields.reduce((a,f)=>a+(fYield(f)*(+f.acres)),0)/ac; // weighted avg APH
-    const revPA=aph*price;
-    const fullBE=aph>0?fullCPA/aph:0;
-    const inputBE=aph>0?inputCPA/aph:0;
-    const fullMargin=revPA-fullCPA;
-    entRows+=`<tr>
-      <td style="font-weight:600">${entLabels[crop]}</td>
-      <td class="tr">${fmt(ac,1)}</td>
-      <td class="tr">${fmtD(inputCPA,2)}</td>
-      <td class="tr">${fmtD(rentCPA,2)}</td>
-      <td class="tr">${fmtD(ohPA,2)}</td>
-      <td class="tr">${fmtD(machCPA,2)}</td>
-      <td class="tr" style="font-weight:700;background:#fef9e7;border-left:2px solid #fcd34d">${fmtD(fullCPA,2)}</td>
-      <td class="tr">${price>0?fmtD(price,2):'<span style="color:#dc2626">Set price →</span>'}</td>
-      <td class="tr">${fmtD(inputBE,2)}</td>
-      <td class="tr" style="font-weight:700;background:#fef9e7;border-left:2px solid #fcd34d">${fmtD(fullBE,2)}</td>
-      <td class="tr" style="color:${fullMargin>=0?'var(--gm)':'#dc2626'};font-weight:700;font-size:13px">${price>0?(fullMargin>=0?'+':'')+(fullMargin).toFixed(2):'—'}</td>
-      <td class="tr" style="color:${fullMargin>=0?'var(--gm)':'#dc2626'};font-weight:600">${price>0?fmtD(ac*fullMargin,0):'—'}</td>
-    </tr>`;
-  });
-
-  // Total row
-  const totInputCPA=S.fields.reduce((a,f)=>a+(+f.acres)*getFieldCostPerAcre(f),0)/tAc;
-  const totRentCPA=S.fields.reduce((a,f)=>a+(+f.acres)*(+f.landCost||0),0)/tAc;
-  const totFullCPA=totInputCPA+totRentCPA+ohPA+machPAFields(S.fields);
-  const totRev=S.fields.reduce((a,f)=>a+(+f.acres)*getFieldRevPA(f),0);
-  const totNet=totRev-S.fields.reduce((a,f)=>a+(+f.acres)*getFullCostPerAcre(f),0);
-
-  // Field-level table
-  let fRows='';
-  S.fields.forEach(f=>{
-    const inputCPA=getFieldCostPerAcre(f);
-    const rentCPA=+f.landCost||0;
-    const fullCPA=getFullCostPerAcre(f);
-    const price=getPrice(f.crop);
-    const revPA=fYield(f)*price;
-    const fullBE=getFullCostBreakEven(f);
-    const inputBE=fYield(f)>0?inputCPA/fYield(f):0;
-    const fullMargin=revPA-fullCPA;
-    const hasPlan=getFieldPlan(f.id).length>0;
-    fRows+=`<tr>
-      <td style="font-weight:500">${f.name} ${hasPlan?'<span style="color:var(--gm);font-size:10px">●</span>':'<span style="color:var(--g400);font-size:10px">○</span>'}</td>
-      <td>${cropLabel(f.crop)}</td>
-      <td class="tr">${fmt(f.acres,1)}</td>
-      <td class="tr">${fYieldCell(f)}</td>
-      <td class="tr">${fmtD(inputCPA,2)}</td>
-      <td class="tr">${fmtD(rentCPA,2)}</td>
-      <td class="tr" style="color:var(--g400)">${fmtD(ohPA,2)}</td>
-      <td class="tr" style="color:var(--g400)">${fmtD(machPA(f.crop),2)}</td>
-      <td class="tr" style="font-weight:700;background:#fef9e7;border-left:2px solid #fcd34d">${fmtD(fullCPA,2)}</td>
-      <td class="tr">${price>0?fmtD(price,2):'—'}</td>
-      <td class="tr" style="color:var(--g400)">${fmtD(inputBE,2)}</td>
-      <td class="tr" style="font-weight:700;background:#fef9e7;border-left:2px solid #fcd34d">${fmtD(fullBE,2)}</td>
-      <td class="tr" style="color:${fullMargin>=0?'var(--gm)':'#dc2626'};font-weight:600">${price>0?(fullMargin>=0?'+':'')+(fullMargin).toFixed(2):'—'}</td>
-      <td class="tr" style="color:${fullMargin>=0?'var(--gm)':'#dc2626'}">${price>0?fmtD((+f.acres)*fullMargin,0):'—'}</td>
-    </tr>`;
-  });
-
-  document.getElementById('rep-fullcost-view').innerHTML=`
-    <div class="alert alert-info" style="margin-bottom:14px">
-      Full cost = Variable inputs + Land rent (per field) + Overhead ($${fmt(totOH,0)} ÷ ${fmt(tAc,1)} ac = $${ohPA.toFixed(2)}/ac) + Machinery (charged by crop from the 🚜 Machinery cost center — farm avg $${machPAFields(S.fields).toFixed(2)}/ac). Loan principal is left out; see the Cash B/E on the Break-Even tab.
-    </div>
-    <div class="card" style="margin-bottom:14px">
-      <div class="ch"><div class="ct">Enterprise Full-Cost Summary</div><div class="cs">Set prices in Settings to see margins · 🟡 = full cost columns</div></div>
-      <div class="table-scroll"><table><thead><tr>
-        <th>Enterprise</th><th class="tr">Acres</th>
-        <th class="tr">Inputs/Ac</th><th class="tr">Rent/Ac</th><th class="tr">OH/Ac</th><th class="tr">Mach/Ac</th>
-        <th class="tr" style="background:#fef9e7">Full Cost/Ac</th>
-        <th class="tr">Price/bu</th>
-        <th class="tr">Input B/E</th><th class="tr" style="background:#fef9e7">Full B/E</th>
-        <th class="tr">Margin/Ac</th><th class="tr">Total Margin</th>
-      </tr></thead>
-      <tbody>${entRows}</tbody>
-      <tfoot><tr class="tot">
-        <td>Farm Total</td><td class="tr">${fmt(tAc,1)}</td>
-        <td class="tr">${fmtD(totInputCPA,2)}</td>
-        <td class="tr">${fmtD(totRentCPA,2)}</td>
-        <td class="tr">${fmtD(ohPA,2)}</td>
-        <td class="tr">${fmtD(machPAFields(S.fields),2)}</td>
-        <td class="tr" style="background:#fef9e7">${fmtD(totFullCPA,2)}</td>
-        <td colspan="4"></td>
-        <td class="tr" style="color:${totNet>=0?'var(--gm)':'#dc2626'}">${fmtD(totNet,0)}</td>
-      </tr></tfoot>
-      </table></div>
-    </div>
-    <div class="card">
-      <div class="ch"><div class="ct">Field-Level Full Cost</div><div class="cs">● real app plan · ○ budget estimate · overhead split equally per acre · machinery charged by crop</div></div>
-      <div class="table-scroll"><table><thead><tr>
-        <th>Field</th><th>Enterprise</th><th class="tr">Acres</th><th class="tr">Yield</th>
-        <th class="tr">Inputs/Ac</th><th class="tr">Rent/Ac</th><th class="tr">OH/Ac</th><th class="tr">Mach/Ac</th>
-        <th class="tr" style="background:#fef9e7">Full Cost/Ac</th>
-        <th class="tr">Price</th>
-        <th class="tr">Input B/E</th><th class="tr" style="background:#fef9e7">Full B/E</th>
-        <th class="tr">Margin/Ac</th><th class="tr">Total Margin</th>
-      </tr></thead>
-      <tbody>${fRows}</tbody>
-      </table></div>
-    </div>`;
-}
-
-function renderRepBreakeven(){
-  const ohPA=getOverheadPerAcre();
-  const dsPA=getDebtServicePerAcre();
-  let rows='';
-  S.fields.forEach(f=>{
-    const inputCPA=getFieldCostPerAcre(f);
-    const rentCPA=+f.landCost||0;
-    const fullCPA=getFullCostPerAcre(f);
-    const inputBE=fYield(f)>0?inputCPA/fYield(f):0;
-    const fullBE=getFullCostBreakEven(f);
-    const price=getPrice(f.crop);
-    const cushion=price-fullBE;
-    const hasPlan=getFieldPlan(f.id).length>0;
-    rows+=`<tr>
-      <td style="font-weight:500">${f.name} ${hasPlan?'<span style="color:var(--gm);font-size:10px">●</span>':'<span style="color:var(--g400);font-size:10px">○</span>'}</td>
-      <td>${cropLabel(f.crop)}</td>
-      <td class="tr">${fYieldCell(f)}</td>
-      <td class="tr">${fmtD(inputCPA,2)}</td>
-      <td class="tr">${fmtD(rentCPA,2)}</td>
-      <td class="tr">${fmtD(ohPA,2)}</td>
-      <td class="tr">${fmtD(machPA(f.crop),2)}</td>
-      <td class="tr" style="background:#fef9e7;font-weight:700">${fmtD(fullCPA,2)}</td>
-      <td class="tr" style="color:var(--g400)">${fmtD(inputBE,2)}</td>
-      <td class="tr" style="font-weight:700;background:#fef9e7">${fmtD(fullBE,2)}</td>
-      <td class="tr">${fYield(f)>0?fmtD(cashCostPA(fullCPA,[f])/fYield(f),2):'—'}</td>
-      <td class="tr">${price>0?fmtD(price,2):'—'}</td>
-      <td class="tr" style="color:${cushion>=0?'var(--gm)':'#dc2626'};font-weight:700">${price>0?(cushion>=0?'+':'')+(cushion).toFixed(2):'—'}</td>
-    </tr>`;
-  });
-  document.getElementById('rep-breakeven-view').innerHTML=`<div class="card">
-    <div class="ch"><div class="ct">Break-Even by Field</div><div class="cs">Full (economic) B/E = (Inputs + Rent + Overhead + Machinery) ÷ yield · Cash B/E swaps depreciation for loan principal</div></div>
-    <div class="table-scroll"><table><thead><tr>
-      <th>Field</th><th>Enterprise</th><th class="tr">Yield</th>
-      <th class="tr">Inputs/Ac</th><th class="tr">Rent/Ac</th><th class="tr">OH/Ac</th><th class="tr">Mach/Ac</th>
-      <th class="tr" style="background:#fef9e7">Full Cost/Ac</th>
-      <th class="tr">Input B/E</th><th class="tr" style="background:#fef9e7">Full B/E</th><th class="tr">Cash B/E</th>
-      <th class="tr">Price</th><th class="tr">Cushion vs Full B/E</th>
-    </tr></thead>
-    <tbody>${rows}</tbody></table></div></div>`;
-}
 
 function renderRepSaleDecision(){
   const ohPA=getOverheadPerAcre();
@@ -4723,7 +4524,7 @@ function updateSaleDecision(){
         <tr><td style="color:var(--g400)">Land rent/acre</td><td class="tr" style="font-weight:600">${fmtD(rentCPA,2)}</td></tr>
         <tr><td style="color:var(--g400)">Overhead/acre</td><td class="tr">${fmtD(ohPA,2)}</td></tr>
         <tr><td style="color:var(--g400)">Machinery/acre</td><td class="tr">${fmtD(machPAFields(fields),2)}</td></tr>
-        <tr style="background:var(--g50)"><td style="font-weight:600">Full cost/acre</td><td class="tr" style="font-weight:700">${fmtD(fullCPA,2)}</td></tr>
+        <tr class="tot"><td style="font-weight:600">Full cost/acre</td><td class="tr" style="font-weight:700">${fmtD(fullCPA,2)}</td></tr>
       </tbody></table>
       <table><tbody>
         <tr><td style="color:var(--g400)">Input break-even</td><td class="tr" style="font-weight:600;color:var(--g700)">${fmtD(inputBE,2)}/bu</td></tr>
@@ -4767,72 +4568,7 @@ function updateSaleDecision(){
   matHTML+=`</tbody></table></div>
     <div style="font-size:11px;color:var(--g400);margin-top:6px">Margin/acre · 🟢 outline = APH row · 🔵 outline = current price · Cost: <strong>${costBasis==='full'?'Full ('+fmtD(baseCost,0)+'/ac = inputs+rent+OH+machinery)':'Inputs only ('+fmtD(baseCost,0)+'/ac)'}</strong></div>`;
   document.getElementById('sd-matrix').innerHTML=matHTML;
-}
-function renderRepMarketing(){
-  const ohPA=getOverheadPerAcre();
-  const dsPA=getDebtServicePerAcre();
-  const cSt=contractStats('corn');
-  const sSt=contractStatsSoyAll();
-
-  const enterprises=[
-    {crop:'corn',label:'Corn'},
-    {crop:'soy-commercial',label:'SB Commercial'},
-    {crop:'soy-nongmo',label:'SB Non-GMO'},
-    {crop:'soy-renwick',label:'SB Renwick'},
-  ];
-
-  let rows='';
-  enterprises.forEach(e=>{
-    const fields=S.fields.filter(f=>f.crop===e.crop);
-    if(!fields.length)return;
-    const ac=fields.reduce((a,f)=>a+(+f.acres),0);
-    const wAph=fields.reduce((a,f)=>a+(fYield(f)*(+f.acres)),0)/ac;
-    const inputCPA=fields.reduce((a,f)=>a+(+f.acres)*getFieldCostPerAcre(f),0)/ac;
-    const rentCPA=fields.reduce((a,f)=>a+(+f.acres)*(+f.landCost||0),0)/ac;
-    const machCPA=machPAFields(fields);const fullCPA=inputCPA+rentCPA+ohPA+machCPA;
-    const fullBE=wAph>0?fullCPA/wAph:0;
-    const price=getPrice(e.crop);
-    const st=e.crop==='corn'?cSt:sSt;
-    const totBu=wAph*ac;
-    const soldPct=pct(e.crop==='corn'?cSt.bu:0,totBu);
-    const avgPrice=e.crop==='corn'?cSt.avg:sSt.avg;
-    const priceVsBE=avgPrice>0?avgPrice-fullBE:null;
-    const covPct=fullBE>0&&avgPrice>0?Math.round(avgPrice/fullBE*100):0;
-    rows+=`<tr>
-      <td style="font-weight:500">${e.label}</td>
-      <td class="tr">${fmt(ac,1)}</td>
-      <td class="tr">${fmtD(inputCPA,2)}</td>
-      <td class="tr">${fmtD(rentCPA,2)}</td>
-      <td class="tr" style="color:var(--g400)">${fmtD(ohPA,2)}</td>
-      <td class="tr" style="color:var(--g400)">${fmtD(machCPA,2)}</td>
-      <td class="tr" style="font-weight:700;background:#fef9e7">${fmtD(fullCPA,2)}</td>
-      <td class="tr" style="font-weight:700;background:#fef9e7">${fmtD(fullBE,2)}</td>
-      <td class="tr">${avgPrice>0?fmtD(avgPrice,2):'<span style="color:var(--g400)">—</span>'}</td>
-      <td class="tr" style="font-weight:600;color:${priceVsBE===null?'var(--g400)':priceVsBE>=0?'var(--gm)':'#dc2626'}">${priceVsBE!==null?(priceVsBE>=0?'+':'')+priceVsBE.toFixed(3):'—'}</td>
-      <td class="tr" style="color:${covPct>=100?'var(--gm)':covPct>0?'#d97706':'var(--g400)'}">${covPct>0?covPct+'%':'—'}</td>
-    </tr>`;
-  });
-
-  document.getElementById('rep-marketing-view').innerHTML=`
-    <div class="alert alert-info" style="margin-bottom:14px">
-      Marketing Coverage uses <strong>full cost break-even</strong> (inputs + rent + overhead + machinery). 
-      A sale is only truly profitable when price exceeds your full cost break-even. 
-      For safe-to-sell limits based on crop insurance, see <strong>Marketing → Position &amp; prices</strong>.
-    </div>
-    <div class="card">
-      <div class="ch"><div class="ct">Marketing vs. Full Cost Break-Even</div><div class="cs">🟡 = full cost columns · avg price from logged contracts</div></div>
-      <div class="table-scroll"><table><thead><tr>
-        <th>Enterprise</th><th class="tr">Acres</th>
-        <th class="tr">Inputs/Ac</th><th class="tr">Rent/Ac</th><th class="tr">OH/Ac</th><th class="tr">Mach/Ac</th>
-        <th class="tr" style="background:#fef9e7">Full Cost/Ac</th>
-        <th class="tr" style="background:#fef9e7">Full B/E</th>
-        <th class="tr">Avg Sold</th>
-        <th class="tr">vs. Full B/E</th>
-        <th class="tr">Cost Cov %</th>
-      </tr></thead>
-      <tbody>${rows||'<tr><td colspan="11" style="text-align:center;color:var(--g400);padding:16px">No fields configured</td></tr>'}</tbody>
-      </table></div>
-    </div>`;
+  inBand(document.getElementById('rep-saledecision-view'));
 }
 /* ══════════ PCMARS CHECK — plan vs PCMARS totals (nothing but code totals is stored) ══════════ */
 const PC_GROUPS=[
@@ -4862,16 +4598,6 @@ const PC_GROUPS=[
 ];
 const PC_CODE_GROUP={};PC_GROUPS.forEach(g=>g[3].forEach(c=>PC_CODE_GROUP[c]=g[0]));
 // What each PCMARS code range is, for the rows we don't compare
-function pcCodeKind(code){
-  const n=+code;
-  if(!(n>0))return'skip';
-  if(n<300)return'balance';          // cash, inventory, loans, principal, capital purchases
-  if(n<400||n===642)return'income';
-  if(n===595||n===596)return'corptax';
-  if(n===662)return'hedge';
-  if(n<800)return'expense';
-  return'nonfarm';
-}
 // Field-plan row → input group
 function pcGlGroup(r){
   const gc=String(r.glCode||'').trim();
@@ -4882,28 +4608,6 @@ function pcGlGroup(r){
   if(/INSUR/.test(c))return'cropins';if(/CUSTOM/.test(c))return'custom';if(/WATER/.test(c))return'misc';
   return'otherplan';
 }
-// Plan side, by group, with the sources behind each number (fields' plans + land rent + overhead lines)
-function pcPlanFor(fields,overhead,year){
-  const out={};PC_GROUPS.forEach(g=>out[g[0]]={amt:0,src:{}});
-  const add=(g,amt,src)=>{out[g].amt+=amt;out[g].src[src]=(out[g].src[src]||0)+amt;};
-  const yr=String(year||S.activeYear);
-  (fields||[]).forEach(f=>{
-    const plan=String(S.activeYear)===yr?getFieldPlan(f.id):(S.appPlans[f.id+'_'+yr]||[]);
-    if(plan.length)plan.forEach(r=>add(pcGlGroup(r),calcRowTotal(r,f.acres),(r.glCode?r.glCode+' ':'')+(r.category||'—')));
-    else add('budget',getBudgetCPA(f.crop)*(+f.acres||0),f.name+' (budget)');
-    add('rent',(+f.landCost||0)*(+f.acres||0),'Field rent × acres');
-  });
-  (overhead||[]).forEach(o=>{
-    const role=typeof machLineRole==='function'?machLineRole(o):null,nm=(o.name||'').toLowerCase(),cat=o.category||'';
-    const g=role==='lease'?'mrent':role==='repair'?'mrep':role==='fuel'?'fuel':role==='truck'?'truck':
-      cat==='Insurance'?'ins':cat==='Labor'?'labor':cat==='Interest & Finance'?'int':cat==='Utilities'?'util':
-      /property tax|real estate tax/.test(nm)?'ptax':/build/.test(nm)?'bldg':'admin';
-    add(g,+o.amount||0,'Overhead: '+(o.name||'—'));
-  });
-  return out;
-}
-function pcPlan(){return pcPlanFor(S.fields,S.overhead,S.activeYear);}
-// Parse a PCMARS export in the browser — returns totals by code; transactions are not kept
 function pcCsvRows(text){
   const rows=[];let row=[],f='',q=false;
   for(let i=0;i<text.length;i++){const ch=text[i];
@@ -4913,27 +4617,6 @@ function pcCsvRows(text){
     else f+=ch;}
   if(f!==''||row.length){row.push(f);rows.push(row);}
   return rows;
-}
-function pcParseCsv(text){
-  const rows=pcCsvRows(text);
-  if(!rows.length)throw new Error('The file is empty.');
-  const hdr=rows[0].map(h=>h.trim().toLowerCase());
-  const ix=n=>hdr.indexOf(n);
-  const iT=ix('type'),iD=ix('date'),iDesc=ix('description'),iC=ix('code'),iA=ix('amount');
-  if(iC<0||iA<0)throw new Error('This doesn\'t look like a PCMARS export — no "Code" and "Amount" columns.');
-  const totals={};let used=0,sub=0,from=null,to=null;
-  rows.slice(1).forEach(r=>{
-    if(r.length<=Math.max(iC,iA))return;
-    const desc=(r[iDesc]||'').trim(),type=iT>=0?(r[iT]||'').trim():'x';
-    if(/^subtotal$/i.test(desc)||!type){sub++;return;}
-    const code=(r[iC]||'').trim(),amt=parseFloat(String(r[iA]||'').replace(/[$,\s]/g,''));
-    if(!code||isNaN(amt))return;
-    totals[code]=(totals[code]||0)+amt;used++;
-    const m=iD>=0&&(r[iD]||'').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    if(m){const d=`${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`;if(!from||d<from)from=d;if(!to||d>to)to=d;}
-  });
-  Object.keys(totals).forEach(k=>totals[k]=Math.round(totals[k]*100)/100);
-  return{totals,used,sub,from,to};
 }
 /* ══════════ FIELD COST DETAIL REPORT ══════════ */
 function getBlendedPrice(cropType){
@@ -5114,9 +4797,8 @@ function renderRepFieldCost(){
       return `<td style="padding:5px 8px;font-size:10px;${bold?'font-weight:700':''}${indent?';padding-left:20px':''}${bg?';background:'+bg:''};white-space:nowrap">${text}</td>`;
     }
     function secRow(text){
-      return `<tr><td colspan="${nc}" style="background:#334155;color:#e2e8f0;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px">${text}</td></tr>`;
+      return `<tr class="grp"><td colspan="${nc}" style="background:#b9d6c5;color:#1b3a2a;font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 8px">${text}</td></tr>`;
     }
-    function divRow(){ return `<tr><td colspan="${nc}" style="padding:0;height:1px;background:#e2e8f0"></td></tr>`; }
 
     function dataRow(labelText, valFn, opts={}){
       const {bold=false, fmt2=v=>fmtD(v,2), colorFn=null, indent=false, bg='', noScale=false} = opts;
@@ -5165,20 +4847,16 @@ function renderRepFieldCost(){
           ${secRow('Revenue')}
           ${dataRow('Blended Price ($/bu)', d=>d.price, {fmt2:v=>fmtD(v,3), noScale:true})}
           ${dataRow('Revenue / Ac', d=>d.revPA, {bold:true})}
-          ${divRow()}
           ${secRow('Variable Costs')}
           ${CAT_GROUPS.map(g=>dataRow(g.label, d=>d.groups[g.key])).join('')}${fds.some(d=>d.groups.other)?dataRow('Other', d=>d.groups.other):''}
-          ${divRow()}
           ${dataRow('Total Variable Costs', d=>d.varPA, {bold:true})}
           ${dataRow('Variable Cost / Bu', d=>d.varPerBu, {fmt2:v=>fmtD(v,2), indent:true, noScale:true})}
-          ${divRow()}
           ${secRow('Structure Costs')}
           ${dataRow('Land Rent', d=>d.landPA, {})}
           ${dataRow('Rent as % of Revenue', d=>d.rentPctRev, {fmt2:v=>(v*100).toFixed(1)+'%', noScale:true})}
           ${ohGroupPA.map(g=>dataRow(g.label+' (OH)', ()=>g.perAc, {})).join('')}
           ${dataRow('Machinery', d=>machPA(d.f.crop), {})}
           ${dataRow('Full Cost / Ac', d=>d.fullCostPA, {bold:true})}
-          ${divRow()}
           ${secRow('Profitability')}
           ${dataRow('Contribution Margin / Ac', d=>d.cmPA, {bold:true, colorFn:signColor})}
           ${dataRow('CM Ratio', d=>d.cmPct, {fmt2:v=>(v*100).toFixed(1)+'%', colorFn:signColor, noScale:true})}
@@ -5200,9 +4878,8 @@ function renderRepFieldCost(){
     const totAcCrop = fds.reduce((s,d)=>s+(+d.f.acres),0);
 
     function secRow(text){
-      return `<tr><td colspan="${nc}" style="background:#2d3748;color:#e2e8f0;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px">${text}</td></tr>`;
+      return `<tr class="grp"><td colspan="${nc}">${text}</td></tr>`;
     }
-    function divRow(){ return `<tr><td colspan="${nc}" style="padding:0;height:1px;background:#e2e8f0"></td></tr>`; }
 
     function dataRow(labelText, valFn, opts={}){
       const {bold=false, fmt2=v=>fmtD(v,2), colorFn=null, indent=false, noScale=false} = opts;
@@ -5213,40 +4890,36 @@ function renderRepFieldCost(){
       const avg = tot ? fds.reduce((s,d)=>s+vf(d),0) : wAvg(fds, valFn);
       const avgColor = colorFn ? colorFn(avg) : '';
       return `<tr>
-        <td style="padding:5px 8px;font-size:12px;${bold?'font-weight:700':''}${indent?';padding-left:20px':''}white-space:nowrap">${tot?labelText.replace(' / Ac',''):labelText}</td>
+        <td style="padding:5px 8px;font-size:12px;${bold?'font-weight:700':''}${indent?';padding-left:20px':''};white-space:nowrap">${tot?labelText.replace(' / Ac',''):labelText}</td>
         ${fds.map(d=>{
           const v = vf(d);
           const col = colorFn ? colorFn(v) : '';
           return `<td class="tr" style="padding:5px 8px;font-size:12px;${bold?'font-weight:700':''}${col?';'+col:''}">${f2(v)}</td>`;
         }).join('')}
-        <td class="tr" style="padding:5px 8px;font-size:12px;background:#f1f5f9;font-weight:700${avgColor?';'+avgColor:''}">${f2(avg)}</td>
+        <td class="tr" style="padding:5px 8px;font-size:12px;background:#dfeae3;font-weight:700${avgColor?';'+avgColor:''}">${f2(avg)}</td>
       </tr>`;
     }
 
     return `
-    <div style="margin-bottom:28px">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
-        <div style="font-size:13px;font-weight:700;color:var(--gd);display:flex;align-items:center;gap:8px">
-          ${cropEmoji} ${cropLabel}
-          <span style="font-size:11px;font-weight:400;color:var(--g400)">${fmt(totAcCrop,0)} acres · ${fds.length} fields</span>
-        </div>
-        <div style="display:flex;align-items:center;gap:12px">
-          <span style="font-size:11px;color:var(--g400)">Blended price: <strong style="color:var(--gd)">${fmtD(bPrice,3)}/bu</strong> · ${fmt(st.bu,0)} bu contracted</span>
+    <div class="card">
+      <div class="ch"><div><div class="ct">${cropEmoji} ${cropLabel}</div>
+          <div class="cs">${fmt(totAcCrop,0)} acres · ${fds.length} fields · Blended price ${fmtD(bPrice,3)}/bu · ${fmt(st.bu,0)} bu contracted</div></div>
+        <div>
           <button class="btn btn-o btn-s" onclick="printCrop('${printId}')">🖨 Print</button>
         </div>
       </div>
-      <div style="overflow-x:auto;border-radius:8px;border:1px solid #e2e8f0">
+      <div class="table-scroll">
       <table style="width:100%;border-collapse:collapse">
       <thead>
-        <tr style="background:#f8fafc">
-          <th style="text-align:left;padding:8px 8px;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.05em;min-width:140px;border-bottom:2px solid #334155">Category</th>
-          ${fds.map(d=>`<th style="text-align:right;padding:8px 8px;min-width:80px;border-bottom:2px solid #334155">
+        <tr>
+          <th style="text-align:left;padding:8px 8px;font-size:10px;font-weight:700;color:var(--gd);text-transform:uppercase;letter-spacing:.05em;min-width:140px">Category</th>
+          ${fds.map(d=>`<th style="text-align:right;padding:8px 8px;min-width:80px">
             <div style="font-size:11px;font-weight:700;color:#1e293b">${d.f.name}</div>
-            <div style="font-size:10px;font-weight:400;color:#94a3b8">${fmt(d.f.acres,1)} ac · ${fYieldCell(d.f)}</div>
+            <div style="font-size:10px;font-weight:400;color:#5c6962">${fmt(d.f.acres,1)} ac · ${fYieldCell(d.f)}</div>
           </th>`).join('')}
-          <th style="text-align:right;padding:8px 8px;min-width:80px;background:#f1f5f9;border-bottom:2px solid #334155">
+          <th style="text-align:right;padding:8px 8px;min-width:80px">
             <div style="font-size:11px;font-weight:700;color:#475569">${isTot?'Total':'Farm Avg'}</div>
-            <div style="font-size:10px;font-weight:400;color:#94a3b8">${isTot?'all fields':'wtd $/ac'}</div>
+            <div style="font-size:10px;font-weight:400;color:#5c6962">${isTot?'all fields':'wtd $/ac'}</div>
           </th>
         </tr>
       </thead>
@@ -5254,20 +4927,16 @@ function renderRepFieldCost(){
         ${secRow('Revenue')}
         ${dataRow('Blended Price ($/bu)', d=>d.price, {fmt2:v=>fmtD(v,3), noScale:true})}
         ${dataRow('Revenue / Ac', d=>d.revPA, {bold:true})}
-        ${divRow()}
         ${secRow('Variable Costs')}
         ${CAT_GROUPS.map(g=>dataRow(g.label, d=>d.groups[g.key])).join('')}${fds.some(d=>d.groups.other)?dataRow('Other', d=>d.groups.other):''}
-        ${divRow()}
         ${dataRow('Total Variable Costs', d=>d.varPA, {bold:true})}
         ${dataRow('Variable Cost / Bu', d=>d.varPerBu, {fmt2:v=>fmtD(v,2), indent:true, noScale:true})}
-        ${divRow()}
         ${secRow('Structure Costs')}
         ${dataRow('Land Rent', d=>d.landPA, {})}
         ${dataRow('Rent as % of Revenue', d=>d.rentPctRev, {fmt2:v=>(v*100).toFixed(1)+'%', noScale:true})}
         ${ohGroupPA.map(g=>dataRow(g.label, ()=>g.perAc, {indent:true})).join('')}
         ${dataRow('Machinery', d=>machPA(d.f.crop), {indent:true})}
         ${dataRow('Full Cost / Ac', d=>d.fullCostPA, {bold:true})}
-        ${divRow()}
         ${secRow('Profitability')}
         ${dataRow('Contribution Margin / Ac', d=>d.cmPA, {bold:true, colorFn:signColor})}
         ${dataRow('CM Ratio', d=>d.cmPct, {fmt2:v=>(v*100).toFixed(1)+'%', colorFn:signColor, noScale:true})}
@@ -5277,7 +4946,7 @@ function renderRepFieldCost(){
       </tbody>
       </table>
       </div>
-      <div style="font-size:10px;color:#94a3b8;margin-top:5px">Full cost includes machinery charged by crop (depreciation, not loan principal). Prices reflect blended marketing position: contracted bu at contracted prices + remaining bu at current MTM futures.</div>
+      <div style="font-size:10px;color:#5c6962;margin-top:5px">Full cost includes machinery charged by crop (depreciation, not loan principal). Prices reflect blended marketing position: contracted bu at contracted prices + remaining bu at current MTM futures.</div>
       <div id="${printId}" style="display:none">${buildPrintHtml(fds, cropLabel, cropEmoji)}</div>
     </div>`;
   }
@@ -5293,7 +4962,7 @@ function renderRepFieldCost(){
 
   // In Total $ mode the cards show whole-farm dollars (per-acre avg × total acres)
   const k = isTot ? totAc : 1;
-  const summaryCards = `<div class="mg6" style="margin-bottom:20px">
+  const summaryCards = `<div class="mg6" style="margin-bottom:0">
     <div class="mc"><div class="ml">Total Acres</div><div class="mv">${fmt(totAc,0)}</div></div>
     <div class="mc blue"><div class="ml">${isTot?'Total Revenue':'Avg Revenue / Ac'}</div><div class="mv">${fmtD(totRevPA*k,0)}</div></div>
     <div class="mc amber"><div class="ml">${isTot?'Total Variable Cost':'Avg Variable Cost / Ac'}</div><div class="mv">${fmtD(totVarPA*k,0)}</div></div>
@@ -5304,17 +4973,18 @@ function renderRepFieldCost(){
 
   document.getElementById('rep-fieldcost-view').innerHTML = `
     <div class="card">
-      <div class="ch" style="margin-bottom:4px;flex-wrap:wrap">
+      <div class="ch" style="flex-wrap:wrap">
         <div>
           <div class="ct">📋 Field Cost Detail — ${yr}</div>
           <div class="cs">Full-season projected · all planned inputs at planned rates · blended prices from marketing position · overhead allocated equally per acre</div>
         </div>
         ${repUnitToggle()}
       </div>
-      ${summaryCards}
+    ${summaryCards}
+    </div>
       ${buildTable(cornData, 'Corn Fields', '🌽', 'print-corn-data')}
       ${buildTable(soyData,  'Soybean Fields', '🌱', 'print-soy-data')}
-    </div>`;
+`;
 }
 
 /* ══════════ ENTERPRISE SUMMARY REPORT ══════════
@@ -5364,7 +5034,7 @@ function renderRepEnterprise(){
   const roiCol = v=>v>=0.05?'color:#166534':v>=0?'color:#b7770d':'color:#c0392b';
   const div = (a,b)=>b?a/b:0;
   const nc = cols.length+1;
-  const cellBg = c=>c.sub?'background:#f1f5f9;':'';
+  const cellBg = c=>c.sub?'background:#dfeae3;':'';
   // money row: fn returns total $; shown as $/ac or total $ depending on the switch
   const money = (label,fn,o={})=>row(label, c=>{const v=fn(c);return isTot?v:div(v,c.ac);}, isTot?v=>fmtD(v,0):v=>fmtD(v,2), o);
   // plain row: same in both modes (prices, %, counts)
@@ -5372,10 +5042,10 @@ function renderRepEnterprise(){
   function row(label, valFn, f, o={}){
     return `<tr>
       <td style="padding:6px 10px;font-size:12px;white-space:nowrap;${o.bold?'font-weight:700;':''}${o.indent?'padding-left:22px;':''}">${label}</td>
-      ${cols.map(c=>{if(o.perBu&&c.mixed)return`<td class="tr" style="padding:6px 10px;font-size:12px;color:#94a3b8;${cellBg(c)}">—</td>`;const v=valFn(c);return`<td class="tr" style="padding:6px 10px;font-size:12px;${cellBg(c)}${o.bold?'font-weight:700;':''}${o.color?o.color(v):''}">${f(v)}</td>`;}).join('')}
+      ${cols.map(c=>{if(o.perBu&&c.mixed)return`<td class="tr" style="padding:6px 10px;font-size:12px;color:#5c6962;${cellBg(c)}">—</td>`;const v=valFn(c);return`<td class="tr" style="padding:6px 10px;font-size:12px;${cellBg(c)}${o.bold?'font-weight:700;':''}${o.color?o.color(v):''}">${f(v)}</td>`;}).join('')}
     </tr>`;
   }
-  const sec = t=>`<tr><td colspan="${nc}" style="background:#2d3748;color:#e2e8f0;font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px">${t}</td></tr>`;
+  const sec = t=>`<tr class="grp"><td colspan="${nc}">${t}</td></tr>`;
   const anyOther = cols.some(c=>Math.abs(c.g.other)>0.5);
 
   el.innerHTML = `<div class="card">
@@ -5388,13 +5058,13 @@ function renderRepEnterprise(){
         <button class="btn btn-o btn-s" onclick="printEnterprise()">🖨 Print</button></div>
     </div>
     <div id="ent-print">
-    <div style="overflow-x:auto;border-radius:8px;border:1px solid #e2e8f0">
+    <div class="table-scroll">
     <table style="width:100%;border-collapse:collapse">
-      <thead><tr style="background:#f8fafc">
-        <th style="text-align:left;padding:8px 10px;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;border-bottom:2px solid #334155;min-width:150px">${isTot?'Total $':'$ per acre'}</th>
-        ${cols.map(c=>`<th style="text-align:right;padding:8px 10px;min-width:95px;border-bottom:2px solid #334155;${cellBg(c)}${c.label==='All Soybeans'?'cursor:pointer;':''}"${c.label==='All Soybeans'?` onclick="toggleEntSoy()" title="${soyOpen?'Hide':'Show'} soybean types"`:''}>
+      <thead><tr>
+        <th style="text-align:left;padding:8px 10px;font-size:10px;font-weight:700;color:var(--gd);text-transform:uppercase;min-width:150px">${isTot?'Total $':'$ per acre'}</th>
+        ${cols.map(c=>`<th style="text-align:right;padding:8px 10px;min-width:95px;${cellBg(c)}${c.label==='All Soybeans'?'cursor:pointer;':''}"${c.label==='All Soybeans'?` onclick="toggleEntSoy()" title="${soyOpen?'Hide':'Show'} soybean types"`:''}>
           <div style="font-size:12px;font-weight:700;color:#1e293b">${c.label==='All Soybeans'?(soyOpen?'◂ ':'▸ '):''}${c.label}</div>
-          <div style="font-size:10px;font-weight:400;color:#94a3b8">${fmt(c.ac,0)} ac · ${c.n} field${c.n===1?'':'s'}</div></th>`).join('')}
+          <div style="font-size:10px;font-weight:400;color:#5c6962">${fmt(c.ac,0)} ac · ${c.n} field${c.n===1?'':'s'}</div></th>`).join('')}
       </tr></thead>
       <tbody>
         ${sec('Production')}
@@ -5428,7 +5098,7 @@ function renderRepEnterprise(){
         ${plain('Break-Even Price ($/bu)', c=>div(c.full,c.bu), v=>fmtD(v,2), {perBu:true})}
       </tbody>
     </table></div>
-    <div style="font-size:10px;color:#94a3b8;margin-top:6px">Operating margin = revenue − full cost (variable costs + land rent + overhead + machinery). Prices are blended: contracted bushels at contract prices + the rest at today's market.</div>
+    <div style="font-size:10px;color:#5c6962;margin-top:6px">Operating margin = revenue − full cost (variable costs + land rent + overhead + machinery). Prices are blended: contracted bushels at contract prices + the rest at today's market.</div>
     </div>
   </div>`;
 }
@@ -5458,6 +5128,9 @@ function printCrop(containerId){
     table { width:100%; border-collapse:collapse; }
     td, th { padding:5px 7px; }
     .tr { text-align:right; }
+    thead th { background:#d3e4da; color:#1b3a2a; }
+    tr.grp td { background:#b9d6c5; color:#1b3a2a; font-weight:700; }
+    tr.odd td { background:#f1f6f3; }
     @media print { body { -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
   </style></head><body>${el.innerHTML}</body></html>`);
   win.document.close();
@@ -5497,7 +5170,7 @@ function renderRepFieldNotes(){
 
   document.getElementById('rep-fieldnotes-view').innerHTML = `
     <div class="card">
-      <div class="ch" style="margin-bottom:20px">
+      <div class="ch">
         <div>
           <div class="ct">📖 Metric Guide & Management Framework — ${S.settings.year}</div>
           <div class="cs">How to read the Field Cost Detail report and apply it to farm decisions</div>
@@ -11759,19 +11432,16 @@ function renderBalance(){
   </div>`;
 }
 
-/* ══════════ PCMARS LEDGER & RECONCILE ══════════
+/* ══════════ PCMARS LEDGER ══════════
    PCMARS entries live in their own record in your Supabase (farm_key + "_pcmars"), separate from
    the main farm data, so normal saves stay fast and backups don't carry your books.
    Payroll is kept only as daily totals by code — no names. Nothing here is sent anywhere else. */
-let PCX=null,_pcxLoaded=false,_pcxLoading=null,pcxYear=null;
+let PCX=null,_pcxLoaded=false,_pcxLoading=null;
 const PCX_INPUT_CODES=['403','455','456','457','458','459','460','462'];
 const PCX_INPUT_GROUPS=[['seed','Seed',['455']],['fert','Fertilizer',['459']],['chem','Chemicals',['456','457']],['misc','Misc crop (water conditioner, etc.)',['460']],
   ['cropins','Crop insurance',['462']],['drying','Drying & storage',['458']],['custom','Custom work',['403']]];
 function pcxKey(){return FARM_KEY+'_pcmars';}
 function pcxBlank(){return{rows:[],payroll:{},other:{},files:[],tags:{},hints:{},startYear:'2027',cutoff:'2026-07-01'};}
-let pcxShowAll=false;
-function pcxStart(){return String(PCX.startYear||'2027');}
-function pcxCutoff(){return PCX.cutoff||'2026-07-01';}
 async function pcxLoad(force){
   if(_pcxLoaded&&!force)return PCX;
   if(_pcxLoading)return _pcxLoading;
@@ -11823,7 +11493,7 @@ function pcxIngest(text,name){
   P.files.sort((a,b)=>a.from.localeCompare(b.from));
   return{from,to,n:out.length,replaced,payDays:Object.keys(pay).length};
 }
-// One upload feeds both the balance sheet (cash, loans, capital) and the reconcile ledger
+// One upload feeds both the balance sheet (cash, loans, capital) and the stored PCMARS entries
 async function pcImportFile(input){
   const file=input.files&&input.files[0];if(!file)return;
   const text=await new Promise((res,rej)=>{const rd=new FileReader();rd.onload=()=>res(String(rd.result));rd.onerror=rej;rd.readAsText(file);});
@@ -11831,221 +11501,21 @@ async function pcImportFile(input){
   await pcxLoad();
   const msgs=[];
   try{
-    if(_pcxLoaded){const s=pcxIngest(text,file.name);if(await pcxSave())msgs.push(`Reconcile: ${s.n} entries stored for ${bsFd(s.from)} – ${bsFd(s.to)}${s.replaced?` (replaced ${s.replaced} already loaded for those dates)`:''}.`);}
-    else msgs.push('Reconcile: your stored PCMARS entries could not be loaded, so they were not updated.');
-  }catch(e){msgs.push('Reconcile: '+e.message);}
+    if(_pcxLoaded){const s=pcxIngest(text,file.name);if(await pcxSave())msgs.push(`PCMARS entries: ${s.n} stored for ${bsFd(s.from)} – ${bsFd(s.to)}${s.replaced?` (replaced ${s.replaced} already loaded for those dates)`:''}.`);}
+    else msgs.push('Your stored PCMARS entries could not be loaded, so they were not updated.');
+  }catch(e){msgs.push('PCMARS entries: '+e.message);}
   try{msgs.push('Balance sheet: '+bsApplyExport(text,file.name,true));}catch(e){msgs.push('Balance sheet: '+e.message);}
   alert(msgs.join('\n\n'));
-  if(curPage==='balance')renderBalance();else if(curPage==='reports')renderRepPcmars();else if(curPage==='cashflow')renderCashflow();
+  if(curPage==='balance')renderBalance();else if(curPage==='cashflow')renderCashflow();
 }
 
-/* ── tagging ── */
-function pcxEnt(ent){
-  const m=String(ent||'').toUpperCase().replace(/\s|-/g,'').match(/^(C|SB[CNR]?)(\d{2}|\d{4})$/);if(!m)return null;
-  return{cy:String(m[2].length===2?2000+ +m[2]:+m[2]),crop:m[1]==='C'?'corn':'soy'};
-}
-function pcxTag(r){
-  const e=pcxEnt(r.ent);if(e)return Object.assign({src:'ent'},e);
-  const t=PCX.tags[r.id];return t?Object.assign({src:'manual'},t):null;
-}
 function pcxCost(r){return /^dep/i.test(r.t||'')?-r.amt:r.amt;}   // a deposit on an expense code is a refund
 function pcxVendorKey(v){
   return String(v||'').toUpperCase().replace(/[^A-Z0-9 ]/g,' ').split(/\s+/)
     .filter(w=>w&&!['COOP','COOPERATIVE','CO','INC','LLC','SERVICES','SERVICE','SEED','SEEDS','THE','COMPANY','CORP','LTD'].includes(w)).slice(0,2).join(' ')||'—';
 }
-function pcxUntagged(){const c=pcxCutoff();return PCX.rows.filter(r=>r.d>=c&&PCX_INPUT_CODES.includes(r.code)&&!pcxTag(r));}
-function pcxApplyTag(ids,val){
-  ids.forEach(id=>{if(!val)delete PCX.tags[id];else if(val==='na')PCX.tags[id]={na:true};else{const[cy,crop]=val.split('|');PCX.tags[id]={cy,crop};}});
-  // remember the answer for this vendor so it's suggested next time
-  const r=PCX.rows.find(x=>x.id===ids[0]);if(r&&val)PCX.hints[pcxVendorKey(r.v)+'|'+r.code]=val;
-}
-async function pcxTagGroup(key){
-  const sel=document.getElementById('pcx-tag-'+key);if(!sel||!sel.value)return;
-  const ids=(window._pcxGroups||{})[key]||[];pcxApplyTag(ids,sel.value);await pcxSave();renderRepPcmars();
-}
-async function pcxSaveAllTags(){
-  const G=window._pcxGroups||{};let n=0;
-  Object.keys(G).forEach(k=>{const sel=document.getElementById('pcx-tag-'+k);if(sel&&sel.value){pcxApplyTag(G[k],sel.value);n++;}});
-  if(!n){alert('Choose a crop for at least one row first.');return;}
-  await pcxSave();renderRepPcmars();
-}
-async function pcxTagAllSuggested(){
-  const G=window._pcxGroups||{},S2=window._pcxSuggest||{};let n=0;
-  Object.keys(G).forEach(k=>{if(S2[k]){pcxApplyTag(G[k],S2[k]);n+=G[k].length;}});
-  if(!n)return;await pcxSave();renderRepPcmars();
-}
-async function pcxRetag(id,el){
-  const r=PCX.rows.find(x=>x.id===id);if(!r)return;
-  const cur=PCX.tags[id];const yrs=pcxYears();
-  openModal(`<div class="cs" style="margin-bottom:8px">${bsFd(r.d)} · ${gEsc(r.v)} · ${gEsc(r.desc)} · ${fmtD(pcxCost(r),2)}${pcxEnt(r.ent)?`<br><strong>PCMARS enterprise ${gEsc(r.ent)} sets this one</strong> — change it in PCMARS to move it.`:''}</div>
-    ${pcxEnt(r.ent)?'':`<select class="fi" id="pcx-rt">${pcxTagOptions(cur?(cur.na?'na':cur.cy+'|'+cur.crop):'',yrs)}</select>
-    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn btn-p" onclick="pcxApplyTag(['${id}'],document.getElementById('pcx-rt').value);closeModal();pcxSave().then(()=>{renderRepPcmars();})">Save</button></div>`}`,'Which crop?');
-}
-function pcxYears(){const ys=new Set(Object.keys(S.years||{}));const y=+(S.activeYear||new Date().getFullYear());[y-1,y,y+1].forEach(v=>ys.add(String(v)));const st=+pcxStart();ys.add(String(st));return[...ys].filter(v=>+v>=st).sort();}
-function pcxTagOptions(sel,yrs){
-  let o='<option value="">— choose —</option>';
-  yrs.forEach(y=>{['corn','soy','both'].forEach(c=>{const v=y+'|'+c;o+=`<option value="${v}" ${sel===v?'selected':''}>${c==='corn'?'Corn':c==='soy'?'Soybeans':'Both crops (split by acres)'} ${y}</option>`;});});
-  return o+`<option value="na" ${sel==='na'?'selected':''}>Not a crop cost / ${+pcxStart()-1} crop or earlier — skip</option>`;
-}
 
-/* ── plan vs PCMARS for one crop year ── */
-function pcxCropOf(f){return f.crop==='corn'?'corn':'soy';}
-function pcxRecon(Y){
-  Y=String(Y);
-  const fields=bsFieldsFor(Y),acres={corn:0,soy:0};fields.forEach(f=>acres[pcxCropOf(f)]+=(+f.acres||0));
-  const totAc=acres.corn+acres.soy;
-  const grpOf=code=>{const g=PCX_INPUT_GROUPS.find(x=>x[2].includes(code));return g?g[0]:null;};
-  const G={};PCX_INPUT_GROUPS.forEach(g=>G[g[0]]={corn:{plan:0,act:0},soy:{plan:0,act:0},planRows:[],actRows:[]});
-  fields.forEach(f=>{
-    (S.appPlans[f.id+'_'+Y]||[]).forEach(r=>{
-      const k=pcGlGroup(r);if(!G[k])return;const v=calcRowTotal(r,f.acres),c=pcxCropOf(f);
-      G[k][c].plan+=v;G[k].planRows.push({f,r,v,crop:c,vk:pcxVendorKey(r.vendor)});
-    });
-  });
-  PCX.rows.forEach(r=>{
-    if(!PCX_INPUT_CODES.includes(r.code))return;const t=pcxTag(r);if(!t||t.na||t.cy!==Y)return;
-    const k=grpOf(r.code),v=pcxCost(r);
-    if(t.crop==='both'){const sc=totAc>0?acres.corn/totAc:0.5;G[k].corn.act+=v*sc;G[k].soy.act+=v*(1-sc);}
-    else G[k][t.crop].act+=v;
-    G[k].actRows.push({r,v,crop:t.crop,src:t.src,vk:pcxVendorKey(r.v)});
-  });
-  // exceptions: PCMARS vendors with no matching plan vendor in that group
-  const exc=[];
-  PCX_INPUT_GROUPS.forEach(([k,lbl])=>{
-    const pv=new Set(G[k].planRows.map(x=>x.vk));
-    G[k].actRows.forEach(a=>{if(!pv.has(a.vk))exc.push({group:lbl,...a});});
-  });
-  return{Y,G,acres,exc};
-}
-// Overhead & machinery: budget lines vs PCMARS GEN entries, calendar year
-function pcxOverhead(Y){
-  Y=String(Y);
-  const ov=String(S.activeYear)===Y?(S.overhead||[]):((S.years[Y]&&S.years[Y].overhead)||[]);
-  const plan=pcPlanFor(bsFieldsFor(Y),ov);
-  const groups=PC_GROUPS.filter(g=>['Land','Machinery','Overhead'].includes(g[2]));
-  const act={},rows={};groups.forEach(g=>{act[g[0]]=0;rows[g[0]]=[];});
-  PCX.rows.forEach(r=>{
-    if(r.d.slice(0,4)!==Y||PCX_INPUT_CODES.includes(r.code))return;
-    const n=+r.code;if(n<400||n>=600||n===595||n===596)return;
-    let k=PC_CODE_GROUP[r.code];if(!k||!act.hasOwnProperty(k))k='other';
-    act[k]+=pcxCost(r);rows[k].push(r);
-  });
-  Object.entries(PCX.payroll||{}).forEach(([d,codes])=>{if(d.slice(0,4)!==Y)return;Object.values(codes).forEach(v=>act.labor+=v);});
-  return{Y,groups,plan,act,rows};
-}
 
-/* ── what needs attention: only the problems ── */
-function pcxAttention(Y,R,O){
-  const out=[];
-  PCX_INPUT_GROUPS.forEach(([k,lbl])=>{
-    const g=R.G[k],V={};
-    g.planRows.forEach(p=>{const x=(V[p.vk]=V[p.vk]||{name:p.r.vendor||'—',plan:0,act:0,planAct:0});x.plan+=p.v;if(p.r.isActual)x.planAct+=p.v;});
-    g.actRows.forEach(a=>{const x=(V[a.vk]=V[a.vk]||{name:a.r.v,plan:0,act:0,planAct:0});x.act+=a.v;if(x.name==='—')x.name=a.r.v;});
-    Object.values(V).forEach(x=>{
-      const d=x.act-x.plan;
-      if(Math.abs(x.act)>0.5&&x.plan<=0.5&&Math.abs(x.act)>250)out.push({kind:'Not in plan',sev:2,lbl,k,name:x.name,plan:x.plan,act:x.act,d,why:`PCMARS shows ${lbl.toLowerCase()} from this vendor; the ${Y} plan has none.`});
-      else if(Math.abs(x.act)>0.5&&Math.abs(d)>Math.max(1000,0.05*x.plan))out.push({kind:d>0?'Over plan':'Under plan',sev:1,lbl,k,name:x.name,plan:x.plan,act:x.act,d,why:d>0?'Paid more than planned — a missing plan row, a price change, or a bill tagged to the wrong crop.':'Paid less than planned so far — a bill not paid or not tagged yet, or the plan rate/price is high.'});
-      else if(x.act<=0.5&&x.planAct>1000)out.push({kind:'Not found',sev:1,lbl,k,name:x.name,plan:x.plan,act:x.act,d,why:`Plan rows are marked actual (${fmtD(x.planAct,0)}) but nothing from this vendor is tagged ${Y} in PCMARS.`});
-    });
-  });
-  const yrFrac=Math.min(1,Math.max(0,(Date.now()-new Date(+Y,0,1))/(new Date(+Y+1,0,1)-new Date(+Y,0,1))));
-  O.groups.forEach(g=>{const p=O.plan[g[0]]?O.plan[g[0]].amt:0,a=O.act[g[0]]||0;
-    if(p<=0.5&&a>1000)out.push({kind:'No budget',sev:2,lbl:g[1],oh:g[0],name:g[1],plan:p,act:a,d:a-p,why:'PCMARS has spending here and no overhead line covers it.'});
-    else if(p>0&&a>p*Math.min(1,yrFrac+0.25)&&a-p*yrFrac>2000)out.push({kind:a>p?'Over budget':'Running ahead',sev:1,lbl:g[1],oh:g[0],name:g[1],plan:p,act:a,d:a-p,why:`${(a/p*100).toFixed(0)}% of the year's budget used with ${(yrFrac*100).toFixed(0)}% of the year gone.`});
-  });
-  return out.sort((a,b)=>b.sev-a.sev||Math.abs(b.d)-Math.abs(a.d));
-}
-/* ── page (Reports → PCMARS Reconcile) ── */
-function renderRepPcmars(){
-  const el=document.getElementById('rep-pcmars-view');if(!el)return;
-  if(!_pcxLoaded){
-    el.innerHTML='<div class="card"><div class="cs">Loading your PCMARS entries…</div></div>';
-    pcxLoad().then(()=>{if(_pcxLoaded)renderRepPcmars();else el.innerHTML=`<div class="card"><div class="alert alert-warn">Your PCMARS entries couldn't be loaded from the database. Check your connection and reload. (Nothing was changed.)</div></div>`;});
-    return;
-  }
-  const yrs=pcxYears();if(!pcxYear||!yrs.includes(pcxYear))pcxYear=yrs.includes(String(S.activeYear))?String(S.activeYear):yrs[0];
-  const Y=pcxYear,R=pcxRecon(Y),O=pcxOverhead(Y),P=PCX;
-  const sd=v=>(v<0?'−':'')+fmtD(Math.abs(v),0);
-  const dif=(a,p)=>{const d=a-p,flag=Math.abs(d)>1000&&(p<=0||Math.abs(d/p)>0.05);return`<span style="font-weight:600;color:${Math.abs(d)<0.5?'var(--g400)':flag?'#dc2626':'var(--gm)'}">${Math.abs(d)<0.5?'—':(d>0?'+':'−')+fmtD(Math.abs(d),0)}</span>`;};
-  // which-crop list, grouped by vendor + month + code
-  const un=pcxUntagged(),groups={},suggest={};
-  un.forEach(r=>{const k=pcxHash(pcxVendorKey(r.v)+'|'+r.d.slice(0,7)+'|'+r.code);(groups[k]=groups[k]||{ids:[],v:r.v,m:r.d.slice(0,7),code:r.code,tot:0,n:0,desc:new Set()});
-    groups[k].ids.push(r.id);groups[k].tot+=pcxCost(r);groups[k].n++;if(r.desc)groups[k].desc.add(r.desc);const h=P.hints[pcxVendorKey(r.v)+'|'+r.code];if(h)suggest[k]=h;});
-  window._pcxGroups={};Object.entries(groups).forEach(([k,g])=>window._pcxGroups[k]=g.ids);window._pcxSuggest=suggest;
-  const gl=c=>(BS_GL_LABEL[c]||c);
-  const tagCard=un.length?`<div class="card"><div class="ch"><div><div class="ct">❓ Which crop? — ${un.length} entr${un.length>1?'ies':'y'}</div><div class="cs">Crop-input entries since ${bsFd(pcxCutoff())} without a crop enterprise (C${String(pcxStart()).slice(2)}, SB${String(pcxStart()).slice(2)}…). Pick a crop for each group and click Save all. Setting the enterprise in PCMARS skips this step entirely.</div></div>
-      <div style="display:flex;gap:6px">${Object.keys(suggest).length?`<button class="btn btn-s" onclick="pcxTagAllSuggested()">Accept ${Object.keys(suggest).length} suggestion${Object.keys(suggest).length>1?'s':''}</button>`:''}<button class="btn btn-p btn-s" onclick="pcxSaveAllTags()">Save all</button></div></div>
-    <div class="table-scroll"><table><thead><tr><th>Vendor</th><th>Month</th><th>Code</th><th class="tr">Entries</th><th class="tr">Amount</th><th>Crop</th></tr></thead><tbody>
-    ${Object.entries(groups).sort((a,b)=>a[1].m.localeCompare(b[1].m)||a[1].v.localeCompare(b[1].v)).map(([k,g])=>`<tr><td>${gEsc(g.v)}<div style="font-size:10px;color:var(--g400);max-width:240px">${gEsc([...g.desc].slice(0,2).join(' · '))}</div></td><td>${g.m}</td><td>${g.code} <span style="font-size:10px;color:var(--g400)">${gl(g.code)}</span></td><td class="tr">${g.n}</td><td class="tr">${sd(g.tot)}</td>
-      <td><select class="fi" id="pcx-tag-${k}" style="font-size:11px;padding:2px 4px;width:auto">${pcxTagOptions(suggest[k]||'',yrs)}</select></td></tr>`).join('')}
-    </tbody></table></div></div>`:'';
-  // crop inputs table
-  let tp={corn:0,soy:0},ta={corn:0,soy:0};
-  const inRows=PCX_INPUT_GROUPS.map(([k,lbl])=>{const g=R.G[k];if(!g.planRows.length&&!g.actRows.length)return'';
-    ['corn','soy'].forEach(c=>{tp[c]+=g[c].plan;ta[c]+=g[c].act;});
-    const tot=g.corn.plan+g.soy.plan,act=g.corn.act+g.soy.act;
-    return`<tr style="cursor:pointer" onclick="pcxDrill('${k}')"><td style="font-weight:600"><span class="ie">${lbl}</span></td>
-      <td class="tr">${fmtD(g.corn.plan,0)}</td><td class="tr">${fmtD(g.corn.act,0)}</td><td class="tr">${dif(g.corn.act,g.corn.plan)}</td>
-      <td class="tr" style="border-left:2px solid var(--g200)">${fmtD(g.soy.plan,0)}</td><td class="tr">${fmtD(g.soy.act,0)}</td><td class="tr">${dif(g.soy.act,g.soy.plan)}</td>
-      <td class="tr" style="border-left:2px solid var(--g200)">${dif(act,tot)}</td></tr>`;}).join('');
-  const files=(P.files||[]).map(f=>`${bsFd(f.from)} – ${bsFd(f.to)}`).join(' · ');
-  const excTot=R.exc.reduce((a,x)=>a+x.v,0);
-  // overhead
-  const yrFrac=Math.min(1,Math.max(0,(Date.now()-new Date(+Y,0,1))/(new Date(+Y+1,0,1)-new Date(+Y,0,1))));
-  const ohRows=O.groups.map(g=>{const p=O.plan[g[0]]?O.plan[g[0]].amt:0,a=O.act[g[0]]||0;if(!p&&!a)return'';
-    const pct=p>0?a/p:null,flag=(p<=0&&a>1000);
-    return`<tr style="cursor:pointer" onclick="pcxDrillOH('${g[0]}')"><td><span class="ie">${g[1]}</span> <span style="font-size:10px;color:var(--g400)">${g[0]==='other'?'unmapped codes':g[3].length>4?g[3][0]+'–'+g[3][g[3].length-1]:g[3].join(', ')}</span></td>
-      <td class="tr">${fmtD(p,0)}</td><td class="tr">${sd(a)}</td><td class="tr" style="font-weight:600;color:${flag?'#dc2626':pct!=null&&pct>yrFrac+0.15?'#d97706':'var(--g700)'}">${pct==null?(a?'no budget ⚠':'—'):(pct*100).toFixed(0)+'%'}</td></tr>`;}).join('');
-  const att=pcxAttention(Y,R,O);
-  const attCard=`<div class="card"><div class="ch"><div><div class="ct">${att.length?`⚠ ${att.length} thing${att.length>1?'s':''} to look at — ${Y}`:`✓ Nothing needs attention — ${Y}`}</div><div class="cs">Only what's off: vendors more than $1,000 and 5% from plan, spending with no plan or budget, and overhead running ahead of the calendar. Click one to see the detail.</div></div>
-      <button class="btn btn-s" onclick="pcxShowAll=!pcxShowAll;renderRepPcmars()">${pcxShowAll?'Hide':'Show'} full comparison</button></div>
-    ${att.length?`<div class="table-scroll"><table><thead><tr><th>What</th><th>Where</th><th class="tr">Plan</th><th class="tr">PCMARS</th><th class="tr">Diff</th></tr></thead><tbody>
-      ${att.map(a=>`<tr style="cursor:pointer" onclick="${a.oh?`pcxDrillOH('${a.oh}')`:`pcxDrill('${a.k}')`}"><td><span style="font-weight:700;color:${a.sev>1?'#dc2626':'#d97706'}">${a.kind}</span><div style="font-size:10px;color:var(--g400);max-width:340px">${a.why}</div></td>
-        <td><span class="ie">${gEsc(a.name)}</span>${a.oh?'':`<div style="font-size:10px;color:var(--g400)">${a.lbl}</div>`}</td><td class="tr">${fmtD(a.plan,0)}</td><td class="tr">${sd(a.act)}</td><td class="tr" style="font-weight:600">${a.d>0?'+':'−'}${fmtD(Math.abs(a.d),0)}</td></tr>`).join('')}
-      </tbody></table></div>`:`<div class="cs">${P.rows.some(r=>{const t=pcxTag(r);return t&&t.cy===Y;})||Object.values(O.act).some(v=>v)?'Everything tagged so far lines up with your plan.':`No ${Y} entries yet. Set the enterprise to C${Y.slice(2)} or SB${Y.slice(2)} on crop-input bills in PCMARS, then upload the export.`}</div>`}</div>`;
-  el.innerHTML=`<div class="card"><div class="ch"><div><div class="ct">PCMARS Reconcile</div><div class="cs">Your plan vs. what PCMARS shows you spent — with the detail behind every number. Upload the same monthly export you use for the Balance Sheet; one upload feeds both.</div></div>
-      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select class="fi" style="width:auto" onchange="pcxYear=this.value;renderRepPcmars()">${yrs.map(y=>`<option ${y===Y?'selected':''}>${y}</option>`).join('')}</select>
-      <label class="btn btn-p btn-s" style="cursor:pointer">⬆ Upload PCMARS export<input type="file" accept=".csv,.CSV,text/csv" style="display:none" onchange="pcImportFile(this)"></label></div></div>
-    <div class="cs">${P.rows.length?`📄 Loaded: ${files||'—'} · ${fmt(P.rows.length)} entries${Object.keys(P.payroll).length?' · payroll stored as totals only':''}`:'No PCMARS entries yet. Export from <strong>'+bsFd(pcxCutoff())+'</strong> through today (that picks up the '+pcxStart()+' prepays), then upload it each month.'}</div></div>
-  ${tagCard}
-  ${attCard}
-  ${pcxShowAll?`
-  <div class="card"><div class="ch"><div><div class="ct">${Y} crop inputs — plan vs. PCMARS</div><div class="cs">PCMARS side = entries tagged ${Y} by enterprise (C${String(Y).slice(2)}, SB${String(Y).slice(2)}) or on the list above, whenever they were paid. Click a row to see every vendor, plan row and PCMARS entry behind it. Red = off by more than 5% and $1,000.</div></div></div>
-    <div class="table-scroll"><table><thead><tr><th></th><th class="tr" colspan="3">🌽 Corn</th><th class="tr" colspan="3" style="border-left:2px solid var(--g200)">🌱 Soybeans</th><th class="tr" style="border-left:2px solid var(--g200)">Total</th></tr>
-      <tr><th>Category</th><th class="tr">Plan</th><th class="tr">PCMARS</th><th class="tr">Diff</th><th class="tr" style="border-left:2px solid var(--g200)">Plan</th><th class="tr">PCMARS</th><th class="tr">Diff</th><th class="tr" style="border-left:2px solid var(--g200)">Diff</th></tr></thead>
-    <tbody>${inRows||'<tr><td colspan="8" style="color:var(--g400)">No plan rows or tagged entries for '+Y+'</td></tr>'}</tbody>
-    <tfoot><tr class="tot"><td>Total crop inputs</td><td class="tr">${fmtD(tp.corn,0)}</td><td class="tr">${fmtD(ta.corn,0)}</td><td class="tr">${dif(ta.corn,tp.corn)}</td><td class="tr" style="border-left:2px solid var(--g200)">${fmtD(tp.soy,0)}</td><td class="tr">${fmtD(ta.soy,0)}</td><td class="tr">${dif(ta.soy,tp.soy)}</td><td class="tr" style="border-left:2px solid var(--g200)">${dif(ta.corn+ta.soy,tp.corn+tp.soy)}</td></tr></tfoot></table></div>
-    ${un.length?`<div class="cs" style="margin-top:6px;color:#d97706">⚠ ${un.length} untagged entr${un.length>1?'ies aren\'t':'y isn\'t'} counted yet — tag them above.</div>`:''}</div>
-  <div class="card"><div class="ch"><div><div class="ct">⚠ In PCMARS but not in your ${Y} plan — ${R.exc.length?sd(excTot):'none'}</div><div class="cs">Tagged ${Y} crop-input entries from a vendor that has no plan row in that category. Either a cost the plan is missing, or the vendor is spelled differently in the plan.</div></div></div>
-    ${R.exc.length?`<div class="table-scroll"><table><thead><tr><th>Date</th><th>Vendor</th><th>Description</th><th>Category</th><th>Crop</th><th class="tr">Amount</th></tr></thead><tbody>
-    ${R.exc.map(x=>`<tr style="cursor:pointer" onclick="pcxRetag('${x.r.id}')"><td>${bsFd(x.r.d)}</td><td>${gEsc(x.r.v)}</td><td style="font-size:11px">${gEsc(x.r.desc)}</td><td>${x.group}</td><td>${x.crop==='both'?'Both':x.crop==='corn'?'Corn':'Soy'} <span style="font-size:10px;color:var(--g400)">${x.src==='ent'?gEsc(x.r.ent):'tagged'}</span></td><td class="tr">${sd(x.v)}</td></tr>`).join('')}</tbody></table></div>`:'<div class="cs">Every tagged entry matches a vendor in your plan. ✓</div>'}</div>
-  <div class="card"><div class="ch"><div><div class="ct">${Y} overhead &amp; machinery — budget vs. PCMARS year to date</div><div class="cs">Calendar ${Y}, entries with general (non-crop) codes. ${Y===String(new Date().getFullYear())?`About ${(yrFrac*100).toFixed(0)}% of the year has gone by — amber = running well ahead of that.`:''} "No budget" = PCMARS has spending your plan doesn't account for. Click a row for the entries.</div></div></div>
-    <div class="table-scroll"><table><thead><tr><th>Line</th><th class="tr">Budget</th><th class="tr">PCMARS</th><th class="tr">% used</th></tr></thead><tbody>${ohRows||'<tr><td colspan="4" style="color:var(--g400)">Nothing yet</td></tr>'}</tbody></table></div></div>`:''}`;
-}
-function pcxDrill(k){
-  const R=pcxRecon(pcxYear),g=R.G[k],lbl=PCX_INPUT_GROUPS.find(x=>x[0]===k)[1];
-  const V={};g.planRows.forEach(p=>{(V[p.vk]=V[p.vk]||{name:p.r.vendor||'—',plan:0,act:0}).plan+=p.v;});
-  g.actRows.forEach(a=>{(V[a.vk]=V[a.vk]||{name:a.r.v,plan:0,act:0}).act+=a.v;});
-  const vr=Object.entries(V).sort((a,b)=>(b[1].plan+b[1].act)-(a[1].plan+a[1].act)).map(([vk,x])=>{const d=x.act-x.plan;
-    return`<tr><td style="font-weight:600">${gEsc(x.name)}</td><td class="tr">${fmtD(x.plan,0)}</td><td class="tr">${fmtD(x.act,0)}</td><td class="tr" style="font-weight:600;color:${Math.abs(d)<0.5?'var(--g400)':Math.abs(d)>1000?'#dc2626':'var(--gm)'}">${Math.abs(d)<0.5?'—':(d>0?'+':'−')+fmtD(Math.abs(d),0)}</td></tr>`;}).join('');
-  const pr=g.planRows.slice().sort((a,b)=>a.vk.localeCompare(b.vk)||String(a.f.name).localeCompare(String(b.f.name))).map(p=>`<tr><td>${gEsc(p.r.vendor||'—')}</td><td>${gEsc(p.f.name)}</td><td>${gEsc(p.r.product||'')}</td><td class="tr">${fmtD(p.v,0)}</td><td class="tc">${p.r.isActual?'✓':'<span style="color:var(--g400)">est.</span>'}</td></tr>`).join('');
-  const ar=g.actRows.slice().sort((a,b)=>a.r.d.localeCompare(b.r.d)).map(a=>`<tr style="cursor:pointer" onclick="pcxRetag('${a.r.id}')"><td>${bsFd(a.r.d)}</td><td>${gEsc(a.r.v)}</td><td style="font-size:11px">${gEsc(a.r.desc)}</td><td>${a.crop==='both'?'Both':a.crop==='corn'?'Corn':'Soy'} <span style="font-size:10px;color:var(--g400)">${a.src==='ent'?gEsc(a.r.ent):'tagged'}</span></td><td class="tr">${(a.v<0?'−':'')+fmtD(Math.abs(a.v),2)}</td></tr>`).join('');
-  openModal(`<div class="cs" style="margin-bottom:8px">${pcxYear} crop · by vendor first, then every plan row and PCMARS entry. Vendor names are matched loosely (e.g. "Muff Ag" = "MUFF AG SERVICES").</div>
-    <table><thead><tr><th>Vendor</th><th class="tr">Plan</th><th class="tr">PCMARS</th><th class="tr">Diff</th></tr></thead><tbody>${vr||'<tr><td colspan="4">—</td></tr>'}</tbody></table>
-    <div class="ct" style="font-size:13px;margin:14px 0 4px">Plan rows (field plans)</div>
-    <div class="table-scroll" style="max-height:220px;overflow:auto"><table><thead><tr><th>Vendor</th><th>Field</th><th>Product</th><th class="tr">Cost</th><th class="tc">Actual</th></tr></thead><tbody>${pr||'<tr><td colspan="5" style="color:var(--g400)">None</td></tr>'}</tbody></table></div>
-    <div class="ct" style="font-size:13px;margin:14px 0 4px">PCMARS entries</div>
-    <div class="table-scroll" style="max-height:220px;overflow:auto"><table><thead><tr><th>Date</th><th>Vendor</th><th>Description</th><th>Crop</th><th class="tr">Amount</th></tr></thead><tbody>${ar||'<tr><td colspan="5" style="color:var(--g400)">None</td></tr>'}</tbody></table></div>`,`${lbl} — ${pcxYear} crop`,true);
-}
-function pcxDrillOH(k){
-  const O=pcxOverhead(pcxYear),g=PC_GROUPS.find(x=>x[0]===k),src=O.plan[k]?O.plan[k].src:{};
-  const pr=Object.entries(src).map(([n,v])=>`<tr><td>${gEsc(n)}</td><td class="tr">${fmtD(v,0)}</td></tr>`).join('');
-  const ar=(O.rows[k]||[]).map(r=>`<tr><td>${bsFd(r.d)}</td><td>${gEsc(r.v)}</td><td style="font-size:11px">${gEsc(r.desc)}</td><td>${r.code}</td><td class="tr">${(pcxCost(r)<0?'−':'')+fmtD(Math.abs(pcxCost(r)),2)}</td></tr>`).join('');
-  const pay=k==='labor'?Object.entries(PCX.payroll||{}).filter(([d])=>d.slice(0,4)===String(pcxYear)).map(([d,c])=>`<tr><td>${bsFd(d)}</td><td colspan="3" style="color:var(--g400)">Payroll — codes ${Object.keys(c).join(', ')} (totals only)</td><td class="tr">${fmtD(Object.values(c).reduce((a,b)=>a+b,0),2)}</td></tr>`).join(''):'';
-  openModal(`<div class="ct" style="font-size:13px;margin-bottom:4px">Budget lines</div><table><tbody>${pr||'<tr><td style="color:var(--g400)">No budget line maps here</td></tr>'}</tbody></table>
-    <div class="ct" style="font-size:13px;margin:14px 0 4px">PCMARS entries — calendar ${pcxYear}</div>
-    <div class="table-scroll" style="max-height:300px;overflow:auto"><table><thead><tr><th>Date</th><th>Vendor</th><th>Description</th><th>Code</th><th class="tr">Amount</th></tr></thead><tbody>${ar+pay||'<tr><td colspan="5" style="color:var(--g400)">None</td></tr>'}</tbody></table></div>`,`${g?g[1]:k} — ${pcxYear}`,true);
-}
 
 // Last year's cash flow by PCMARS code and month (Sep–Aug), and bushels sold by month. It lives in the saved data
 // (S.cfLastYear = {fy, codes:{code:[12]}, bu:{corn:[12],soy:[12]}}), not in this file, which anyone can read.
