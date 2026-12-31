@@ -2039,7 +2039,8 @@ function dbYearNumbers(){
   const ac=sum(()=>1), net=sum(getFieldRevPA)-sum(getFullCostPerAcre);
   const corn=insFor('corn'), soy=insFor('soy');
   const claimIn=paySum(y,'ins'), claimEst=claimIn?0:corn.claim+soy.claim, gov=paySum(y,'gov');
-  return{y,ac,net,ins:{corn,soy},claimIn,claimEst,gov,after:net+claimIn+claimEst+gov,
+  const cashAdd=sum(f=>machDeprPA(f.crop))-getPrincipalPerAcre()*ac; // full-cost profit → cash left: depreciation back in, loan principal out
+  return{y,ac,net,cashAdd,ins:{corn,soy},claimIn,claimEst,gov,after:net+claimIn+claimEst+gov,
     corn:cropSnapshot(['corn']),soy:cropSnapshot(SOY_CROPS),done:S.fields.filter(f=>fYieldSource(f)==='actual').length,n:S.fields.length};
 }
 // Full / Cash switch for the Dashboard's break-evens (remembered on this device).
@@ -2073,12 +2074,12 @@ function renderDashboard(){
       <div class="pb" style="height:8px"><div class="pf ${s.pctSold>100?'r':'g'}" style="width:${Math.min(100,s.pctSold)}%"></div></div>
       <div class="db-crop-f"><span>${dbBeMode==='cash'?'Cash break-even':'Break-even'} <strong>${dbBE(s)>0?fmtD(dbBE(s),2):'—'}</strong></span><span>Market <strong style="color:${dbMktColor(s)}">${s.market>0?fmtD(s.market,2):'—'}</strong></span></div></div>`; };
   $('db-years').className='db-years'+(all.length>1?'':' one');
-  $('db-years').innerHTML=all.map(x=>{ const on=x===N, up=x.net>=0;
+  $('db-years').innerHTML=all.map(x=>{ const on=x===N, isCash=dbBeMode==='cash', add=isCash?x.cashAdd:0, net=x.net+add, up=net>=0;
     return`<div class="card db-yr${on?' on':''}"${on?'':` role="button" tabindex="0" onclick="selectYear('${x.y}')" onkeydown="if(event.key==='Enter')selectYear('${x.y}')"`}>
       <div class="db-yr-h"><span class="db-yr-t">${x.y} crop</span><span class="db-yr-s">${dbStage(x)}</span>${all.length>1?`<span class="db-yr-o">${on?'Details below':'Show details →'}</span>`:''}</div>
-      ${x.ac?`<div class="db-big ${up?'up':'dn'}">${dbMoney(x.net)}</div>
-      <div class="db-big-s">projected profit · ${dbMoney(x.net/x.ac)} an acre on ${fmt(x.ac,0)} acres</div>
-      ${x.after!==x.net?`<div class="db-big-s">${dbMoney(x.after)} with payments and insurance</div>`:''}
+      ${x.ac?`<div class="db-big ${up?'up':'dn'}">${dbMoney(net)}</div>
+      <div class="db-big-s">${isCash?'projected cash left':'projected profit'} · ${dbMoney(net/x.ac)} an acre on ${fmt(x.ac,0)} acres</div>
+      ${x.after!==x.net?`<div class="db-big-s">${dbMoney(x.after+add)} with payments and insurance</div>`:''}
       ${crop(x.corn,'🌽 Corn')}${crop(x.soy,'🌱 Soybeans')}`
       :`<div class="db-big-s" style="margin:12px 0">No fields set up for this crop year yet.</div>`}</div>`; }).join('');
 
@@ -2122,7 +2123,7 @@ function renderDashboard(){
       </tr></thead>
       <tbody>${rows||'<tr><td colspan="8" style="text-align:center;color:var(--g400)">No fields for this crop year yet</td></tr>'}</tbody>
     </table></div>
-    ${rows&&cash?'<div class="db-note">Cash view: leaves out equipment depreciation and adds the principal you pay on loans. Projected profit at the top still uses full cost.</div>':''}`;
+    ${rows&&cash?'<div class="db-note">Cash view: leaves out equipment depreciation and adds the principal you pay on loans.</div>':''}`;
 
   renderAttention();
   const sens=dbSensitivity(); $('db-moves').innerHTML=sens; $('db-moves').style.display=sens?'':'none';
