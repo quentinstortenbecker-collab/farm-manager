@@ -352,6 +352,10 @@ body.cpdrag,body.cpdrag *{cursor:grabbing!important;user-select:none!important;-
 #page-appplan tr:hover>td>.grip,#page-appplan .grip:focus-visible{color:var(--gm)}
 #page-appplan .grip:focus-visible{outline:2px solid var(--gl);outline-offset:-2px}
 #page-appplan tr.dragging td{opacity:.35}
+.sw-list{border:1px solid var(--g200);border-radius:var(--r);max-height:300px;overflow:auto}
+.sw-i{display:flex;justify-content:space-between;gap:12px;padding:6px 10px;font-size:13px;cursor:pointer;border-bottom:1px solid var(--g100)}
+.sw-i:hover,.sw-i.hi{background:#dcebe2}
+.sw-s{font-size:11.5px;color:#5c6962}
 #page-appplan.bandpg .zt tbody tr.on.odd{background:#c9e9d5}
 @media(max-width:640px){#page-fields .ch,#page-appplan .ch,#page-settings .ch{flex-wrap:wrap}}
 /* Registry heads-up notes */
@@ -2557,7 +2561,7 @@ function renderAppPlan(){
       <td class="tc">${apGrip('row',gi,ri,r.product)}<input type="checkbox" ${r.isActual?'checked':''} onchange="toggleActual(${r.id})"></td>
       <td><span class="ie" onclick="editApp(${r.id},'category','${(r.category||'').replace(/'/g,"&#39;")}',this)">${r.category||'—'}</span></td>
       <td><span class="ie" onclick="editApp(${r.id},'vendor','${(r.vendor||'').replace(/'/g,"&#39;")}',this)">${r.vendor||'—'}</span></td>
-      <td style="min-width:130px"><span class="ie" onclick="editApp(${r.id},'product','${(r.product||'').replace(/'/g,"&#39;")}',this)" style="font-weight:500">${r.product||'—'}</span></td>
+      <td style="min-width:130px"><span class="ie" title="Change the product" onclick="apSwapOpen(${r.id})" style="font-weight:500">${r.product||'—'}</span></td>
       <td><select class="fi" style="font-size:11px;padding:2px 4px;width:60px" onchange="editAppF(${r.id},'glCode',this.value)">
         <option value="">—</option>${S.glCodes.map(g=>`<option value="${g.code}" ${r.glCode===g.code?'selected':''}>${g.code}</option>`).join('')}
       </select></td>
@@ -2907,6 +2911,99 @@ function editApp(id,field,cv,triggerEl){
     r[field]=numFields.includes(field)?parseFloat(nv)||0:nv;
     save();renderAppPlan();
   },numFields.includes(field)?'number':'text');
+}
+/* ── Change the product on a line: search the Registry, pick it, check the rate ──
+   Supplier, price, units, category and GL come from the Registry quote. Pass, acres, date, applied ✓ and 📌 stay as they were. */
+const apRowOf=(id,fid)=>(S.appPlans[getPlanKey(fid||activeFieldId)]||[]).find(x=>x.id===id);
+function apSwapOpen(id){
+  const r=apRowOf(id), f=S.fields.find(x=>x.id===activeFieldId); if(!r||!f)return;
+  window._apSw={id,name:'',quoteId:'',rate:'',ru:'',from:'',all:false,hi:0};
+  openModal(`<div style="font-size:12px;margin-bottom:10px">On this line now: <b>${chemEsc(r.product||'(no product)')}</b>${r.vendor?' from '+chemEsc(r.vendor):''}, ${fmtD(calcRowCPA(r,f.acres),2)}/acre${r.pass?' · '+chemEsc(r.pass):''}</div>
+    <div class="fg"><label class="fl" for="sw-q">New product</label><input class="fi" id="sw-q" style="width:100%" autocomplete="off" placeholder="Type a product, supplier or active ingredient" oninput="apSwapType()" onkeydown="apSwapKey(event)"></div>
+    <div id="sw-list" class="sw-list"></div><div id="sw-form"></div>`,`Change product — ${chemEsc(f.name)}`);
+  apSwapList(); setTimeout(()=>{const e=document.getElementById('sw-q');if(e)e.focus();},40);
+}
+function apSwapHits(){
+  const words=chemNorm(document.getElementById('sw-q').value).split(' ').filter(Boolean), seen=new Map();
+  (S.products||[]).forEach(p=>{const n=chemNorm(p.name);if(!n)return;
+    const e=seen.get(n)||{name:p.name,n,txt:n+' '+((chemLabel(p.name)||{}).actives||[]).map(a=>chemNorm(a.name)).join(' ')}; e.txt+=' '+chemNorm(p.vendor); seen.set(n,e);});
+  const q=words.join(' '), rank=e=>e.n.startsWith(q)?0:e.n.includes(q)?1:2;
+  return [...seen.values()].filter(e=>words.every(w=>e.txt.includes(w))).sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+}
+function apSwapType(){const d=window._apSw;d.name='';d.hi=0;document.getElementById('sw-form').innerHTML='';apSwapList();}
+function apSwapList(){
+  const d=window._apSw, box=document.getElementById('sw-list'), q=document.getElementById('sw-q').value.trim(); if(!box)return;
+  if(d.name){box.innerHTML='';box.style.display='none';return;}
+  const hits=d.hits=apSwapHits(); d.hi=Math.max(0,Math.min(d.hi,hits.length-1)); box.style.display='';
+  box.innerHTML=hits.map((e,i)=>{const p=cpQuote({product:e.name}), n=cpQuotes(e.name).length, net=chemNet(p).net;
+    return `<div class="sw-i${i===d.hi?' hi':''}" onclick="apSwapPick(${i})"><span><b>${chemEsc(e.name)}</b> <span class="sw-s">${chemEsc(p.vendor||'')}${n>1?` · ${n} suppliers`:''}</span></span><span class="sw-s">${net>0?`${cpMoney(net)}/${chemEsc(String(p.unit||'unit').toLowerCase())}`:'no price'}</span></div>`;}).join('')
+    ||`<div style="padding:10px;font-size:12px;color:var(--g700)">Nothing in the Registry matches.</div>`;
+  if(q&&!hits.some(e=>e.n===chemNorm(q)))box.innerHTML+=`<div class="sw-i" onclick="apSwapRename()"><span>Only change the name to <b>${chemEsc(q)}</b> <span class="sw-s">price, units and category stay the same</span></span></div>`;
+}
+function apSwapKey(ev){
+  const d=window._apSw; if(d.name)return;
+  if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();d.hi+=ev.key==='ArrowDown'?1:-1;apSwapList();const h=document.querySelector('#sw-list .hi');if(h)h.scrollIntoView({block:'nearest'});}
+  else if(ev.key==='Enter'){ev.preventDefault();if((d.hits||[]).length)apSwapPick(d.hi);}
+}
+function apSwapPick(i){
+  const d=window._apSw, e=d.hits[i], r=apRowOf(d.id); if(!e||!r)return;
+  const q=cpQuote({product:e.name}); d.name=q.name; d.quoteId=q.id; document.getElementById('sw-q').value=q.name;
+  // rate: your usual one for this product; else the number already on the line when it's in a unit this product uses
+  const R=cpRates(q.name,q), s=stdRate(q.name,stdPlanRates()), oq=cpQuote({product:csStrip2nd(r.product)}), O=cpRates(csStrip2nd(r.product),oq).opts;
+  const was=Object.keys(O).find(u=>Math.abs(O[u]*(+r.purchUnit||1)-1)<1e-3);
+  if(s&&R.opts[s.ru]!=null){d.rate=s.rate;d.ru=s.ru;d.from=s.src==='typed'?'Your standard rate for this product.':s.src==='plan'?'The rate you use for this product on other lines.':'The rate in your program.';}
+  else if(was&&R.opts[was]!=null&&+r.rate>0){d.rate=+r.rate;d.ru=was;d.from=`Carried over from ${r.product}. Check that it fits the new product.`;}
+  else {d.rate='';d.ru=R.def;d.from='Enter the rate for this product.';}
+  apSwapList(); apSwapForm(); const t=document.getElementById('sw-rate'); if(t){t.focus();t.select();}
+}
+// the line as it would be, for one field
+function apSwapRow(r,f){
+  const d=window._apSw, q=cpQuotes(d.name).find(x=>x.id===d.quoteId), n=csLineToRow({product:d.name,rate:d.rate,ru:d.ru,quoteId:d.quoteId,pass:r.pass},f,'',r.id);
+  const cat=q&&q.type?q.type:r.category;
+  return {...r,product:n.product,vendor:n.vendor,rate:n.rate,purchUnit:n.purchUnit,costPerUnit:n.costPerUnit,uom:n.uom,category:cat,glCode:cat===r.category?r.glCode:csGl(cat)};
+}
+// the same planned product in the same pass on other fields
+function apSwapOthers(){
+  const d=window._apSw, r=apRowOf(d.id), out=[];
+  (S.fields||[]).forEach(f=>{if(f.id!==activeFieldId)getFieldPlan(f.id).forEach(x=>{if(!x.isActual&&chemNorm(x.product)===chemNorm(r.product)&&(x.pass||'')===(r.pass||''))out.push([x,f]);});});
+  return out;
+}
+function apSwapForm(){
+  const d=window._apSw, r=apRowOf(d.id), q=cpQuotes(d.name).find(x=>x.id===d.quoteId), R=cpRates(d.name,q), O=apSwapOthers(), nf=new Set(O.map(o=>o[1].id)).size;
+  if(R.opts[d.ru]==null)d.ru=R.def;
+  document.getElementById('sw-form').innerHTML=`<div class="fr fr2">
+      <div class="fg"><label class="fl" for="sw-sup">Supplier</label><select class="fi" id="sw-sup" style="width:100%" onchange="window._apSw.quoteId=this.value;apSwapForm()">${supSort(cpQuotes(d.name),R.unit).map(x=>`<option value="${chemEsc(x.id)}" ${x===q?'selected':''}>${chemEsc(x.vendor||'(no supplier)')} · ${chemNet(x).net>0?cpMoney(chemNet(x).net)+'/'+chemEsc(String(x.unit||'unit').toLowerCase()):'no price'}${x.selected?' ✓':''}</option>`).join('')}</select></div>
+      <div class="fg"><label class="fl" for="sw-rate">Rate per acre</label><div style="display:flex;gap:6px"><input class="fi" id="sw-rate" type="number" step="any" min="0" value="${d.rate}" style="flex:1;min-width:0" oninput="window._apSw.rate=this.value;apSwapSum()" onkeydown="if(event.key==='Enter'){event.preventDefault();apSwapSave();}">
+        <select class="fi" style="width:84px" aria-label="Rate unit" onchange="window._apSw.ru=this.value;apSwapSum()">${Object.keys(R.opts).map(u=>`<option ${u===d.ru?'selected':''}>${chemEsc(u)}</option>`).join('')}</select></div></div></div>
+    <div style="font-size:11.5px;color:var(--g700);margin:-4px 0 8px">${chemEsc(d.from)}</div><div id="sw-sum"></div>
+    ${O.length?`<label style="display:block;font-size:12.5px;margin:10px 0;cursor:pointer"><input type="checkbox" ${d.all?'checked':''} onchange="window._apSw.all=this.checked"> Also change <b>${chemEsc(r.product)}</b> on ${nf} other field${nf===1?'':'s'} (planned lines in ${r.pass?chemEsc(r.pass):'no pass'}), at this same rate</label>`:''}
+    <button class="btn btn-p" style="margin-top:6px" onclick="apSwapSave()">Change product</button>`;
+  apSwapSum();
+}
+function apSwapSum(){
+  const d=window._apSw, r=apRowOf(d.id), f=S.fields.find(x=>x.id===activeFieldId), n=apSwapRow(r,f), R=cpRates(d.name,cpQuotes(d.name).find(x=>x.id===d.quoteId));
+  const m=purRowStat(purCalc().stats,n), own=m&&m.e.avg>0&&(r.isActual||m.e.onHand>0);
+  document.getElementById('sw-sum').innerHTML=`<div class="alert alert-info" style="font-size:12.5px;margin-bottom:0">${fmtD(calcRowCPA(r,f.acres),2)} → <b>${fmtD(calcRowCPA(n,f.acres),2)}/acre</b>${n.category!==r.category?` · moves to <b>${chemEsc(n.category)}</b>`:''}
+    ${own?'<div>You have bought this product, so the saved price uses your average cost and may differ a little.</div>':''}
+    ${r.isActual?'<div>This line is marked applied ✓. Inventory will count the new product as used instead.</div>':''}
+    ${!(n.costPerUnit>0)?'<div style="color:#b45309">This quote has no price, so the line will cost $0.</div>':''}${R.warn?`<div style="color:#b45309">${chemEsc(R.warn)}</div>`:''}</div>`;
+}
+function apSwapKeepSpot(r,n){                                // the new product takes the old one's place in your order
+  const L=(S.apOrder||{}).rows||{};
+  ['category','pass'].forEach(mode=>{const g=mode==='pass'?r.pass||'Unassigned':r.category||'Other', l=L[mode+'|'+g], a=apRowKey(r,mode), b=apRowKey(n,mode);
+    if(l&&l.includes(a)&&!l.includes(b)&&(mode==='pass'||n.category===r.category))l.splice(l.indexOf(a)+1,0,b);});
+}
+function apSwapSave(){
+  const d=window._apSw, r=apRowOf(d.id), f=S.fields.find(x=>x.id===activeFieldId); if(!r||!d.name)return;
+  if(!(+d.rate>0)){alert('Enter the rate per acre.');return;}
+  if(purGuard())return;
+  const todo=[[r,f],...(d.all?apSwapOthers():[])].map(([x,g])=>[x,apSwapRow(x,g)]);
+  todo.forEach(([x,n])=>{apSwapKeepSpot(x,n);delete n.avgAt;delete x.avgAt;Object.assign(x,n);});
+  purReprice(); save(); closeModal(); renderAppPlan();
+}
+function apSwapRename(){
+  const r=apRowOf(window._apSw.id), v=document.getElementById('sw-q').value.trim(); if(!r||!v)return;
+  apSwapKeepSpot(r,{...r,product:v}); r.product=v; save(); closeModal(); renderAppPlan();
 }
 function editAppF(id,field,val){
   const key=getPlanKey(activeFieldId);
