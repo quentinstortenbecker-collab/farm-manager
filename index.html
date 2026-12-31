@@ -3588,11 +3588,11 @@ function renderMktPosition(){
   const inp=(k,v,l)=>`<input class="fi" id="mtm-${k}" type="number" step="0.01" value="${+v||0}" style="width:92px;text-align:right" aria-label="${l}" oninput="saveMtmPrices()">`;
   document.getElementById('mkt-position-view').innerHTML=`
     <div class="card"><div class="ch"><div><div class="ct">Where each crop stands</div><div class="cs">Same numbers as the Dashboard</div></div><div class="mk-sw">Break-even ${sw}</div></div><div id="mkt-standing">${mktStandingHtml()}</div></div>
-    <div id="mkt-insured">${mktInsuredHtml()}</div>
     <div class="card"><div class="ch"><div><div class="ct">Today's prices</div><div class="cs">Futures: ${sym.cornContract.month} ${sym.cornContract.year} corn and ${sym.soyContract.month} ${sym.soyContract.year} soybeans. Refresh Prices updates futures only; set the basis yourself.</div></div></div>
       <div class="table-scroll"><table><thead><tr><th>Crop</th><th class="tr">Futures</th><th class="tr">Your basis</th><th class="tr" title="Set in Settings">Premium</th><th class="tr">Cash price</th></tr></thead><tbody>
       ${L.map(({key,label})=>{const [p,b]=MTM_KEYS[key], pr=mktPremium(key);
         return `<tr><td><b>${label}</b></td><td class="tr">${inp(p,m[p],'Futures, '+label)}</td><td class="tr">${inp(b,m[b],'Basis, '+label)}</td><td class="tr">${pr?'+'+fmtD(pr,2):'—'}</td><td class="tr"><b id="mkt-cash-${key}">${fmtD(getMtmEffectivePrice(key),2)}</b></td></tr>`;}).join('')}</tbody></table></div></div>
+    <div id="mkt-insured">${mktInsuredHtml()}</div>
     <div class="card" id="mkt-t-card"><div class="ch"><div><div class="ct">🎯 Price targets</div><div class="cs">Pick the profit you want per bushel. The Dashboard tells you when the market gets there.</div></div></div><div id="mkt-targets">${mktTargetsHtml()}</div></div>`;
 }
 function saveMtmPrices(){
