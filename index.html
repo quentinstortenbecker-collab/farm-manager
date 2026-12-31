@@ -307,6 +307,7 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 /* Big monitors: keep the page a readable width, with the two small tables beside the details instead of below */
 @media(min-width:1440px){#page-dashboard .content,#page-dashboard .topbar{padding-left:max(24px,calc((100% - 1360px)/2));padding-right:max(24px,calc((100% - 1360px)/2))}}
 .db-left{min-width:0}
+@media(max-width:640px){#db-ins td,#db-ins th{padding-left:5px;padding-right:5px}}
 @media(min-width:1440px){.db-body{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}.db-body>.db-grid{grid-template-columns:minmax(0,1fr)}}
 .db-years{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
 .db-years.one{grid-template-columns:minmax(0,1fr)}
