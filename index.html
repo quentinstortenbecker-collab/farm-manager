@@ -342,6 +342,12 @@ body.cpdrag,body.cpdrag *{cursor:grabbing!important;user-select:none!important;-
 /* Reports */
 #rep-fieldcost-view .zt thead th{white-space:normal}
 @media(max-width:640px){#page-reports .ch{flex-wrap:wrap}#sd-result>div{grid-template-columns:1fr 1fr!important}#sd-result>div+div{grid-template-columns:1fr!important}#rep-fieldnotes-view .card>div+div{grid-template-columns:1fr!important}}
+/* Fields, Application Plan, Grain & Bins, Settings */
+.page.bandpg .zt tbody tr.grp.cat-group-hdr td{border-top:none}
+.page.bandpg .zt tbody tr.grp.cat-group-hdr:hover td{background:#a9cbb7!important}
+#page-appplan.bandpg .zt tbody tr.on{background:#dcf3e4}
+#page-appplan.bandpg .zt tbody tr.on.odd{background:#c9e9d5}
+@media(max-width:640px){#page-fields .ch,#page-appplan .ch,#page-settings .ch{flex-wrap:wrap}}
 /* Registry heads-up notes */
 #page-inputs .hub{border:1px solid #d9c48a;border-radius:10px;background:#fffaeb;margin-bottom:8px;overflow:hidden}
 #page-inputs .hub-h{display:flex;gap:12px;align-items:center;padding:5px 12px;font-size:12.5px;color:#5c4510;cursor:pointer}
@@ -856,7 +862,7 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 </div>
 
 <!-- APPLICATION PLAN -->
-<div id="page-appplan" class="page">
+<div id="page-appplan" class="page bandpg">
   <div class="topbar">
     <div><h1>Application Plan</h1><div class="sub" id="ap-sub"></div></div>
     <div class="tbr">
@@ -894,7 +900,7 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 </div>
 
 <!-- BUDGETS -->
-<div id="page-fields" class="page">
+<div id="page-fields" class="page bandpg">
   <div class="topbar"><div><h1>Fields</h1><div class="sub" id="fields-sub"></div></div>
     <div class="tbr">
       <select class="fi btn-s" onchange="renderFields(this.value)" id="field-filter" style="width:auto">
@@ -909,7 +915,7 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
   </div>
   <div class="content">
     <div class="mg" id="fields-metrics"></div>
-    <div class="card"><div id="fields-table"></div></div>
+    <div class="card" id="fields-table"></div>
   </div>
 </div>
 
@@ -992,7 +998,7 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 <!-- GRAIN & BINS -->
 <div id="page-balance" class="page"><div id="balance-main"></div></div>
 <div id="page-cashflow" class="page"><div id="cashflow-main"></div></div>
-<div id="page-grain" class="page">
+<div id="page-grain" class="page bandpg">
   <div id="grain-main"></div>
 </div>
 
@@ -1007,7 +1013,7 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 </div>
 
 <!-- SETTINGS -->
-<div id="page-settings" class="page">
+<div id="page-settings" class="page bandpg">
   <div class="topbar"><div><h1>Settings</h1><div class="sub">Farm info · GL codes · Categories · Data management</div></div></div>
   <div class="content">
     <div class="g2">
@@ -2430,8 +2436,8 @@ function renderAppPlan(){
     const sortedPasses=[...APP_PASSES,'Unassigned'].filter(p=>passT[p]);
     let pRows=sortedPasses.map(p=>{const v=passT[p];return`<tr><td>${p}</td><td class="tr">${fmtD(v.tot,2)}</td><td class="tr">${fmtD(+field.acres>0?v.tot/+field.acres:0,2)}</td><td class="tr" style="color:var(--gm)">${fmtD(v.act,0)}</td><td class="tr" style="color:var(--g400)">${fmtD(v.tot-v.act,0)}</td></tr>`;}).join('');
     document.getElementById('ap-cat-summary').innerHTML=`<div class="ch"><div class="ct">Cost by Pass</div><div class="cs">Total: ${fmtD(totCost,0)} · ${fmtD(cpa,2)}/acre</div></div>
-      <table><thead><tr><th>Pass</th><th class="tr">Total</th><th class="tr">$/Acre</th><th class="tr">Actual</th><th class="tr">Planned</th></tr></thead>
-      <tbody>${pRows||'<tr><td colspan="5" style="text-align:center;color:var(--g400);padding:12px">No pass assignments yet</td></tr>'}</tbody></table>`;
+      <div class="table-scroll"><table><thead><tr><th>Pass</th><th class="tr">Total</th><th class="tr">$/Acre</th><th class="tr">Actual</th><th class="tr">Planned</th></tr></thead>
+      <tbody>${pRows||'<tr><td colspan="5" style="text-align:center;color:var(--g400);padding:12px">No pass assignments yet</td></tr>'}</tbody></table></div>`;
   } else {
     const catT={};
     plan.forEach(r=>{
@@ -2442,10 +2448,11 @@ function renderAppPlan(){
     });
     let cRows=Object.entries(catT).map(([c,v])=>`<tr><td>${c}</td><td class="tr">${fmtD(v.tot,2)}</td><td class="tr">${fmtD(+field.acres>0?v.tot/+field.acres:0,2)}</td><td class="tr" style="color:var(--gm)">${fmtD(v.act,0)}</td><td class="tr" style="color:var(--g400)">${fmtD(v.tot-v.act,0)}</td></tr>`).join('');
     document.getElementById('ap-cat-summary').innerHTML=`<div class="ch"><div class="ct">Cost by Category</div><div class="cs">Total: ${fmtD(totCost,0)} · ${fmtD(cpa,2)}/acre</div></div>
-      <table><thead><tr><th>Category</th><th class="tr">Total</th><th class="tr">$/Acre</th><th class="tr">Actual</th><th class="tr">Planned</th></tr></thead>
-      <tbody>${cRows||'<tr><td colspan="5" style="text-align:center;color:var(--g400);padding:12px">No applications yet</td></tr>'}</tbody></table>`;
+      <div class="table-scroll"><table><thead><tr><th>Category</th><th class="tr">Total</th><th class="tr">$/Acre</th><th class="tr">Actual</th><th class="tr">Planned</th></tr></thead>
+      <tbody>${cRows||'<tr><td colspan="5" style="text-align:center;color:var(--g400);padding:12px">No applications yet</td></tr>'}</tbody></table></div>`;
   }
 
+  inBand(document.getElementById('ap-cat-summary'));
   if(!filtered.length){
     document.getElementById('ap-table').innerHTML=`<div style="text-align:center;padding:24px;color:var(--g400)">No applications. Click "+ Add Application" to start.</div>`;
     return;
@@ -2456,7 +2463,7 @@ function renderAppPlan(){
   const buildRow=(r,groupClass)=>{
     const units=calcRowUnits(r,field.acres);const tot=calcRowTotal(r,field.acres);const cpa2=calcRowCPA(r,field.acres);
     const R=apRates(r.product,r.vendor), ru=apRuOf(r,R);
-    return`<tr class="${groupClass}" style="${r.isActual?'background:#e0f2f1':''}">
+    return`<tr class="${groupClass}${r.isActual?' on':''}">
       <td class="tc"><input type="checkbox" ${r.isActual?'checked':''} onchange="toggleActual(${r.id})"></td>
       <td><span class="ie" onclick="editApp(${r.id},'category','${(r.category||'').replace(/'/g,"&#39;")}',this)">${r.category||'—'}</span></td>
       <td><span class="ie" onclick="editApp(${r.id},'vendor','${(r.vendor||'').replace(/'/g,"&#39;")}',this)">${r.vendor||'—'}</span></td>
@@ -2504,7 +2511,7 @@ function renderAppPlan(){
       const passCPA=+field.acres>0?passTotal/+field.acres:0;
       const passActual=rows.filter(r=>r.isActual).reduce((a,r)=>a+calcRowTotal(r,field.acres),0);
       const groupId='apg-'+pass.replace(/\W/g,'_');
-      tableHTML+=`<tr class="cat-group-hdr" onclick="toggleApCat('${groupId}')">
+      tableHTML+=`<tr class="cat-group-hdr grp" onclick="toggleApCat('${groupId}')">
         <td colspan="12"><span class="cat-toggle" id="tog-${groupId}">▼</span> ${pass}</td>
         <td class="tr">${fmtD(passTotal,2)}</td>
         <td class="tr" style="color:var(--g400)">${fmtD(passCPA,2)}/ac</td>
@@ -2525,7 +2532,7 @@ function renderAppPlan(){
       const catCPA=+field.acres>0?catTotal/+field.acres:0;
       const catActual=rows.filter(r=>r.isActual).reduce((a,r)=>a+calcRowTotal(r,field.acres),0);
       const groupId='apg-'+cat.replace(/\W/g,'_');
-      tableHTML+=`<tr class="cat-group-hdr" onclick="toggleApCat('${groupId}')">
+      tableHTML+=`<tr class="cat-group-hdr grp" onclick="toggleApCat('${groupId}')">
         <td colspan="12"><span class="cat-toggle" id="tog-${groupId}">▼</span> ${cat}</td>
         <td class="tr">${fmtD(catTotal,2)}</td>
         <td class="tr" style="color:var(--g400)">${fmtD(catCPA,2)}/ac</td>
@@ -2540,6 +2547,7 @@ function renderAppPlan(){
     <tfoot><tr class="tot"><td colspan="12">Total</td><td class="tr">${fmtD(filtTot,2)}</td><td class="tr">${fmtD(+field.acres>0?filtTot/+field.acres:0,2)}</td><td colspan="2"></td></tr></tfoot>
     </table>`;
   document.getElementById('ap-table').innerHTML=tableHTML;
+  inBand(document.getElementById('ap-table'));
 }
 
 function printFieldAppPlan(){
@@ -3033,8 +3041,9 @@ function renderFields(filter){
     <td class="tr">${fmtD(fAc?tRev/fAc:0,2)}</td><td></td>
     <td class="tr" style="color:${tNet>=0?'var(--gm)':'#dc2626'}">${tNet>=0?'+':''}${fmtD(fAc?tNet/fAc:0,2)}</td><td></td></tr>`;
   document.getElementById('fields-table').innerHTML=`<div class="ch"><div class="ct">All Fields</div><div class="cs">● inputs from app plan · ○ no app plan, old budget estimate · full cost = inputs + rent + overhead + machinery · 🧪 open app plan<br>Yield used in all profit math: <strong>✓ actual</strong> once harvest is marked done → your <strong>est.</strong> → APH · click Est. Yield to change it</div></div>
-    <table><thead><tr><th>Field</th><th class="tr">Acres</th><th>Enterprise</th><th class="tr">Rent/Ac</th><th class="tr">APH</th><th class="tr">Est. Yield</th><th class="tr">Yield Used</th><th class="tr">Inputs/Ac</th><th class="tr">Full Cost/Ac</th><th class="tr">Rev/Ac</th><th class="tr">Full B/E</th><th class="tr">Full Margin/Ac</th><th></th></tr></thead>
-    <tbody>${rows}</tbody></table>`;
+    <div class="table-scroll"><table><thead><tr><th>Field</th><th class="tr">Acres</th><th>Enterprise</th><th class="tr">Rent/Ac</th><th class="tr">APH</th><th class="tr">Est. Yield</th><th class="tr">Yield Used</th><th class="tr">Inputs/Ac</th><th class="tr">Full Cost/Ac</th><th class="tr">Rev/Ac</th><th class="tr">Full B/E</th><th class="tr">Full Margin/Ac</th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
+  inBand(document.getElementById('fields-table'));
 }
 function editField(id,f,cv,triggerEl){iePop(triggerEl||event.target,`Edit ${f}`,cv,(nv)=>{const fld=S.fields.find(x=>x.id===id);fld[f]=['acres','landCost','aph'].includes(f)?parseFloat(nv)||0:nv;save();renderFields();},['acres','landCost','aph'].includes(f)?'number':'text');}
 function editFieldCrop(id,val){const f=S.fields.find(x=>x.id===id);f.crop=val;save();renderFields();}
@@ -5285,6 +5294,7 @@ function renderGLList(){
     ${S.glCodes.map((g,i)=>`<tr><td style="font-weight:600">${g.code}</td><td><span class="ie" onclick="editGL(${i},'desc','${g.desc.replace(/'/g,"&#39;")}')">${g.desc}</span></td>
       <td class="tc"><button class="btn btn-r btn-s" onclick="deleteGL(${i})">✕</button></td></tr>`).join('')}
     </tbody></table>`:'<div style="color:var(--g400)">No GL codes.</div>';
+  inBand(document.getElementById('gl-list'));
 }
 function addGL(){
   const code=document.getElementById('gl-code').value.trim();const desc=document.getElementById('gl-desc').value.trim();
@@ -9953,13 +9963,14 @@ function renderGrain(){
   const tabs=[['position','Position'],['bins','Bins'],['log','Log'],['setup','Bin Setup']];
   el.innerHTML=`<div class="topbar"><div><h1>🌽 Grain &amp; Bins</h1><div class="sub">${yr} crop · harvest, storage &amp; deliveries</div></div>
     <div class="tbr"><button class="btn btn-o btn-s" onclick="gOpenDelivery()">🚚 Delivery</button><button class="btn btn-p btn-s" onclick="gOpenLoad()">+ Harvest Entry</button></div></div>
-    <div class="content"><div class="tabs">${tabs.map(([k,l])=>`<div class="tab ${grainTab===k?'active':''}" onclick="grainTab='${k}';renderGrain()">${l}</div>`).join('')}</div>
-    <div id="grain-body"></div></div>`;
+    <div class="in-nav"><div class="in-main">${tabs.map(([k,l])=>`<button class="${grainTab===k?'on':''}" aria-pressed="${grainTab===k}" onclick="grainTab='${k}';renderGrain()">${l}</button>`).join('')}</div></div>
+    <div class="content"><div id="grain-body"></div></div>`;
   const body=document.getElementById('grain-body');
   if(grainTab==='position')body.innerHTML=gRenderPosition(yr);
   else if(grainTab==='bins')body.innerHTML=gRenderBins();
   else if(grainTab==='log')body.innerHTML=gRenderLog();
   else body.innerHTML=gRenderSetup();
+  inBand(body);
 }
 
 /* ── POSITION TAB ──
@@ -10007,7 +10018,7 @@ function gRenderPosition(yr){
     const ac=gSum(fs,f=>f.acres), h=gSum(fs,f=>gFieldHarvested(f.id,yr));
     const done=fs.filter(f=>gFieldDone(f.id,yr));
     const doneAc=gSum(done,f=>f.acres), doneBu=gSum(done,f=>gFieldHarvested(f.id,yr));
-    const head=`<tr><td colspan="6" style="background:var(--g100);font-weight:600;padding:7px 10px">${c.icon} ${c.label}
+    const head=`<tr class="grp"><td colspan="6">${c.icon} ${c.label}
       <span style="font-weight:400;color:var(--g700);font-size:12px"> · ${done.length} of ${fs.length} fields done · ${fmt(h)} bu harvested${doneAc>0?` · ${(doneBu/doneAc).toFixed(1)} bu/ac on finished fields`:''}</span></td></tr>`;
     return head+fs.map(f=>{
       const hv=gFieldHarvested(f.id,yr),y=gFieldYield(f,yr),dn=gFieldDone(f.id,yr);
@@ -10047,7 +10058,7 @@ function gRenderPosition(yr){
     const mine=show.filter(x=>x.c.crop===gc.key); if(!mine.length) return '';
     const openMine=open.filter(x=>x.c.crop===gc.key);
     const leftMine=gSum(openMine,x=>x.left);
-    const head=`<tr><td colspan="5" style="background:var(--g100);padding:7px 10px">
+    const head=`<tr class="grp"><td colspan="5">
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 10px">
         <strong>${gc.icon} ${gc.label}</strong>
         <span style="font-size:12px;color:var(--g700)">${openMine.length?`<strong>${fmt(leftMine)} bu</strong> left on ${openMine.length} contract${openMine.length===1?'':'s'}`:'<span style="color:var(--gm)">✓ all hauled</span>'}</span>
@@ -10095,7 +10106,7 @@ function gRenderBins(){
     const cap=gSum(st,b=>b.capacity),pool=gPoolBu(c.key),used=gSum(st,b=>gBinContents(b.id))-pool;
     const price=getMtmEffectivePrice(c.key)||getPrice(c.key)||0;
     const allIn=gSum(bins,b=>Math.max(0,gBinContents(b.id)))-pool;
-    const head=`<tr><td colspan="6" style="background:var(--g100);padding:8px 10px">
+    const head=`<tr class="grp"><td colspan="6">
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px">
         <strong>${c.icon} ${c.label}</strong>
         <span style="font-size:12px;color:var(--g700)">Storage <strong>${fmt(used)}</strong> / ${fmt(cap)} bu · <strong style="color:var(--gm)">${fmt(Math.max(0,cap-used))} bu room</strong>${allIn>0&&price>0?` · worth ${fmtD(allIn*price,0)} @ ${fmtD(price,2)}`:''}</span>
@@ -10162,7 +10173,7 @@ function gRenderSetup(){
   const buyers=g.buyers.map((n,i)=>`<div style="display:flex;align-items:center;gap:4px;background:var(--g100);border-radius:var(--r);padding:4px 8px;font-size:12px">${gEsc(n)}<button class="btn btn-r btn-s" style="padding:1px 5px;font-size:10px" onclick="gDeleteBuyer(${i})">✕</button></div>`).join('');
   return`<div class="card"><div class="ch"><div><div class="ct">Bins</div><div class="cs">Overflow bins (Wet, Cooling, Overhead) can hold grain but don't count as regular storage space · a bin only accepts its assigned crop</div></div>
       <button class="btn btn-p btn-s" onclick="gAddBin()">+ Add bin</button></div>
-    <table><thead><tr><th>Bin</th><th class="tr">Capacity (bu)</th><th>Crop</th><th>Type</th><th class="tr">In bin now</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="table-scroll"><table><thead><tr><th>Bin</th><th class="tr">Capacity (bu)</th><th>Crop</th><th>Type</th><th class="tr">In bin now</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
     <div class="card"><div class="ch"><div class="ct">Buyers / elevators</div></div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">${buyers}</div>
       <div class="fr fr2"><input class="fi" id="g-new-buyer" placeholder="Add buyer or elevator"><button class="btn btn-p" onclick="gAddBuyer()">Add</button></div></div>`;
@@ -10789,7 +10800,7 @@ function gUnassignedHtml(){
   if(!items.length) return '';
   const rows=GRAIN_CROPS.map(gc=>{
     const mine=items.filter(x=>x.crop===gc.key); if(!mine.length) return '';
-    return`<tr><td colspan="4" style="background:var(--g100);padding:7px 10px"><strong>${gc.icon} ${gc.label}</strong>
+    return`<tr class="grp"><td colspan="4"><strong>${gc.icon} ${gc.label}</strong>
         <span style="font-size:12px;color:var(--g700)"> · ${fmt(gSum(mine,x=>x.bu))} bu not assigned</span></td></tr>`
       +mine.map(x=>`<tr>
         <td style="padding-left:22px">${gEsc(x.date)} <span style="font-size:11px;color:var(--g400)">${gEsc(x.src)} → ${gEsc(x.to||'Town')}${x.year!==gYear()?' · '+x.year+' crop':''}</span></td>
