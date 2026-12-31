@@ -346,6 +346,12 @@ body.cpdrag,body.cpdrag *{cursor:grabbing!important;user-select:none!important;-
 .page.bandpg .zt tbody tr.grp.cat-group-hdr td{border-top:none}
 .page.bandpg .zt tbody tr.grp.cat-group-hdr:hover td{background:#a9cbb7!important}
 #page-appplan.bandpg .zt tbody tr.on{background:#dcf3e4}
+#page-appplan #ap-table tr>:first-child{padding-left:26px;position:relative}
+#page-appplan .grip{position:absolute;left:2px;top:0;bottom:0;width:22px;border:none;background:none;color:#93a199;font-size:13px;line-height:1;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;padding:0;border-radius:4px}
+#page-appplan tr.grp .grip{color:var(--gd)}
+#page-appplan tr:hover>td>.grip,#page-appplan .grip:focus-visible{color:var(--gm)}
+#page-appplan .grip:focus-visible{outline:2px solid var(--gl);outline-offset:-2px}
+#page-appplan tr.dragging td{opacity:.35}
 #page-appplan.bandpg .zt tbody tr.on.odd{background:#c9e9d5}
 @media(max-width:640px){#page-fields .ch,#page-appplan .ch,#page-settings .ch{flex-wrap:wrap}}
 /* Registry heads-up notes */
@@ -880,10 +886,9 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
   </div>
   <div class="content">
     <div class="mg" id="ap-metrics"></div>
-    <div class="card" id="ap-cat-summary" style="margin-bottom:14px"></div>
     <div class="card">
       <div class="ch">
-        <div><div class="ct" id="ap-field-title">Select a field</div><div class="cs">Click any value to edit · check ✓ when applied</div></div>
+        <div><div class="ct" id="ap-field-title">Select a field</div><div class="cs">Click any value to edit · check ✓ when applied · drag ⠿ to reorder</div></div>
         <div style="display:flex;gap:6px;align-items:center">
           <div style="display:flex;border:1px solid var(--g200);border-radius:var(--r);overflow:hidden;font-size:12px">
             <button id="ap-grp-cat" onclick="setApGroup('category')" style="padding:4px 10px;border:none;cursor:pointer;background:var(--gm);color:#fff;font-family:var(--font);font-size:12px">By Category</button>
@@ -896,6 +901,7 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
       </div>
       <div class="table-scroll" id="ap-table"></div>
     </div>
+    <div class="card" id="ap-cat-summary"></div>
   </div>
 </div>
 
@@ -2393,6 +2399,89 @@ function setApGroup(mode){
   document.getElementById('ap-grp-pass').style.color=mode==='pass'?'#fff':'var(--g700)';
   renderAppPlan();
 }
+/* ── Your order: categories, and the products inside each one ──
+   S.apOrder is shared by every field and crop year, so lines sent from a program or copied from another field fall into the same place.
+   cats = category names · rows = {'category|CHEM HERB': [row keys]} (or 'pass|…'). Anything not listed goes after the ones that are. */
+const apRowKey=(r,mode)=>chemNorm(r.product)+'\t'+((mode==='pass'?r.category:r.pass)||'');
+function apRank(list,key){
+  let i=(list||[]).indexOf(key);
+  if(i<0&&key.includes('\t')){const n=key.split('\t')[0]+'\t';i=(list||[]).findIndex(k=>k.startsWith(n));}   // same product under another pass or category
+  return i<0?Infinity:i;
+}
+function apSorted(a,list,key){return a.map((x,i)=>[apRank(list,key(x)),i,x]).sort((p,q)=>p[0]===q[0]?p[1]-q[1]:p[0]-q[0]).map(x=>x[2]);}
+// [[group name, rows], …] in the order they show. Passes stay in season order.
+function apGroups(plan,mode){
+  const O=S.apOrder||{}, m=new Map();
+  plan.forEach(r=>{const g=mode==='pass'?r.pass||'Unassigned':r.category||'Other';(m.get(g)||m.set(g,[]).get(g)).push(r);});
+  const names=mode==='pass'?[...APP_PASSES,'Unassigned'].filter(p=>m.has(p)):apSorted([...m.keys()],O.cats,x=>x);
+  return names.map(g=>[g,apSorted(m.get(g),(O.rows||{})[mode+'|'+g],r=>apRowKey(r,mode))]);
+}
+// Move one key in a shared list to just before `before` (or after the last one showing). `keys` = what this field shows now, in order.
+function apMoveKey(list,keys,key,before){
+  keys.forEach((k,i)=>{if(list.includes(k))return;
+    const at=i?list.indexOf(keys[i-1]):apRank(list,k); if(at>=0&&at<list.length)list.splice(at+1,0,k);else list.push(k);});
+  if(key===before)return;
+  list.splice(list.indexOf(key),1);
+  const last=keys.filter(k=>k!==key).pop();
+  const at=before!=null?list.indexOf(before):last!=null?list.indexOf(last)+1:list.length;
+  list.splice(at,0,key);
+}
+// Put a category, or a product within its group, before position `to` (positions as they are now). Returns false when nothing moves.
+function apMove(kind,gi,ri,to){
+  const V=window._apView, from=kind==='cat'?gi:ri; if(!V||to===from||to===from+1)return false;
+  const O=S.apOrder||(S.apOrder={}); if(!O.cats)O.cats=[]; if(!O.rows)O.rows={};
+  const items=kind==='cat'?V.groups.map(g=>g[0]):V.groups[gi][1], next=[...items], [it]=next.splice(from,1);
+  const at=to>from?to-1:to; next.splice(at,0,it);
+  if(kind==='cat')apMoveKey(O.cats,items,it,next[at+1]);
+  else {
+    const g=V.mode+'|'+V.groups[gi][0], K=r=>apRowKey(r,V.mode), nx=next[at+1];
+    apMoveKey(O.rows[g]||(O.rows[g]=[]),items.map(K),K(it),nx?K(nx):null);
+    // the field's own list follows too, so the same product twice in a pass keeps the order you gave it
+    const plan=S.appPlans[getPlanKey(activeFieldId)]||[], set=new Set(items), slots=[]; plan.forEach((r,i)=>{if(set.has(r))slots.push(i);}); slots.forEach((s,i)=>{plan[s]=next[i];});
+  }
+  save(); renderAppPlan(); return true;
+}
+function apDragStart(ev,kind,gi,ri){
+  if(ev.button>0||window._apDrag)return;
+  const V=window._apView, grip=ev.currentTarget, body=grip.closest('tbody'), box=document.getElementById('ap-table'); if(!V)return;
+  ev.preventDefault(); ev.stopPropagation(); grip.focus({preventScroll:true});
+  const line=document.createElement('div'), tag=document.createElement('div');
+  line.className='cpd-line'; tag.className='cpd-tag'; tag.textContent=kind==='cat'?V.groups[gi][0]:V.groups[gi][1][ri].product||'(no product)';
+  const d=window._apDrag={x:ev.clientX,y:ev.clientY,y0:ev.clientY,on:false,to:null,raf:0};
+  const heads=[...body.querySelectorAll('tr.grp')], rows=[...body.querySelectorAll(`tr[data-g="${gi}"]`)];
+  const items=kind==='cat'?heads:rows, moving=kind==='cat'?[heads[gi],...rows]:[rows[ri]];
+  const place=()=>{
+    // a category's block runs to the next header, so its products move with it; a product stays inside its own category
+    const tops=items.map(r=>r.getBoundingClientRect().top), end=items===heads?body.getBoundingClientRect().bottom:rows[rows.length-1].getBoundingClientRect().bottom, b=box.getBoundingClientRect();
+    let to=items.length; for(let i=0;i<items.length;i++){if(d.y<(tops[i]+(i+1<items.length?tops[i+1]:end))/2){to=i;break;}}
+    d.to=to; tag.style.left=(d.x+14)+'px'; tag.style.top=(d.y+8)+'px';
+    line.style.display='block'; line.style.left=b.left+'px'; line.style.width=b.width+'px'; line.style.top=((to<items.length?tops[to]:end)-1.5)+'px';
+  };
+  const tick=()=>{                                          // scroll the page while held near the top or bottom edge
+    const m=70, h=window.innerHeight, v=d.y<m?-(m-d.y)/5:d.y>h-m?(d.y-h+m)/5:0;
+    if(v){window.scrollBy(0,v);place();}
+    d.raf=requestAnimationFrame(tick);};
+  const move=e=>{
+    if(e.pointerId!==ev.pointerId)return; d.x=e.clientX;d.y=e.clientY;
+    if(!d.on){if(Math.abs(d.y-d.y0)<4)return; d.on=true; document.body.append(line,tag); document.body.classList.add('cpdrag'); moving.forEach(r=>r.classList.add('dragging')); d.raf=requestAnimationFrame(tick);}
+    place();};
+  const end=drop=>{
+    cancelAnimationFrame(d.raf); line.remove(); tag.remove(); document.body.classList.remove('cpdrag'); moving.forEach(r=>r.classList.remove('dragging'));
+    window.removeEventListener('pointermove',move); window.removeEventListener('pointerup',up); window.removeEventListener('pointercancel',cancel); window.removeEventListener('keydown',key,true);
+    window._apDrag=null;
+    if(drop&&d.on&&d.to!=null&&window._apView===V)apMove(kind,gi,ri,d.to);};
+  const up=e=>{if(e.pointerId===ev.pointerId)end(true);}, cancel=e=>{if(e.pointerId===ev.pointerId)end(false);};
+  const key=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();end(false);}};
+  window.addEventListener('pointermove',move); window.addEventListener('pointerup',up); window.addEventListener('pointercancel',cancel); window.addEventListener('keydown',key,true);
+}
+function apGripKey(ev,kind,gi,ri){
+  const up=ev.key==='ArrowUp'; if(!up&&ev.key!=='ArrowDown')return; ev.preventDefault();
+  const V=window._apView, i=kind==='cat'?gi:ri, n=kind==='cat'?V.groups.length:V.groups[gi][1].length;
+  if(up?i<1:i>=n-1)return;
+  if(!apMove(kind,gi,ri,up?i-1:i+2))return;
+  const j=up?i-1:i+1, t=document.querySelector(kind==='cat'?`#ap-table tr.grp[data-c="${j}"] .grip`:`#ap-table tr[data-g="${gi}"][data-r="${j}"] .grip`); if(t)t.focus();
+}
+const apGrip=(kind,gi,ri,name)=>`<button class="grip" title="Drag to move this ${kind==='cat'?'category':'product'} (or press ↑ ↓)" aria-label="Move ${chemEsc(name||'this product')}" onclick="event.stopPropagation()" onpointerdown="apDragStart(event,'${kind}',${gi},${ri})" onkeydown="apGripKey(event,'${kind}',${gi},${ri})">⠿</button>`;
 function renderAppPlan(){
   if(!activeFieldId)return;
   const field=S.fields.find(f=>f.id===activeFieldId);if(!field)return;
@@ -2446,7 +2535,7 @@ function renderAppPlan(){
       catT[c].tot+=calcRowTotal(r,field.acres);
       if(r.isActual)catT[c].act+=calcRowTotal(r,field.acres);
     });
-    let cRows=Object.entries(catT).map(([c,v])=>`<tr><td>${c}</td><td class="tr">${fmtD(v.tot,2)}</td><td class="tr">${fmtD(+field.acres>0?v.tot/+field.acres:0,2)}</td><td class="tr" style="color:var(--gm)">${fmtD(v.act,0)}</td><td class="tr" style="color:var(--g400)">${fmtD(v.tot-v.act,0)}</td></tr>`).join('');
+    let cRows=apSorted(Object.entries(catT),(S.apOrder||{}).cats,x=>x[0]).map(([c,v])=>`<tr><td>${c}</td><td class="tr">${fmtD(v.tot,2)}</td><td class="tr">${fmtD(+field.acres>0?v.tot/+field.acres:0,2)}</td><td class="tr" style="color:var(--gm)">${fmtD(v.act,0)}</td><td class="tr" style="color:var(--g400)">${fmtD(v.tot-v.act,0)}</td></tr>`).join('');
     document.getElementById('ap-cat-summary').innerHTML=`<div class="ch"><div class="ct">Cost by Category</div><div class="cs">Total: ${fmtD(totCost,0)} · ${fmtD(cpa,2)}/acre</div></div>
       <div class="table-scroll"><table><thead><tr><th>Category</th><th class="tr">Total</th><th class="tr">$/Acre</th><th class="tr">Actual</th><th class="tr">Planned</th></tr></thead>
       <tbody>${cRows||'<tr><td colspan="5" style="text-align:center;color:var(--g400);padding:12px">No applications yet</td></tr>'}</tbody></table></div>`;
@@ -2460,11 +2549,12 @@ function renderAppPlan(){
 
   // shared row builder
   const passOpts=`<option value="">— unassigned —</option>`+APP_PASSES.map(p=>`<option value="${p}">${p}</option>`).join('');
-  const buildRow=(r,groupClass)=>{
+  const shut=window._apShut||(window._apShut=new Set());
+  const buildRow=(r,groupClass,gi,ri)=>{
     const units=calcRowUnits(r,field.acres);const tot=calcRowTotal(r,field.acres);const cpa2=calcRowCPA(r,field.acres);
     const R=apRates(r.product,r.vendor), ru=apRuOf(r,R);
-    return`<tr class="${groupClass}${r.isActual?' on':''}">
-      <td class="tc"><input type="checkbox" ${r.isActual?'checked':''} onchange="toggleActual(${r.id})"></td>
+    return`<tr class="${groupClass}${r.isActual?' on':''}" data-g="${gi}" data-r="${ri}"${shut.has(groupClass)?' style="display:none"':''}>
+      <td class="tc">${apGrip('row',gi,ri,r.product)}<input type="checkbox" ${r.isActual?'checked':''} onchange="toggleActual(${r.id})"></td>
       <td><span class="ie" onclick="editApp(${r.id},'category','${(r.category||'').replace(/'/g,"&#39;")}',this)">${r.category||'—'}</span></td>
       <td><span class="ie" onclick="editApp(${r.id},'vendor','${(r.vendor||'').replace(/'/g,"&#39;")}',this)">${r.vendor||'—'}</span></td>
       <td style="min-width:130px"><span class="ie" onclick="editApp(${r.id},'product','${(r.product||'').replace(/'/g,"&#39;")}',this)" style="font-weight:500">${r.product||'—'}</span></td>
@@ -2496,51 +2586,19 @@ function renderAppPlan(){
 
   let tableHTML=thead;
 
-  if(apGroupMode==='pass'){
-    // Group by pass (sorted by APP_PASSES order)
-    const groups={};
-    filtered.forEach(r=>{
-      const p=r.pass||'Unassigned';
-      if(!groups[p])groups[p]=[];
-      groups[p].push(r);
-    });
-    const sortedKeys=[...APP_PASSES,'Unassigned'].filter(p=>groups[p]);
-    sortedKeys.forEach(pass=>{
-      const rows=groups[pass];
-      const passTotal=rows.reduce((a,r)=>a+calcRowTotal(r,field.acres),0);
-      const passCPA=+field.acres>0?passTotal/+field.acres:0;
-      const passActual=rows.filter(r=>r.isActual).reduce((a,r)=>a+calcRowTotal(r,field.acres),0);
-      const groupId='apg-'+pass.replace(/\W/g,'_');
-      tableHTML+=`<tr class="cat-group-hdr grp" onclick="toggleApCat('${groupId}')">
-        <td colspan="12"><span class="cat-toggle" id="tog-${groupId}">▼</span> ${pass}</td>
-        <td class="tr">${fmtD(passTotal,2)}</td>
-        <td class="tr" style="color:var(--g400)">${fmtD(passCPA,2)}/ac</td>
-        <td colspan="2" style="font-size:11px;color:var(--gm)">${rows.filter(r=>r.isActual).length}/${rows.length} applied · ${fmtD(passActual,0)} actual</td>
+  const groups=apGroups(filtered,apGroupMode); window._apView={mode:apGroupMode,groups};
+  groups.forEach(([name,rows],gi)=>{
+    const total=rows.reduce((a,r)=>a+calcRowTotal(r,field.acres),0), gCpa=+field.acres>0?total/+field.acres:0;
+    const actual=rows.filter(r=>r.isActual).reduce((a,r)=>a+calcRowTotal(r,field.acres),0);
+    const groupId='apg-'+name.replace(/\W/g,'_');
+    tableHTML+=`<tr class="cat-group-hdr grp" data-c="${gi}" onclick="toggleApCat('${groupId}')">
+        <td colspan="12">${apGroupMode==='category'&&groups.length>1?apGrip('cat',gi,0,name):''}<span class="cat-toggle" id="tog-${groupId}">${shut.has(groupId)?'▶':'▼'}</span> ${name}</td>
+        <td class="tr">${fmtD(total,2)}</td>
+        <td class="tr" style="color:var(--g400)">${fmtD(gCpa,2)}/ac</td>
+        <td colspan="2" style="font-size:11px;color:var(--gm)">${rows.filter(r=>r.isActual).length}/${rows.length} applied · ${fmtD(actual,0)} actual</td>
       </tr>`;
-      rows.forEach(r=>{tableHTML+=buildRow(r,groupId);});
-    });
-  } else {
-    // Group by category (existing behavior)
-    const groups={};
-    filtered.forEach(r=>{
-      const c=r.category||'Other';
-      if(!groups[c])groups[c]=[];
-      groups[c].push(r);
-    });
-    Object.entries(groups).forEach(([cat,rows])=>{
-      const catTotal=rows.reduce((a,r)=>a+calcRowTotal(r,field.acres),0);
-      const catCPA=+field.acres>0?catTotal/+field.acres:0;
-      const catActual=rows.filter(r=>r.isActual).reduce((a,r)=>a+calcRowTotal(r,field.acres),0);
-      const groupId='apg-'+cat.replace(/\W/g,'_');
-      tableHTML+=`<tr class="cat-group-hdr grp" onclick="toggleApCat('${groupId}')">
-        <td colspan="12"><span class="cat-toggle" id="tog-${groupId}">▼</span> ${cat}</td>
-        <td class="tr">${fmtD(catTotal,2)}</td>
-        <td class="tr" style="color:var(--g400)">${fmtD(catCPA,2)}/ac</td>
-        <td colspan="2" style="font-size:11px;color:var(--gm)">${rows.filter(r=>r.isActual).length}/${rows.length} applied · ${fmtD(catActual,0)} actual</td>
-      </tr>`;
-      rows.forEach(r=>{tableHTML+=buildRow(r,groupId);});
-    });
-  }
+    rows.forEach((r,ri)=>{tableHTML+=buildRow(r,groupId,gi,ri);});
+  });
 
   const filtTot=filtered.reduce((a,r)=>a+calcRowTotal(r,field.acres),0);
   tableHTML+=`</tbody>
@@ -2568,18 +2626,11 @@ function printFieldAppPlan(){
   const cpa = acres > 0 ? totCost/acres : 0;
   const actCount = plan.filter(r=>r.isActual).length;
 
-  // Group by pass (pass order first, then unassigned)
-  const groups = {};
-  plan.forEach(r => {
-    const p = r.pass || 'Unassigned';
-    if(!groups[p]) groups[p] = [];
-    groups[p].push(r);
-  });
-  const orderedKeys = [...APP_PASSES, 'Unassigned'].filter(p => groups[p]);
+  // Group by pass (season order), products in the order you gave them
+  const byPass = apGroups(plan, 'pass');
 
   let passRows = '';
-  orderedKeys.forEach(pass => {
-    const rows = groups[pass];
+  byPass.forEach(([pass, rows]) => {
     const passTotal = rows.reduce((a,r) => a+calcRowTotal(r,acres), 0);
     const passCPA = acres > 0 ? passTotal/acres : 0;
     const actualCount = rows.filter(r=>r.isActual).length;
@@ -2814,6 +2865,7 @@ function toggleApCat(groupId){
   });
   rows.forEach(r=>{r.style.display=hidden?'':'none';});
   if(tog)tog.textContent=hidden?'▼':'▶';
+  const shut=window._apShut||(window._apShut=new Set()); hidden?shut.delete(groupId):shut.add(groupId);
 }
 /* ── Liquid fertilizer priced by the ton (32%, 28%, ATS, 10-34-0) with the rate in gallons ──
    The line keeps its $/ton. Its purchUnit says how many rate units are in a ton, so switching units changes how the rate reads, not the cost. */
