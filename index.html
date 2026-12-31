@@ -320,6 +320,8 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 .db-crop-h,.db-crop-f{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .db-crop-h{margin-bottom:5px}.db-crop-f{margin-top:5px;color:var(--g700)}
 .db-note{font-size:13px;color:var(--g700);margin-top:12px;line-height:1.5}
+.sb-left{width:100px}.sb-what{min-width:120px}
+@media(max-width:640px){.sb-tbl td,.sb-tbl th{padding:7px 4px;white-space:normal}.sb-left{width:72px;padding:6px}.sb-what{min-width:0;padding:6px 2px}}
 .db-harv{display:flex;gap:14px;flex-wrap:wrap;padding:8px 10px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;margin-bottom:10px;font-size:13px}
 .db-ent-table{font-size:13px}
 .db-ent-table td{padding:9px}
@@ -2189,8 +2191,8 @@ function ghostContracts(y){
   const g=S.grain||{}, left={};
   (g.loads||[]).forEach(l=>{if(l.toType==='bin'&&String(l.year)===String(y))left[l.crop]=(left[l.crop]||0)+(+l.bu||0);});
   (g.deliveries||[]).forEach(d=>{if(String(d.year)===String(y))left[d.crop]=(left[d.crop]||0)-(+d.bu||0);});
-  const cs=(S.contracts||[]).filter(c=>c.completed&&String(c.year)===String(y)&&left[c.crop]>0.5&&contractDeliveredBu(c)<1);
-  return{n:cs.length,bu:cs.reduce((a,c)=>a+(+c.bu||0),0)};
+  const cs=(S.contracts||[]).filter(c=>c.completed&&!c.noBinOut&&String(c.year)===String(y)&&left[c.crop]>0.5&&contractDeliveredBu(c)<1);
+  return{n:cs.length,crop:(cs[0]||{}).crop,bu:cs.reduce((a,c)=>a+(+c.bu||0),0)};
 }
 // Checks for one crop year → [{lvl:'bad'|'warn'|'good'|'info', txt, btn?:[label,onclick]}]
 function attnFor(y){
@@ -2201,7 +2203,7 @@ function attnFor(y){
   if(noPlan.length) items.push({lvl:'warn',txt:`<strong>${y}:</strong> ${noPlan.length} field${noPlan.length>1?'s have':' has'} no application plan, so the profit above isn't using real input costs for ${noPlan.length>1?'them':'it'}.`,btn:go('Open App Plan',"bnNav('appplan',null)")});
   // Contracts checked off as delivered with no bushels taken out: the bins still count that grain
   const ghost=ghostContracts(y);
-  if(ghost.bu>=1) items.push({lvl:'warn',txt:`<strong>${y}:</strong> ${ghost.n} contract${ghost.n>1?'s are':' is'} checked off as delivered (${fmt(ghost.bu,0)} bu), but the bushels were never taken out of your bins.`,btn:go('Open Grain & Bins',"bnNav('grain',null)")});
+  if(ghost.bu>=1) items.push({lvl:'warn',txt:`<strong>${y}:</strong> ${ghost.n} contract${ghost.n>1?'s are':' is'} checked off as delivered (${fmt(ghost.bu,0)} bu), but the bushels were never taken out of your bins.`,btn:go('Sort out bins',`grainTab='bins';bnNav('grain',null);gOpenSort('${ghost.crop}','${y}')`)});
   const lf=S.mtm&&S.mtm.lastFetched;
   const ageH=lf?(Date.now()-new Date(lf).getTime())/3600000:Infinity;
   if(ageH>24) items.push({lvl:'warn',txt:lf?`<strong>${y}:</strong> market prices are ${ageH>=48?Math.floor(ageH/24)+' days':'over a day'} old.`:`<strong>${y}:</strong> market prices have never been refreshed.`,
@@ -3103,9 +3105,19 @@ function contractStatusCell(c){
 }
 function setContractDone(id,done){
   const c=S.contracts.find(x=>x.id===id); if(!c) return;
+  if(!done){
+    // Bushels taken out when it was checked off go back in the bins
+    const mine=(ensureGrain().deliveries).filter(d=>+d.contractId===id&&d.fromDone);
+    if(mine.length){
+      if(!confirm(`Mark this contract as not delivered and put its ${fmt(gSum(mine,d=>d.bu))} bu back in your bins?`)){renderMarketing();return;}
+      S.grain.deliveries=S.grain.deliveries.filter(d=>!mine.includes(d));
+    }
+    delete c.noBinOut;
+  }
   c.completed=!!done;
   c.completedDate=done?new Date().toLocaleDateString('en-US',{month:'numeric',day:'numeric',year:'2-digit'}):'';
   save(); renderMarketing();
+  if(done) gAskHauled(c);
 }
 function toggleMktHideDone(){
   mktHideDone=!mktHideDone;
@@ -10582,15 +10594,15 @@ function gCropPosition(crop,year){
   const harvested=gSum(mine(g.loads).filter(l=>l.kind==='harvest'),l=>l.bu);
   const toBins=gSum(mine(g.loads).filter(l=>l.toType==='bin'),l=>l.bu);
   const directTown=gSum(mine(g.loads).filter(l=>l.toType==='buyer'),l=>l.bu);
-  const fromBins=gSum(mine(g.deliveries),d=>d.bu);
+  const outs=mine(g.deliveries), fromBins=gSum(outs,d=>d.bu), adj=gSum(outs.filter(d=>d.adj),d=>d.bu); // adj = shrink corrections, not delivered
   const cs=contractStats(crop); // active crop year
   const storage=g.bins.filter(b=>b.crop===crop&&b.type==='storage');
   const overflow=g.bins.filter(b=>b.crop===crop&&b.type==='overflow');
-  const cap=gSum(storage,b=>b.capacity), used=gSum(storage,b=>gBinContents(b.id));
+  const cap=gSum(storage,b=>b.capacity), used=gSum(storage,b=>gBinContents(b.id))-gPoolBu(crop);
   const ovCap=gSum(overflow,b=>b.capacity), ovUsed=gSum(overflow,b=>gBinContents(b.id));
   const price=getMtmEffectivePrice(crop)||getPrice(crop)||0;
   const inBins=toBins-fromBins;
-  return{acres,expected,harvested,inBins,delivered:directTown+fromBins,
+  return{acres,expected,harvested,inBins,delivered:directTown+fromBins-adj,
     contracted:cs.bu,contractedAvg:cs.avg,unpriced:Math.max(0,expected-cs.bu),
     cap,used,ovCap,ovUsed,stillToHarvest:Math.max(0,expected-harvested),
     roomLeft:Math.max(0,cap-used),ovRoom:Math.max(0,ovCap-ovUsed),
@@ -10710,7 +10722,7 @@ function gRenderPosition(yr){
       <td class="tr" style="font-weight:600;color:${filled?'var(--gm)':'var(--g700)'}">${filled?'✓ done':fmt(left)}</td></tr>`).join('');
   }).join('');
 
-  return`<div class="card">
+  return`${gPoolNotice()}<div class="card">
       <div class="ch"><div><div class="ct">Crop position — ${yr}</div><div class="cs">Bushels · bin room = space left in storage bins for that crop</div></div></div>
       <div class="table-scroll"><table>
         <thead><tr><th>Crop</th><th style="min-width:170px">Harvested</th><th class="tr">In bins</th><th class="tr db-hide-m">Delivered</th><th class="tr db-hide-m">Contracted</th><th class="tr db-hide-m" title="Expected bushels with no contract">Unpriced</th><th class="tr">Bin room</th></tr></thead>
@@ -10744,9 +10756,9 @@ function gRenderBins(){
   const body=groups.map(c=>{
     const bins=g.bins.filter(b=>b.crop===c.key).sort((a,b)=>(a.type==='overflow')-(b.type==='overflow'));
     const st=bins.filter(b=>b.type==='storage');
-    const cap=gSum(st,b=>b.capacity),used=gSum(st,b=>gBinContents(b.id));
+    const cap=gSum(st,b=>b.capacity),pool=gPoolBu(c.key),used=gSum(st,b=>gBinContents(b.id))-pool;
     const price=getMtmEffectivePrice(c.key)||getPrice(c.key)||0;
-    const allIn=gSum(bins,b=>Math.max(0,gBinContents(b.id)));
+    const allIn=gSum(bins,b=>Math.max(0,gBinContents(b.id)))-pool;
     const head=`<tr><td colspan="6" style="background:var(--g100);padding:8px 10px">
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px">
         <strong>${c.icon} ${c.label}</strong>
@@ -10766,9 +10778,9 @@ function gRenderBins(){
         <td class="db-hide-m" style="font-size:11px;color:var(--g400)">${yrTxt||'empty'}</td>
       </tr>`;
     }).join('');
-    return head+rows;
+    return head+rows+(pool>0.5?`<tr><td style="padding-left:22px;color:#b45309" colspan="2">Hauled, bin not picked yet</td><td class="tr" style="font-weight:600;color:#b45309">−${fmt(pool)}</td><td class="db-hide-m"></td><td></td><td class="db-hide-m"></td></tr>`:'');
   }).join('');
-  return`<div class="card"><div class="table-scroll"><table>
+  return`${gPoolNotice()}<div class="card"><div class="ch"><div><div class="ct">Bins</div><div class="cs">Hauled grain and not sure which bins it came from? Start with the total.</div></div><button class="btn btn-o btn-s" onclick="gOpenSort()">Sort out bins</button></div><div class="table-scroll"><table>
       <thead><tr><th>Bin</th><th>Full</th><th class="tr">In bin</th><th class="tr db-hide-m">Capacity</th><th class="tr">Room</th><th class="db-hide-m">Crop year</th></tr></thead>
       <tbody>${body}</tbody></table></div></div>
     <div class="cs" style="margin-top:4px">Old crop already in a bin? Use <strong>+ Harvest Entry</strong> → "Old crop already in bin" so it counts toward bin space.</div>`;
@@ -10783,16 +10795,16 @@ function gRenderLog(){
   const cMap={};S.contracts.forEach(c=>cMap[c.id]=c);
   const rows=items.map(x=>{
     const f=x.fieldId?(S.fields||[]).find(ff=>ff.id===+x.fieldId):null;
-    const type=x._k==='del'?'<span class="b bb">Delivery</span>':x.kind==='carryin'?'<span class="b bx">Old crop</span>':'<span class="b bg">Harvest</span>';
-    const from=x._k==='del'?('Bin '+gEsc((gBin(x.fromBin)||{}).name||'?')):(f?gEsc(f.name):(x.kind==='carryin'?'—':'?'));
+    const type=x._k==='del'?(x.adj?'<span class="b bx">Adjustment</span>':'<span class="b bb">Delivery</span>'):x.kind==='carryin'?'<span class="b bx">Old crop</span>':'<span class="b bg">Harvest</span>';
+    const from=x._k==='del'?gEsc(gFromLabel(x)):(f?gEsc(f.name):(x.kind==='carryin'?'—':'?'));
     const to=x._k==='del'?gEsc(x.to):(x.toType==='bin'?'Bin '+gEsc((gBin(x.to)||{}).name||'?'):gEsc(x.to));
     const c=x.contractId?cMap[x.contractId]:null;
     return`<tr><td>${gEsc(x.date)}</td><td>${type}</td><td>${x.year}</td><td>${cropLabel(x.crop)}</td><td>${from}</td><td>${to}</td>
-      <td class="tr"><span class="ie" onclick="gEditBu('${x._k}',${x.id},this)" style="font-weight:600">${fmt(x.bu)}</span></td>
+      <td class="tr">${x.adj?`<strong>${fmt(x.bu)}</strong>`:`<span class="ie" onclick="gEditBu('${x._k}',${x.id},this)" style="font-weight:600">${fmt(x.bu)}</span>`}</td>
       <td class="tr">${x.acres?fmt(x.acres,1):'—'}</td><td class="tr">${x.moisture?(+x.moisture).toFixed(1)+'%':'—'}</td>
-      <td style="font-size:11px">${(x._k==='del'||x.toType==='buyer')?gContractSummaryHtml(x._k,x):'—'}</td>
+      <td style="font-size:11px">${(x._k==='del'&&!x.adj||x.toType==='buyer')?gContractSummaryHtml(x._k,x):'—'}</td>
       <td style="font-size:11px;color:var(--g400)">${gEsc(x.notes||'')}</td>
-      <td class="tc" style="white-space:nowrap"><button class="btn btn-o btn-s" onclick="gOpenEditEntry('${x._k}',${x.id})" title="Edit this entry">✎ Edit</button>
+      <td class="tc" style="white-space:nowrap">${x.adj?'':`<button class="btn btn-o btn-s" onclick="gOpenEditEntry('${x._k}',${x.id})" title="Edit this entry">✎ Edit</button>`}
         <button class="btn btn-r btn-s" onclick="gDelete('${x._k}',${x.id})" title="Delete this entry">✕</button></td></tr>`;
   }).join('');
   return`<div class="card"><div class="ch"><div><div class="ct">Harvest &amp; delivery log</div><div class="cs">All crop years · ✎ Edit to change any part of an entry · pick a contract on any delivery to assign it</div></div></div>
@@ -11191,6 +11203,206 @@ function gSaveDelivery(){
   save();closeModal();renderGrain();
 }
 
+/* ── GRAIN HAULED, BIN NOT PICKED YET ──
+   A delivery can be saved with no bin (fromBin empty). It comes off the crop's total and
+   counts on its contract right away; "Sort out bins" decides later which bins it came from.
+   A row with adj:true is a shrink / measuring correction: it changes what's in the bin
+   but is never counted as delivered grain. */
+function gPoolRows(crop,year){return ensureGrain().deliveries.filter(d=>!d.fromBin&&!d.adj&&d.crop===crop&&(!year||String(d.year)===String(year)));}
+function gPoolBu(crop,year){return gSum(gPoolRows(crop,year),d=>d.bu);}
+function gFromLabel(d){return d.fromBin?'Bin '+((gBin(d.fromBin)||{}).name||'?'):'Bin not picked yet';}
+function gR2(n){return Math.round(n*100)/100;}
+function gPoolNotice(){
+  const rows=GRAIN_CROPS.map(c=>{const bu=gPoolBu(c.key);return bu>0.5?`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:3px 0">
+    <span>${c.icon} <strong>${fmt(bu)} bu of ${c.label}</strong> hauled, but no bin picked yet. It's already off your totals.</span>
+    <button class="btn btn-o btn-s" onclick="gOpenSort('${c.key}')">Sort out bins</button></div>`:'';}).join('');
+  const undo=_binUndo&&_binUndo.after===JSON.stringify(S.grain.deliveries)?`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:3px 0"><span>✓ Bins updated.</span><button class="btn btn-o btn-s" onclick="gUndoSort()">Undo</button></div>`:'';
+  return rows||undo?`<div class="alert ${rows?'alert-warn':'alert-info'}" style="margin-bottom:14px;display:block">${undo}${rows}</div>`:'';
+}
+
+/* ── SORT OUT BINS ── start from the total hauled, say what happened to each bin,
+   and the bushels are worked out from there. */
+let _sort=null,_binUndo=null;
+function gOpenSort(crop,year){
+  const g=ensureGrain();
+  const has=GRAIN_CROPS.map(c=>c.key).filter(k=>g.bins.some(b=>b.crop===k&&gBinContents(b.id)>0.5));
+  if(!has.length){alert('No grain in any bin.');return;}
+  if(!has.includes(crop))crop=has[0];
+  const ys=new Set();
+  g.bins.filter(b=>b.crop===crop).forEach(b=>{const o=gBinYears(b.id);Object.keys(o).forEach(y=>{if(o[y]>0.5)ys.add(y);});});
+  const years=[...ys].sort();
+  year=String(year||gYear()); if(!years.includes(year))year=years[years.length-1];
+  const bins=g.bins.filter(b=>b.crop===crop&&gBinContents(b.id,year)>0.5);
+  const pool=gR2(gPoolBu(crop,year));
+  const cs=S.contracts.filter(c=>gContractCropOk(crop,c.crop)&&String(c.year)===year&&gContractLeft(c)>0.5&&!c.noBinOut)
+    .map(c=>({c,left:gContractLeft(c),on:c.crop===crop&&!!c.completed&&gContractDelivered(c.id)<1}))
+    .sort((a,b)=>b.on-a.on||(a.c.crop!==crop)-(b.c.crop!==crop));
+  _sort={crop,year,pool,typed:false,contracts:cs.map(x=>x.c.id)};
+  const dates=cs.filter(x=>x.on).map(x=>{const m=/^(\d+)\/(\d+)\/(\d+)$/.exec(x.c.completedDate||'');return m?`20${m[3].slice(-2)}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`:'';}).filter(Boolean).sort();
+  openModal(`<div class="cs" style="margin-bottom:12px;font-size:13px">Enter the total bushels hauled, then say what happened to each bin. You don't need exact bushels for every bin.</div>
+    <div class="fr fr2">
+      <div class="fg"><label class="fl">Grain</label><select class="fi" id="sb-grain" onchange="const v=this.value.split('|');gOpenSort(v[0],v[1])">
+        ${has.map(k=>{const yy=new Set();g.bins.filter(b=>b.crop===k).forEach(b=>{const o=gBinYears(b.id);Object.keys(o).forEach(y=>{if(o[y]>0.5)yy.add(y);});});
+          return[...yy].sort().map(y=>`<option value="${k}|${y}"${k===crop&&y===year?' selected':''}>${y} ${gCropLabel(k)}</option>`).join('');}).join('')}</select></div>
+      <div class="fg"><label class="fl">Date hauled (your best guess is fine)</label><input class="fi" id="sb-date" type="date" value="${dates[dates.length-1]||gToday()}"></div>
+    </div>
+    ${cs.length?`<div class="fg"><label class="fl">Which contracts did it go on?</label>
+      <div style="border:1px solid var(--g200);border-radius:var(--r);max-height:210px;overflow-y:auto">${cs.map(({c,left,on})=>`<label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--g100);font-size:13px;cursor:pointer">
+        <input type="checkbox" class="sb-c" value="${c.id}" ${on?'checked':''} onchange="sbTally()">
+        <span style="flex:1"><strong>${gEsc(c.elevator||'Contract')}</strong> ${gEsc(c.date||'')}${c.crop!==crop?' · '+gCropLabel(c.crop):''}${c.completed?' <span class="b bg">checked off</span>':''}</span>
+        <span>${fmt(left)} bu</span></label>`).join('')}</div></div>`:''}
+    <div class="fg"><label class="fl">Total bushels hauled</label>
+      <input class="fi" id="sb-total" type="number" step="any" min="0" style="font-weight:600" oninput="_sort.typed=this.value!=='';sbTally()">
+      <div class="cs" style="margin-top:3px">Use your scale ticket total if you have it.${pool>0.5?` This includes ${fmt(pool)} bu already logged with no bin picked.`:''}</div></div>
+    <div class="fg"><label class="fl">What happened to each bin?</label>
+      <div class="table-scroll"><table class="sb-tbl"><thead><tr><th>Bin</th><th class="tr">Now</th><th>What happened</th><th class="tr">Left</th></tr></thead><tbody>
+      ${bins.map(b=>`<tr class="sb-bin" data-id="${b.id}"><td><strong>${gEsc(b.name)}</strong></td><td class="tr">${fmt(gBinContents(b.id,year))}</td>
+        <td><select class="fi sb-what" onchange="sbTally()"><option value="same">Not touched</option><option value="part">Partly hauled</option><option value="empty">Emptied</option></select></td>
+        <td class="tr"><span class="sb-after" style="font-weight:600"></span><input class="fi sb-left" type="number" step="any" min="0" oninput="sbTally()" style="display:none"></td></tr>`).join('')}
+      </tbody></table></div></div>
+    <div id="sb-msg" style="font-size:13px;line-height:1.6;margin:10px 0"></div>
+    <label id="sb-adj-row" style="display:none;align-items:flex-start;gap:8px;font-size:13px;margin-bottom:10px;cursor:pointer"><input type="checkbox" id="sb-adj" onchange="sbTally()" style="margin-top:3px"><span id="sb-adj-txt"></span></label>
+    <button class="btn btn-p" id="sb-save" onclick="gSaveSort()">Update bins</button>`,'Sort out bins',true);
+  sbTally();
+}
+// Reads the form and works out what came out of each bin
+function sbPlan(){
+  const s=_sort, el=id=>document.getElementById(id);
+  const picked=[...document.querySelectorAll('.sb-c')].filter(x=>x.checked).map(x=>S.contracts.find(c=>c.id===+x.value));
+  const total=s.typed?(parseFloat(el('sb-total').value)||0):gR2(s.pool+gSum(picked,gContractLeft));
+  const bins=[...document.querySelectorAll('.sb-bin')].map(tr=>{
+    const id=+tr.dataset.id, have=gBinContents(id,s.year), what=tr.querySelector('.sb-what').value, raw=tr.querySelector('.sb-left').value;
+    const left=raw===''?null:Math.max(0,parseFloat(raw)||0);
+    return{tr,id,name:(gBin(id)||{}).name,have,what,left,take:what==='empty'?have:what==='part'&&left!=null?Math.max(0,have-left):0,over:what==='part'&&left!=null&&left>have+0.5};
+  });
+  const blank=bins.filter(b=>b.what==='part'&&b.left==null);
+  if(blank.length===1){ // the one bin nobody measured gets whatever is left over
+    const b=blank[0]; b.auto=true; b.take=Math.min(b.have,Math.max(0,total-gSum(bins,x=>x.take)));
+  }
+  return{total,picked,bins,blank,diff:gR2(total-gSum(bins,b=>b.take))}; // + = hauled bushels no bin accounts for, − = bins gave up more than was hauled
+}
+function sbTally(){
+  if(!_sort||!document.getElementById('sb-total'))return;
+  const p=sbPlan(), el=id=>document.getElementById(id), touched=p.bins.filter(b=>b.what!=='same');
+  if(!_sort.typed)el('sb-total').value=p.total||'';
+  p.bins.forEach(b=>{
+    const i=b.tr.querySelector('.sb-left'), a=b.tr.querySelector('.sb-after');
+    i.style.display=b.what==='part'?'':'none';
+    i.placeholder=b.auto?fmt(b.have-b.take):'best guess';
+    a.style.display=b.what==='part'?'none':''; a.textContent=fmt(b.what==='empty'?0:b.have);
+  });
+  const emptied=p.bins.filter(b=>b.what==='empty'), msg=[], small=Math.abs(p.diff)<=0.5;
+  let stop=false;
+  if(!(p.total>0)){msg.push('Check a contract or enter the total hauled.');stop=true;}
+  else if(p.total<_sort.pool-0.5){msg.push(`<span style="color:#b91c1c">${fmt(_sort.pool)} bu is already logged as hauled, so the total can't be less than that. Fix those entries on the Log tab first.</span>`);stop=true;}
+  p.bins.filter(b=>b.over).forEach(b=>{msg.push(`<span style="color:#b91c1c">Bin ${gEsc(b.name)} only shows ${fmt(b.have)} bu, so ${fmt(b.left)} can't be left in it.</span>`);stop=true;});
+  if(p.blank.length>1){msg.push(`<span style="color:#b45309">More than one bin was partly hauled. Enter your best guess of what's left in all but one of them, and the last one is figured for you.</span>`);stop=true;}
+  const adjOk=!stop&&!small&&(p.diff<0||emptied.length>0);
+  el('sb-adj-row').style.display=adjOk?'flex':'none';
+  if(!adjOk)el('sb-adj').checked=false;
+  const adj=el('sb-adj').checked;
+  if(!stop){
+    if(p.diff<-0.5){
+      el('sb-adj-txt').textContent=`Take the extra ${fmt(-p.diff)} bu off as shrink or a measuring difference. It won't count as delivered.`;
+      if(!adj){msg.push(`<span style="color:#b91c1c">Those bins gave up ${fmt(p.total-p.diff)} bu, but only ${fmt(p.total)} bu was hauled. That's ${fmt(-p.diff)} bu too many. Change a bin, or check the box below.</span>`);stop=true;}
+    }else if(p.diff>0.5){
+      el('sb-adj-txt').textContent=`The bins I emptied held ${fmt(p.diff)} bu more than the site showed.`;
+      if(!adj)msg.push(touched.length?`<span style="color:#b45309">${fmt(p.diff)} bu isn't matched to a bin yet. You can save anyway. It comes off your total now and you can pick the bin later.</span>`
+        :`<span style="color:#b45309">No bins picked yet. You can save anyway. The ${fmt(p.diff)} bu comes off your total now and you can pick the bins later.</span>`);
+    }
+    const now=gSum(ensureGrain().bins.filter(b=>b.crop===_sort.crop),b=>gBinContents(b.id,_sort.year))-_sort.pool;
+    const after=now-(p.total-_sort.pool)+(adj?p.diff:0);
+    msg.push(`<strong>${_sort.year} ${gCropLabel(_sort.crop)} on hand: ${fmt(now)} → ${fmt(after)} bu</strong>`);
+    if(after<-0.5)msg.push(`<span style="color:#b91c1c">That's more than the site shows in your bins. Check the total.</span>`);
+  }
+  el('sb-msg').innerHTML=msg.join('<br>');
+  el('sb-save').disabled=stop; el('sb-save').style.opacity=stop?.5:1;
+}
+// Split new bushels over contracts in order; a small overrun (2%) stays on the last one
+function gSplitOnContracts(bu,cs){
+  const out=[]; let rest=bu;
+  cs.forEach(c=>{const t=Math.min(rest,gContractLeft(c));if(t>0.005){out.push({contractId:c.id,to:c.elevator||'Town',bu:t,fromDone:!!c.completed});rest-=t;}});
+  if(rest>0.005){ if(out.length&&rest<=bu*0.02)out[out.length-1].bu+=rest; else out.push({contractId:null,to:(cs[0]&&cs[0].elevator)||'Town',bu:rest}); }
+  return out;
+}
+function gSaveSort(){
+  const s=_sort, p=sbPlan(), g=ensureGrain(), adj=document.getElementById('sb-adj').checked;
+  if(document.getElementById('sb-save').disabled)return;
+  const date=document.getElementById('sb-date').value||gToday(), entryId=Date.now(), before=JSON.stringify(g.deliveries);
+  // An emptied bin that held more than the site showed gives up the extra too
+  const takes=p.bins.filter(b=>b.take>0.005).map(b=>({id:b.id,bu:b.take,empty:b.what==='empty'})).sort((a,b)=>a.empty-b.empty);
+  const adjBin=takes[takes.length-1]; // emptied bins last, so any difference lands on one of them
+  if(adj&&p.diff>0)adjBin.bu+=p.diff;
+  // What was hauled: bushels already logged with no bin, then the new ones
+  const pool=gPoolRows(s.crop,s.year), fresh=p.total-s.pool;
+  const queue=pool.map(d=>({row:d,bu:+d.bu}));
+  if(fresh>0.005)gSplitOnContracts(fresh,p.picked).forEach(x=>queue.push({row:{entryId,date,year:s.year,crop:s.crop,notes:'',...x},bu:x.bu}));
+  const out=[], put=(q,bu,bin)=>out.push({...q.row,bu:gR2(bu),fromBin:bin});
+  const fix=(bin,bu)=>out.push({entryId,date,year:s.year,crop:s.crop,fromBin:bin,to:'',bu:gR2(bu),contractId:null,adj:true,notes:'Shrink / measuring difference'});
+  takes.forEach(t=>{ let need=t.bu;
+    while(need>0.005&&queue.length){const q=queue[0],n=Math.min(need,q.bu);put(q,n,t.id);need-=n;q.bu-=n;if(q.bu<=0.005)queue.shift();}
+    if(adj&&need>0.005)fix(t.id,need); // bin gave up more than was hauled
+  });
+  queue.forEach(q=>{if(q.bu>0.005)put(q,q.bu,null);});
+  if(adj&&p.diff>0)fix(adjBin.id,-p.diff); // emptied bin held more than the site showed
+  g.deliveries=g.deliveries.filter(d=>!pool.includes(d));
+  out.forEach(d=>{delete d.id;g.deliveries.push({id:nid(g.deliveries),...d});});
+  _binUndo={before,after:JSON.stringify(g.deliveries)};
+  _sort=null; grainTab='bins';
+  save();closeModal();renderGrain();
+}
+function gUndoSort(){
+  if(!_binUndo||_binUndo.after!==JSON.stringify(S.grain.deliveries))return;
+  S.grain.deliveries=JSON.parse(_binUndo.before);_binUndo=null;save();renderGrain();
+}
+
+/* ── CONTRACT CHECKED OFF → TAKE THE GRAIN OUT OF THE BINS ──
+   Opens after a contract is checked off in Marketing, when it still has bushels not logged
+   and there is grain on hand it could have come from. */
+function gHaulBins(c){return ensureGrain().bins.filter(b=>gContractCropOk(b.crop,c.crop)&&gBinContents(b.id,String(c.year))>0.5);}
+function gAskHauled(c){
+  const y=String(c.year), left=gContractLeft(c), bins=gHaulBins(c).sort((a,b)=>(a.crop!==c.crop)-(b.crop!==c.crop));
+  if(left<=0.5||!bins.length)return;
+  const onHand=gSum(bins,b=>gBinContents(b.id,y))-[...new Set(bins.map(b=>b.crop))].reduce((a,k)=>a+gPoolBu(k,y),0);
+  if(onHand<=0.5)return;
+  openModal(`<div class="cs" style="font-size:13px;margin-bottom:12px"><strong>${gEsc(c.elevator||'Contract')} ${gEsc(c.date||'')}</strong> is checked off. Which bins did the grain come from? Leave them blank if you're not sure. It still comes off your total, and you can pick the bins later.</div>
+    <div class="fr fr2">
+      <div class="fg"><label class="fl">Bushels hauled</label><input class="fi" id="ah-bu" type="number" step="any" min="0" value="${gR2(left)}" oninput="ahTally()" style="font-weight:600"></div>
+      <div class="fg"><label class="fl">Date</label><input class="fi" id="ah-date" type="date" value="${gToday()}"></div></div>
+    <div class="table-scroll"><table><thead><tr><th>Bin</th><th class="tr">Shows now</th><th class="tr">Bushels out</th></tr></thead><tbody>
+      ${bins.map(b=>`<tr><td><strong>${gEsc(b.name)}</strong>${b.crop!==c.crop?` <span class="b bx">${gCropLabel(b.crop)}</span>`:''}</td><td class="tr">${fmt(gBinContents(b.id,y))}</td>
+        <td class="tr"><input class="fi ah-bin" data-id="${b.id}" type="number" step="any" min="0" placeholder="not sure" oninput="ahTally()" style="width:110px"></td></tr>`).join('')}
+    </tbody></table></div>
+    <div id="ah-msg" style="font-size:13px;font-weight:600;margin:10px 0"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-p" id="ah-save" onclick="gSaveHauled(${c.id})">Save</button>
+      <button class="btn btn-o" onclick="gNotFromBins(${c.id})">It didn't come out of my bins</button></div>`,'Take this grain out of the bins');
+  ahTally();
+}
+function ahRead(){
+  const bu=parseFloat(document.getElementById('ah-bu').value)||0;
+  const lines=[...document.querySelectorAll('.ah-bin')].map(i=>({bin:gBin(i.dataset.id),bu:parseFloat(i.value)||0})).filter(l=>l.bu>0);
+  return{bu,lines,rest:gR2(bu-gSum(lines,l=>l.bu))};
+}
+function ahTally(){
+  const r=ahRead(), bad=!(r.bu>0)||r.rest<-0.5;
+  document.getElementById('ah-msg').innerHTML=!(r.bu>0)?'Enter the bushels hauled.':r.rest<-0.5?`<span style="color:#b91c1c">The bins add up to ${fmt(-r.rest)} bu more than was hauled.</span>`
+    :r.rest>0.5?`<span style="color:#b45309">${fmt(r.rest)} bu will be saved as "bin not picked yet"</span>`:'<span style="color:var(--gm)">✓ All bushels matched to bins</span>';
+  const b=document.getElementById('ah-save'); b.disabled=bad; b.style.opacity=bad?.5:1;
+}
+function gSaveHauled(id){
+  const c=S.contracts.find(x=>x.id===id), g=ensureGrain(), r=ahRead(), y=String(c.year); if(!(r.bu>0)||r.rest<-0.5)return;
+  for(const l of r.lines){const have=gBinContents(l.bin.id,y);if(l.bu>have+0.5&&!confirm(`Bin ${l.bin.name} only shows ${fmt(have)} bu of ${y} grain. Take ${fmt(l.bu)} bu out anyway?`))return;}
+  const base={entryId:Date.now(),date:document.getElementById('ah-date').value||gToday(),year:y,to:c.elevator||'Town',contractId:c.id,fromDone:true,notes:''};
+  const add=(crop,bin,bu)=>g.deliveries.push({id:nid(g.deliveries),...base,crop,fromBin:bin,bu});
+  // No bin picked: take it off this crop's total, or off whichever bean type has the most on hand
+  const bins=gHaulBins(c), hand=k=>gSum(bins.filter(b=>b.crop===k),b=>gBinContents(b.id,y))-gPoolBu(k,y);
+  const restCrop=hand(c.crop)>0.5?c.crop:bins.map(b=>b.crop).sort((a,b)=>hand(b)-hand(a))[0];
+  r.lines.forEach(l=>add(l.bin.crop,l.bin.id,l.bu));
+  if(r.rest>0.5)add(restCrop,null,r.rest);
+  save();closeModal();renderMarketing();
+}
+function gNotFromBins(id){const c=S.contracts.find(x=>x.id===id);if(c)c.noBinOut=true;save();closeModal();renderMarketing();}
+
 /* ── ASSIGN TO A CONTRACT LATER ──
    Works for deliveries from bins and harvest lines sent straight to town.
    If the delivery is bigger than what's left on the contract, it offers to
@@ -11235,7 +11447,7 @@ function gContractShort(c){return c?`${c.elevator||'Contract'}${c.notes?' '+c.no
 function gUnassignedHtml(){
   const g=S.grain;
   const items=[
-    ...g.deliveries.filter(d=>!d.contractId).map(d=>({...d,_k:'del',src:'Bin '+((gBin(d.fromBin)||{}).name||'?')})),
+    ...g.deliveries.filter(d=>!d.contractId&&!d.adj).map(d=>({...d,_k:'del',src:gFromLabel(d)})),
     ...g.loads.filter(l=>l.toType==='buyer'&&!l.contractId).map(l=>{const f=(S.fields||[]).find(ff=>ff.id===+l.fieldId);return{...l,_k:'load',src:f?f.name:'Field'};}),
   ].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   if(!items.length) return '';
@@ -11296,7 +11508,7 @@ function gOpenEditEntry(k,id){
     body=`<div class="fr fr2">
         <div class="fg"><label class="fl">Date</label><input class="fi" id="ge-date" type="date" value="${gEsc(x.date)}"></div>${buIn}</div>
       <div class="fr fr2">
-        <div class="fg"><label class="fl">From bin</label><select class="fi" id="ge-bin" onchange="geCropChanged()">${binOpts(x.fromBin)}</select></div>
+        <div class="fg"><label class="fl">From bin</label><select class="fi" id="ge-bin" onchange="geCropChanged()">${x.fromBin?'':'<option value="" selected>Not picked yet</option>'}${binOpts(x.fromBin)}</select></div>
         <div class="fg"><label class="fl">Crop year of the grain</label><select class="fi" id="ge-year">${yrOpts}</select></div></div>
       <div class="fg"><label class="fl">Buyer / elevator</label><input class="fi" id="ge-buyer" list="g-buyer-list" value="${gEsc(x.to&&x.to!=='Town'?x.to:'')}" placeholder="Town">${gBuyerList()}</div>
       ${clist}`;
@@ -11333,7 +11545,7 @@ function gOpenEditEntry(k,id){
 // Crop of the entry as currently set in the edit form
 function geCrop(){
   const bin=document.getElementById('ge-bin'), fld=document.getElementById('ge-field'), cr=document.getElementById('ge-crop');
-  if(bin) return (gBin(bin.value)||{}).crop;
+  if(bin&&bin.value) return (gBin(bin.value)||{}).crop;
   if(fld){const f=(S.fields||[]).find(x=>x.id===+fld.value);return f?f.crop:null;}
   if(cr) return cr.value;
   const x=_geCtx&&(_geCtx.k==='del'?S.grain.deliveries:S.grain.loads).find(r=>r.id===_geCtx.ids[0]);
@@ -11420,13 +11632,13 @@ function gSaveEditEntry(){
   let upd, toTown;
   if(isDel){
     const bin=gBin(v('ge-bin').value), year=v('ge-year').value;
-    if(!bin){alert('Pick a bin.');return;}
+    if(!bin&&x.fromBin){alert('Pick a bin.');return;}
     // grain available = what's in the bin now, plus this delivery's own bushels if it came from the same bin/year
-    const have=gBinContents(bin.id,year)+((+x.fromBin===bin.id&&String(x.year)===String(year))?oldTotal:0);
+    const have=!bin?Infinity:gBinContents(bin.id,year)+((+x.fromBin===bin.id&&String(x.year)===String(year))?oldTotal:0);
     if(bu>have+0.5&&!confirm(`Bin ${bin.name} would only have ${fmt(have)} bu of ${year} grain. Save ${fmt(bu)} bu anyway?`))return;
     const buyer=v('ge-buyer').value.trim();
     if(buyer&&!g.buyers.includes(buyer))g.buyers.push(buyer);
-    upd={date,fromBin:bin.id,year,crop:bin.crop,to:buyer||'Town',notes};
+    upd={date,fromBin:bin?bin.id:null,year,crop:bin?bin.crop:x.crop,to:buyer||'Town',notes};
     toTown=true;
   }else{
     const harvest=x.kind!=='carryin';
