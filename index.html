@@ -5014,14 +5014,15 @@ function renderRepEnterprise(){
     // Sold (contracted) vs unsold — per crop, then added up. If a crop is oversold,
     // only its expected bushels count, at the average contract price (same cap as
     // getBlendedPrice), so Sold + Unsold always equals Revenue.
-    let sold=0, soldRev=0;
+    let sold=0, soldRev=0, unsold=0;
     c.crops.forEach(k=>{
       const fb=ds.filter(d=>d.f.crop===k).reduce((s,d)=>s+fYield(d.f)*(+d.f.acres||0),0);
       const st=contractStats(k);
       sold+=st.bu;
+      unsold+=Math.max(0,fb-st.bu); // type by type, like the Dashboard, so one oversold type can't hide another's open bushels
       soldRev+= (st.bu>fb&&st.bu>0) ? st.rev*(fb/st.bu) : st.rev;
     });
-    return {...c, ac, n:ds.length, sold, soldRev,
+    return {...c, ac, n:ds.length, sold, soldRev, unsold,
       bu:T(d=>fYield(d.f)), rev:T(d=>d.revPA), vari:T(d=>d.varPA), land:T(d=>d.landPA),
       mach:T(d=>machPA(d.f.crop)), full:T(d=>d.fullCostPA), cm:T(d=>d.cmPA), op:T(d=>d.opMarginPA),
       oh:M.ohGroupPA.map(o=>o.perAc*ac), g};
@@ -5074,7 +5075,7 @@ function renderRepEnterprise(){
         ${sec('Revenue')}
         ${plain('Sold bushels (contracted)', c=>c.sold, v=>fmt(v,0), {perBu:true})}
         ${money('Sold revenue', c=>c.soldRev, {indent:true})}
-        ${plain('Unsold bushels', c=>Math.max(0,c.bu-c.sold), v=>fmt(v,0), {perBu:true})}
+        ${plain('Unsold bushels', c=>c.unsold, v=>fmt(v,0), {perBu:true})}
         ${money('Unsold @ today\'s market', c=>c.rev-c.soldRev, {indent:true})}
         ${plain('% of revenue locked in', c=>div(c.soldRev,c.rev), v=>(v*100).toFixed(0)+'%', {bold:true})}
         ${plain('Blended Price ($/bu)', c=>div(c.rev,c.bu), v=>fmtD(v,3), {perBu:true})}
@@ -5182,14 +5183,14 @@ function renderRepFieldNotes(){
       <div>
 
       ${section('How This Report Is Built', [
-        ['Methodology', 'All application plan rows for each field are included — both items already applied (actuals) and items still planned (budget). This gives you the full-season projected cost if everything runs according to plan. Prices are pulled from your Settings tab in real time.', 'Update your prices in Settings and this report recalculates instantly.'],
+        ['Methodology', 'All application plan rows for each field are included — both items already applied (actuals) and items still planned (budget). This gives you the full-season projected cost if everything runs according to plan. Prices come from the Marketing page: bushels you have sold count at your contract prices, and the rest at today\'s cash price.', 'Log a contract or change a price or basis on the Marketing page and this report updates.'],
         ['Overhead Allocation', `Total overhead of ${fmtD(totOH,0)} is divided equally across all ${fmt(totAc,0)} farm acres = ${fmtD(ohPA,2)}/ac. This is a simplification — in reality corn and soybean operations have different machinery intensity — but it provides a consistent basis for field-to-field comparison.`, 'If a field\'s operating margin looks structurally worse than others, ask whether it\'s truly a field problem or whether the fixed cost allocation is masking something.'],
         ['Machinery', `Machinery rent, repairs, fuel, truck costs and depreciation are pooled in the 🚜 Machinery cost center and charged to each crop by the passes it needs — farm average ${fmtD(machPAFields(S.fields),2)}/ac.`, 'Corn carries more machinery than beans (NH3, sidedress, more combine and cart hours). Check the Passes tab to see which operation drives it and whether hiring it done would be cheaper.'],
       ])}
 
       ${section('Revenue Metrics', [
-        ['Price ($/bu)', 'The expected selling price per bushel for that crop/enterprise. Corn uses your corn price setting; soybeans use the enterprise-specific price (Commercial, Non-GMO futures + premium, or Renwick contract price).', 'Update prices in Settings → the entire report recalculates. Run scenarios by temporarily adjusting prices.'],
-        ['Revenue / Ac', 'APH yield × price per bushel. This is your expected gross revenue per acre if you hit your historical average yield.', 'If a field consistently underperforms its APH, your actual revenue will be lower than shown here.'],
+        ['Blended Price ($/bu)', 'The average price across all your bushels of that crop: contracted bushels at your contract prices, and the rest at today\'s cash price (futures plus your basis, plus any premium). Each soybean type has its own price.', 'To change a price or basis, open Marketing → Position & prices. The Non-GMO and Renwick premiums are set in Settings.'],
+        ['Revenue / Ac', 'Yield × blended price. The yield is your actual harvest once it is in. Before that it is your estimate, or your APH if you have not entered one.', 'Before harvest, a field that comes in under its expected yield will bring in less than shown here.'],
       ])}
 
       ${section('Variable Cost Categories', [
