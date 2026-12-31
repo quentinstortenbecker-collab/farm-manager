@@ -2037,6 +2037,8 @@ function dbYearNumbers(){
   return{y,ac,net,ins:{corn,soy},claimIn,claimEst,gov,after:net+claimIn+claimEst+gov,
     corn:cropSnapshot(['corn']),soy:cropSnapshot(SOY_CROPS),done:S.fields.filter(f=>fYieldSource(f)==='actual').length,n:S.fields.length};
 }
+// Market against break-even: green covers full cost, amber covers cash only, red covers neither
+function dbMktColor(s){return s.market>=s.fullBE?'var(--gm)':s.market>=s.cashBE?'#b45309':'#b91c1c';}
 function dbMoney(n){return(n<0?'−':'')+fmtD(Math.abs(n),0);}
 function dbStage(N){
   const today=bsToday();
@@ -2060,7 +2062,7 @@ function renderDashboard(){
     const p=Math.round(s.pctSold);
     return`<div class="db-crop"><div class="db-crop-h"><strong>${l}</strong><span><strong>${p}%</strong> sold · ${fmt(s.unsold,0)} bu open</span></div>
       <div class="pb" style="height:8px"><div class="pf ${s.pctSold>100?'r':'g'}" style="width:${Math.min(100,s.pctSold)}%"></div></div>
-      <div class="db-crop-f"><span>Break-even <strong>${s.fullBE>0?fmtD(s.fullBE,2):'—'}</strong></span><span>Market <strong style="color:${s.market>=s.fullBE?'var(--gm)':'#b91c1c'}">${s.market>0?fmtD(s.market,2):'—'}</strong></span></div></div>`; };
+      <div class="db-crop-f"><span title="Full includes equipment depreciation. Cash leaves it out and adds loan principal.">Break-even: full <strong>${s.fullBE>0?fmtD(s.fullBE,2):'—'}</strong> · cash <strong>${s.cashBE>0?fmtD(s.cashBE,2):'—'}</strong></span><span>Market <strong style="color:${dbMktColor(s)}">${s.market>0?fmtD(s.market,2):'—'}</strong></span></div></div>`; };
   $('db-years').className='db-years'+(all.length>1?'':' one');
   $('db-years').innerHTML=all.map(x=>{ const on=x===N, up=x.net>=0;
     return`<div class="card db-yr${on?' on':''}"${on?'':` role="button" tabindex="0" onclick="selectYear('${x.y}')" onkeydown="if(event.key==='Enter')selectYear('${x.y}')"`}>
@@ -2077,9 +2079,10 @@ function renderDashboard(){
       <td class="tr db-hide-m">${fmt(s.ac,0)}</td>
       <td class="tr db-hide-m">${s.yld.toFixed(0)}</td>
       <td class="tr db-hide-m">${Math.round(s.pctSold)}%</td>
-      <td class="tr">${s.market>0?fmtD(s.market,2):'—'}</td>
+      <td class="tr" style="font-weight:600;color:${dbMktColor(s)}">${s.market>0?fmtD(s.market,2):'—'}</td>
       <td class="tr">${s.blended>0?fmtD(s.blended,2):'—'}</td>
       <td class="tr" style="font-weight:600">${fmtD(s.fullBE,2)}</td>
+      <td class="tr db-hide-m" style="font-weight:600">${fmtD(s.cashBE,2)}</td>
       <td class="tr" style="font-weight:700;color:${s.marginPA>=0?'var(--gm)':'#b91c1c'}">${s.blended>0?(s.marginPA>=0?'+':'−')+fmtD(Math.abs(s.marginPA),0):'—'}</td>
     </tr>`;
   let rows=N.corn?row(N.corn,'<strong>🌽 Corn</strong>'):'';
@@ -2102,11 +2105,13 @@ function renderDashboard(){
         <th class="tr db-hide-m">Sold</th>
         <th class="tr" title="Today's price at the elevator: futures + basis + any premium">Market</th>
         <th class="tr" title="Sold bushels at your contract prices + unsold bushels at today's market. Profit is figured on this price.">Your avg price</th>
-        <th class="tr" title="Full cost per acre (inputs, rent, overhead, machinery) ÷ expected yield">Break-even</th>
+        <th class="tr" title="Full cost per acre (inputs, rent, overhead, machinery with depreciation) ÷ expected yield">Full break-even</th>
+        <th class="tr db-hide-m" title="Same costs without equipment depreciation, plus loan principal, ÷ expected yield">Cash break-even</th>
         <th class="tr" title="Your avg price × yield − full cost per acre">Profit/ac</th>
       </tr></thead>
-      <tbody>${rows||'<tr><td colspan="8" style="text-align:center;color:var(--g400)">No fields for this crop year yet</td></tr>'}</tbody>
-    </table></div>`;
+      <tbody>${rows||'<tr><td colspan="9" style="text-align:center;color:var(--g400)">No fields for this crop year yet</td></tr>'}</tbody>
+    </table></div>
+    ${rows?'<div class="db-note">Full break-even includes equipment depreciation. Cash leaves it out and adds the principal you pay on loans. Market is <span style="color:var(--gm);font-weight:600">green</span> above full, <span style="color:#b45309;font-weight:600">amber</span> above cash only, and <span style="color:#b91c1c;font-weight:600">red</span> below both.</div>':''}`;
 
   renderAttention();
   const sens=dbSensitivity(); $('db-moves').innerHTML=sens; $('db-moves').style.display=sens?'':'none';
