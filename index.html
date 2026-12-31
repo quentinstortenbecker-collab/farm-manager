@@ -309,9 +309,9 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 .db-left{min-width:0}
 @media(max-width:640px){#db-ins td,#db-ins th{padding-left:5px;padding-right:5px}}
 @media(min-width:1440px){.db-body{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}.db-body>.db-grid{grid-template-columns:minmax(0,1fr)}}
-#db-be{display:inline-flex;align-items:center;gap:8px}.db-be-l{font-size:12px;color:var(--g700)}
-.db-be{display:inline-flex;border:1px solid var(--g200);border-radius:var(--r);overflow:hidden}
-.db-be button{border:0;background:#fff;color:var(--g700);font:600 12px var(--font);padding:5px 12px;cursor:pointer}.db-be button.on{background:var(--gm);color:#fff}
+.db-be{display:inline-flex;border:1px solid var(--g200);border-radius:6px;overflow:hidden;margin-left:8px;vertical-align:middle}
+.db-be button{border:0;background:#fff;color:var(--g700);font:600 11px var(--font);padding:3px 9px;cursor:pointer;text-transform:none;letter-spacing:0}.db-be button.on{background:var(--gm);color:#fff}
+@media(max-width:640px){.db-be{margin:4px 0 0}.db-be button{padding:5px 8px}}
 .db-years{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
 .db-years.one{grid-template-columns:minmax(0,1fr)}
 .db-yr{margin-bottom:0;border-width:2px}
@@ -767,7 +767,7 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 <!-- DASHBOARD -->
 <div id="page-dashboard" class="page active">
   <div class="topbar"><div><h1>Dashboard</h1><div class="sub" id="db-sub"></div></div>
-    <div class="tbr"><span id="db-be"></span><button class="btn btn-o btn-s" onclick="exportJSON()">⬇ Backup Data</button></div>
+    <div class="tbr"><button class="btn btn-o btn-s" onclick="exportJSON()">⬇ Backup Data</button></div>
   </div>
   <div class="content">
     <div id="db-weather"></div>
@@ -2060,7 +2060,6 @@ function renderDashboard(){
   $('db-sub').textContent=sp.farmName;
   $('sb-name').textContent=sp.farmName;
   setYearBadge();
-  $('db-be').innerHTML=`<span class="db-be-l">Break-even</span><span class="db-be">${[['full','Full','Every cost, including equipment depreciation'],['cash','Cash','Leaves out depreciation, adds loan principal']].map(([k,l,t])=>`<button class="${dbBeMode===k?'on':''}" aria-pressed="${dbBeMode===k}" title="${t}" onclick="setDbBe('${k}')">${l}</button>`).join('')}</span>`;
   try{ renderWxStrip(); }catch(e){ console.warn('Weather strip:',e); }
   const all=dbYears().map(y=>atYear(y,dbYearNumbers));
   const N=all.find(x=>x.y===String(S.activeYear));
@@ -2083,6 +2082,7 @@ function renderDashboard(){
 
   // ── By crop (open year) ──
   const cash=dbBeMode==='cash', left=s=>s.marginPA+(cash?s.fullCPA-s.cashCPA:0);
+  const sw=`<span class="db-be">${[['full','Full','Every cost, including equipment depreciation'],['cash','Cash','Leaves out depreciation, adds loan principal']].map(([k,l,t])=>`<button class="${dbBeMode===k?'on':''}" aria-pressed="${dbBeMode===k}" title="${t}" onclick="setDbBe('${k}')">${l}</button>`).join('')}</span>`;
   const row=(s,label,attrs)=>`<tr ${attrs||''}>
       <td>${label}</td>
       <td class="tr db-hide-m">${fmt(s.ac,0)}</td>
@@ -2113,9 +2113,9 @@ function renderDashboard(){
         <th class="tr db-hide-m">Sold</th>
         <th class="tr" title="Today's price at the elevator: futures + basis + any premium">Market</th>
         <th class="tr" title="Sold bushels at your contract prices + unsold bushels at today's market. Profit is figured on this price.">Your avg price</th>
-        ${cash?`<th class="tr" title="Costs per acre without equipment depreciation, plus loan principal, ÷ expected yield">Cash break-even</th>
+        ${cash?`<th class="tr" title="Costs per acre without equipment depreciation, plus loan principal, ÷ expected yield">Break-even${sw}</th>
         <th class="tr" title="Your avg price × yield − cash cost per acre">Cash left/ac</th>`
-        :`<th class="tr" title="Full cost per acre (inputs, rent, overhead, machinery with depreciation) ÷ expected yield">Break-even</th>
+        :`<th class="tr" title="Full cost per acre (inputs, rent, overhead, machinery with depreciation) ÷ expected yield">Break-even${sw}</th>
         <th class="tr" title="Your avg price × yield − full cost per acre">Profit/ac</th>`}
       </tr></thead>
       <tbody>${rows||'<tr><td colspan="8" style="text-align:center;color:var(--g400)">No fields for this crop year yet</td></tr>'}</tbody>
