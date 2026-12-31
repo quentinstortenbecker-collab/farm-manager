@@ -3882,10 +3882,31 @@ function machDeprPAFields(fields){
   const ac=fields.reduce((a,f)=>a+(+f.acres||0),0);
   return ac>0?fields.reduce((a,f)=>a+(+f.acres||0)*machDeprPA(f.crop),0)/ac:0;
 }
-// Loan principal $/acre (payment less estimated interest) — for the cash break-even only
+// Principal paid on one loan during a crop year's books (Sep–Aug, same as the overhead).
+// Uses what PCMARS shows was paid when that year's totals are loaded. Otherwise it works from the balance
+// on file and the payment schedule, rolling the balance forward or back to that year.
+function loanPrincipal(l,y){
+  const pay=+l.payment||0;if(!(pay>0))return 0;
+  const ly=S.cfLastYear||{};
+  if(String(ly.fy||'')===String(y)&&ly.codes){
+    const codes=/deere/i.test(l.lender||'')?['256','257']:[String(l.pcCode||'')]; // PCMARS posts the planter note to 256
+    const rows=codes.map(c=>ly.codes[c]).filter(Array.isArray);
+    if(rows.length)return Math.max(0,-rows.reduce((a,m)=>a+m.reduce((x,v)=>x+(+v||0),0),0));
+  }
+  const n=BS_PER_YR[l.frequency]||1,r=(+l.rate||0)/100/n,step=12/n;
+  const mo=((S.balanceSheet||{}).months||[]),d=mo.length?mo[mo.length-1].to:bsToday();
+  const at=+d.slice(0,4)*12+(+d.slice(5,7))-1, from=(+y-1)*12+8, to=from+11, due0=(+l.dueMonth||1)-1; // the balance is right as of month "at"
+  const isDue=i=>(((i-due0)%step)+step)%step===0;
+  let bal=+l.balance||0,out=0;
+  if(to>at)for(let i=at+1;i<=to;i++){if(!isDue(i))continue;const p=Math.max(0,Math.min(bal,pay-bal*r));bal-=p;if(i>=from)out+=p;}
+  bal=+l.balance||0;
+  if(from<=at)for(let i=at;i>=from;i--){if(!isDue(i))continue;const was=(bal+pay)/(1+r);if(i<=to)out+=Math.max(0,was-bal);bal=was;}
+  return out;
+}
+// Loan principal $/acre (what was or will be paid in the open year) — for the cash break-even only
 function getPrincipalPerAcre(){
   const tAc=S.fields.reduce((a,f)=>a+(+f.acres),0)||1;
-  return S.loans.reduce((a,l)=>a+Math.max(0,(+l.payment||0)-(+l.balance||0)*(+l.rate||0)/100),0)/tAc;
+  return (S.loans||[]).reduce((a,l)=>a+loanPrincipal(l,S.activeYear),0)/tAc;
 }
 // Cash cost/acre = economic full cost − depreciation + loan principal
 function cashCostPA(fullCPA,fields){return fullCPA-machDeprPAFields(fields)+getPrincipalPerAcre();}
@@ -11135,6 +11156,32 @@ function bsGrain(){
   return out.sort((a,b)=>(a.crop+a.year).localeCompare(b.crop+b.year));
 }
 
+/* ── grain hauled to town whose money isn't in the cash balance yet ──
+   Cash only runs through the last PCMARS upload, so grain delivered since then has left the bins but hasn't reached
+   cash. Deposits read from later uploads pay off the oldest deliveries first. Contracted grain is treated as paid once
+   the uploads run 60 days past the delivery; grain with no contract stays listed until it is sold or paid. */
+function bsDelivered(){
+  if(typeof ensureGrain!=='function')return[];
+  const g=ensureGrain(),B=ensureBS(),start=B.start.date,thru=B.months.length?B.months[B.months.length-1].to:start;
+  const grp=c=>c==='corn'?'corn':'soy',out={};
+  const all=[...g.loads.filter(l=>l.toType==='buyer'),...g.deliveries.filter(d=>!d.adj)].filter(x=>(+x.bu||0)>0&&String(x.date||'')>=start)
+    .map(x=>({crop:x.crop,year:String(x.year),bu:+x.bu,date:x.date,c:(S.contracts||[]).find(c=>+c.id===+x.contractId)||null}));
+  ['corn','soy'].forEach(k=>{
+    const mine=all.filter(x=>grp(x.crop)===k).sort((a,b)=>(a.c?0:1)-(b.c?0:1)||a.date.localeCompare(b.date));if(!mine.length)return;
+    const first=mine.reduce((a,x)=>x.date<a?x.date:a,mine[0].date);
+    let paid=B.months.reduce((a,m)=>a+(m.grain||[]).filter(x=>x.g===k&&x.d>=first).reduce((s,x)=>s+(+x.bu||0),0),0);
+    mine.forEach(x=>{
+      const hit=Math.min(x.bu,Math.max(0,paid));paid-=hit;let bu=x.bu-hit;
+      if(x.c&&(new Date(thru)-new Date(x.date))/864e5>=60)bu=0;
+      if(bu<0.5)return;
+      const price=atYear(x.year,()=>x.c?contractFinalPrice(x.c):(getMtmEffectivePrice(x.crop)||getPrice(x.crop)||0));
+      const id=x.crop+'|'+x.year,o=out[id]=out[id]||{crop:x.crop,year:x.year,bu:0,priced:0,pAmt:0,unpriced:0,mkt:0,value:0};
+      o.bu+=bu;o.value+=bu*price;if(x.c){o.priced+=bu;o.pAmt+=bu*price;}else{o.unpriced+=bu;o.mkt=price;}
+    });
+  });
+  return Object.values(out).sort((a,b)=>(a.crop+a.year).localeCompare(b.crop+b.year));
+}
+
 /* ── growing crops: inputs marked actual for crops not yet harvested ── */
 function bsGrowing(asOf){
   const y0=+String(asOf).slice(0,4),byGl={},byYear={};let tot=0;
@@ -11164,8 +11211,8 @@ function bsCompute(asOf){
   const capital={};months.forEach(m=>Object.entries(m.capital||{}).forEach(([c,v])=>capital[c]=(capital[c]||0)+v));
   const bldgAdd=Object.entries(capital).filter(([c])=>+c>=170&&+c<190).reduce((a,[,v])=>a+v,0);
   const machAdd=Object.entries(capital).filter(([c])=>+c>=150&&+c<170).reduce((a,[,v])=>a+v,0);
-  const grain=bsGrain(),grow=bsGrowing(asOf),sup=bsSupplies();
-  const ca={cash,prepaid:sum(I.prepaid,x=>x.amt)+sup.tot,growing:grow.tot,ar:sum(I.ar,x=>x.amt),hedge:sum(I.hedge,x=>x.amt),other:sum(I.otherCur,x=>x.amt),crops:sum(grain,g=>g.value)};
+  const grain=bsGrain(),deliv=bsDelivered(),grow=bsGrowing(asOf),sup=bsSupplies();
+  const ca={cash,prepaid:sum(I.prepaid,x=>x.amt)+sup.tot,growing:grow.tot,ar:sum(I.ar,x=>x.amt),hedge:sum(I.hedge,x=>x.amt),other:sum(I.otherCur,x=>x.amt),crops:sum(grain,g=>g.value),delivered:sum(deliv,g=>g.value)};
   ca.total=Object.values(ca).reduce((a,b)=>a+b,0);
   const M=ensureMach();
   const mach=M.machines.filter(m=>m.owned&&machActive(m,yr)&&!machSoldIn(m,yr)).map(m=>({m,market:machVal(m,yr),book:m.book!=null&&m.book!==''?+m.book:null}));
@@ -11187,7 +11234,7 @@ function bsCompute(asOf){
   const ratios={current:cl.total>0?ca.total/cl.total:null,wc:ca.total-cl.total,unused,lines,
     debtAsset:{cost:assets.cost>0?liab/assets.cost:0,market:assets.market>0?liab/assets.market:0},
     debtEquity:{cost:nw.retained>0?liab/nw.retained:0,market:nw.market>0?liab/nw.market:0}};
-  return{asOf,B,months,ca,grain,grow,sup,mach,machAdd,ia,bl,bldgAdd,ol,lta,loans,cl,il,ll,liab,assets,nw,ratios,capital};
+  return{asOf,B,months,ca,grain,deliv,grow,sup,mach,machAdd,ia,bl,bldgAdd,ol,lta,loans,cl,il,ll,liab,assets,nw,ratios,capital};
 }
 
 /* ── PCMARS monthly upload: cash change, loan changes, capital purchases ── */
@@ -11247,17 +11294,18 @@ function bsParseExport(text){
   let rule='code';
   if(hasSub){const nc=net('code'),nt=net('type');if(Math.abs(nc-bankSub)>0.5&&Math.abs(nt-bankSub)<=0.5)rule='type';}
   const fileNet=net(rule);
-  let cash=0,used=0,before=0,from=null,to=null;const loans={},capital={};
+  let cash=0,used=0,before=0,from=null,to=null;const loans={},capital={},gr={};
   X.rows.forEach(r=>{
     if(r.d<start){before++;return;}
-    const n=+r.code;cash+=pcCashEffect(r,rule);used++;if(!from||r.d<from)from=r.d;if(!to||r.d>to)to=r.d;
+    const n=+r.code;if(n===301||n===302){const k=(n===301?'corn':'soy')+'|'+r.d;gr[k]=(gr[k]||0)+(+r.u||0);}cash+=pcCashEffect(r,rule);used++;if(!from||r.d<from)from=r.d;if(!to||r.d>to)to=r.d;
     if(n>=200&&n<300)loans[r.code]=(loans[r.code]||0)+r.amt;
     else if(n>=150&&n<200)capital[r.code]=(capital[r.code]||0)-pcCashEffect(r,rule);
   });
   const rd=v=>Math.round(v*100)/100;
   Object.keys(loans).forEach(k=>loans[k]=rd(loans[k]));Object.keys(capital).forEach(k=>capital[k]=rd(capital[k]));
   const expOnly=pcExpOnly(X);
-  return{cash:rd(cash),loans,capital,used,before,odd:0,from,to,sub100:hasSub?rd(bankSub):null,fileNet:rd(fileNet),subOk:hasSub?Math.abs(fileNet-bankSub)<=0.5:null,expOnly};
+  const grain=Object.entries(gr).filter(([,bu])=>bu>0).map(([k,bu])=>({g:k.split('|')[0],d:k.split('|')[1],bu:rd(bu)}));
+  return{cash:rd(cash),loans,capital,grain,used,before,odd:0,from,to,sub100:hasSub?rd(bankSub):null,fileNet:rd(fileNet),subOk:hasSub?Math.abs(fileNet-bankSub)<=0.5:null,expOnly};
 }
 function bsApplyExport(text,name,quiet){
   const B=ensureBS(),r=bsParseExport(text);
@@ -11271,7 +11319,7 @@ function bsApplyExport(text,name,quiet){
     const l=(S.loans||[]).find(x=>String(x.pcCode||'')===code);
     if(l){l.balance=Math.round(((+l.balance||0)+chg)*100)/100;applied[code]={loanId:l.id,chg};}else unlinked.push(code+' ('+fmtD(chg,0)+')');
   });
-  B.months.push({id:nid(B.months),file:name,from:r.from,to:r.to,cash:r.cash,loans:r.loans,applied,capital:r.capital,at:new Date().toISOString()});
+  B.months.push({id:nid(B.months),file:name,from:r.from,to:r.to,cash:r.cash,loans:r.loans,applied,capital:r.capital,grain:r.grain,at:new Date().toISOString()});
   B.months.sort((a,b)=>a.from.localeCompare(b.from));
   save();if(!quiet)renderBalance();
   const chk=r.subOk===false?`\n\n⚠ The whole file nets to ${fmtD(r.fileNet,2)} but PCMARS's bank subtotal says ${fmtD(r.sub100,2)} — something in the file was read wrong; check before relying on cash.`:'';
@@ -11323,7 +11371,7 @@ function bsSaveSnapshot(){
   if(ex&&!confirm(`Replace the snapshot already saved for ${bsFd(d)}?`))return;
   B.snapshots=B.snapshots.filter(s=>s.date!==d);
   B.snapshots.push({date:d,savedAt:new Date().toISOString(),html:bsStatementHtml(R,true),
-    t:{ca:R.ca.total,cash:R.ca.cash,crops:R.ca.crops,growing:R.ca.growing,ia:R.ia.market,lta:R.lta.market,assetsCost:R.assets.cost,assetsMkt:R.assets.market,cl:R.cl.total,il:R.il,ll:R.ll,liab:R.liab,nwRetained:R.nw.retained,nwMkt:R.nw.market,wc:R.ratios.wc}});
+    t:{ca:R.ca.total,cash:R.ca.cash,crops:R.ca.crops,delivered:R.ca.delivered,growing:R.ca.growing,ia:R.ia.market,lta:R.lta.market,assetsCost:R.assets.cost,assetsMkt:R.assets.market,cl:R.cl.total,il:R.il,ll:R.ll,liab:R.liab,nwRetained:R.nw.retained,nwMkt:R.nw.market,wc:R.ratios.wc}});
   B.snapshots.sort((a,b)=>a.date.localeCompare(b.date));save();renderBalance();
 }
 function bsDeleteSnapshot(d){const B=ensureBS();if(!confirm(`Delete the ${bsFd(d)} snapshot?`))return;B.snapshots=B.snapshots.filter(s=>s.date!==d);save();renderBalance();}
@@ -11346,7 +11394,7 @@ function bsStatementHtml(R,forPrint){
     ${sec('Current assets')}
     ${row('Cash and checking',R.ca.cash,R.ca.cash)}${row('Prepaid expenses & supplies',R.ca.prepaid,R.ca.prepaid)}${row('Growing crops',R.ca.growing,R.ca.growing)}
     ${row('Accounts receivable',R.ca.ar,R.ca.ar)}${row('Hedging accounts',R.ca.hedge,R.ca.hedge)}${row('Other current assets',R.ca.other,R.ca.other)}
-    ${row('Crops (grain on hand)',R.ca.crops,R.ca.crops)}${row('Total current assets',R.ca.total,R.ca.total,'tot')}
+    ${row('Crops (grain on hand)',R.ca.crops,R.ca.crops)}${row('Grain delivered, not in cash yet',R.ca.delivered,R.ca.delivered)}${row('Total current assets',R.ca.total,R.ca.total,'tot')}
     ${sec('Intermediate assets')}${row('Machinery & equipment',R.ia.cost,R.ia.market)}${row('Total intermediate assets',R.ia.cost,R.ia.market,'tot')}
     ${sec('Long-term assets')}${row('Buildings & improvements',R.bl.cost,R.bl.market)}${row('Other long-term assets',R.ol.cost,R.ol.market)}${row('Total long-term assets',R.lta.cost,R.lta.market,'tot')}
     ${row('Total farm assets',R.assets.cost,R.assets.market,'tot')}</tbody></table>`;
@@ -11381,6 +11429,8 @@ function renderBalance(){
   if(!R.grain.length)warn.push('No grain on hand in Grain &amp; Bins — log carry-in or harvest loads to bins to include grain inventory.');
   const last=B.months.length?B.months[B.months.length-1]:null;
   if(!last)warn.push(`Cash is the starting balance only. Upload each month's PCMARS export to roll cash and loans forward from ${bsFd(B.start.date)}.`);
+  const thru=last?last.to:B.start.date,behind=Math.floor((new Date(R.asOf)-new Date(thru))/864e5);
+  if(last&&behind>40)warn.push(`Cash and loans only run through <strong>${bsFd(thru)}</strong>. Bills paid and money received since then aren't in cash yet${R.ca.delivered?', so net worth may read high until you upload the newer PCMARS months':''}.`);
   const prev=B.snapshots.filter(s=>s.date<R.asOf).slice(-1)[0];
   const chg=prev?R.nw.market-prev.t.nwMkt:null;
   const sched=(k,title,total,body)=>`<div class="card" style="padding:0"><div onclick="bsOpen['${k}']=!bsOpen['${k}'];renderBalance()" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:12px 16px"><div class="ct" style="font-size:13px">${bsOpen[k]?'▾':'▸'} ${title}</div><div style="font-weight:700">${total}</div></div>${bsOpen[k]?`<div style="padding:0 16px 14px">${body}</div>`:''}</div>`;
@@ -11423,6 +11473,9 @@ function renderBalance(){
     ${sched('crops','G · Crops (grain on hand)',fmtD(R.ca.crops,0),`<table><thead><tr><th>Crop</th><th class="tr">Bushels</th><th class="tr">Priced</th><th class="tr">Unpriced @ market</th><th class="tr">Value</th></tr></thead><tbody>
       ${R.grain.map(g=>`<tr><td>${gCropLabel(g.crop)} ${g.year}</td><td class="tr">${fmt(g.bu,0)}</td><td class="tr">${g.priced>0?fmt(g.priced,0)+' @ '+fmtD(g.pPrice,3):'—'}</td><td class="tr">${g.unpriced>0?fmt(g.unpriced,0)+' @ '+fmtD(g.mkt,3):'—'}</td><td class="tr">${fmtD(g.value,0)}</td></tr>`).join('')||'<tr><td colspan="5" style="color:var(--g400)">No grain in bins</td></tr>'}</tbody></table>
       <div class="cs" style="margin-top:6px">From Grain &amp; Bins. Bushels under an open contract for that crop year are valued at the contract price; the rest at today's market price.</div>`)}
+    ${sched('delivered','H · Grain delivered, not in cash yet',fmtD(R.ca.delivered,0),`<div class="table-scroll"><table><thead><tr><th>Crop</th><th class="tr">Bushels</th><th class="tr">On contract</th><th class="tr">No contract @ market</th><th class="tr">Value</th></tr></thead><tbody>
+      ${R.deliv.map(g=>`<tr><td>${gCropLabel(g.crop)} ${g.year}</td><td class="tr">${fmt(g.bu,0)}</td><td class="tr">${g.priced>0?fmt(g.priced,0)+' @ '+fmtD(g.pAmt/g.priced,3):'—'}</td><td class="tr">${g.unpriced>0?fmt(g.unpriced,0)+' @ '+fmtD(g.mkt,3):'—'}</td><td class="tr">${fmtD(g.value,0)}</td></tr>`).join('')||'<tr><td colspan="5" style="color:var(--g400)">Nothing waiting on payment</td></tr>'}</tbody></table></div>
+      <div class="cs" style="margin-top:6px">Grain that has gone to town but isn't in the cash balance above, which only runs through your last PCMARS upload. As you upload newer months, the grain deposits in them take bushels off this list. Don't also enter these under Accounts receivable.</div>`)}
     ${sched('mach','J · Machinery & equipment',`${fmtD(R.ia.cost,0)} cost · ${fmtD(R.ia.market,0)} market`,`<table><thead><tr><th>Machine</th><th class="tr">Cost value (FINPACK)</th><th class="tr">Market (Values tab)</th></tr></thead><tbody>
       ${R.mach.map(x=>`<tr><td>${gEsc(x.m.name)}</td><td class="tr"><span class="ie" onclick="bsEditBook(${x.m.id},this)">${x.book!=null?fmtD(x.book,0):'<span style="color:var(--g400)">in another line</span>'}</span></td><td class="tr">${fmtD(x.market,0)}</td></tr>`).join('')}</tbody>
       <tfoot><tr class="tot"><td>Total</td><td class="tr">${fmtD(R.ia.cost,0)}</td><td class="tr">${fmtD(R.ia.market,0)}</td></tr></tfoot></table>
