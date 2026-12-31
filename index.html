@@ -309,6 +309,9 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 .db-left{min-width:0}
 @media(max-width:640px){#db-ins td,#db-ins th{padding-left:5px;padding-right:5px}}
 @media(min-width:1440px){.db-body{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}.db-body>.db-grid{grid-template-columns:minmax(0,1fr)}}
+#db-be{display:inline-flex;align-items:center;gap:8px}.db-be-l{font-size:12px;color:var(--g700)}
+.db-be{display:inline-flex;border:1px solid var(--g200);border-radius:var(--r);overflow:hidden}
+.db-be button{border:0;background:#fff;color:var(--g700);font:600 12px var(--font);padding:5px 12px;cursor:pointer}.db-be button.on{background:var(--gm);color:#fff}
 .db-years{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
 .db-years.one{grid-template-columns:minmax(0,1fr)}
 .db-yr{margin-bottom:0;border-width:2px}
@@ -764,7 +767,7 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 <!-- DASHBOARD -->
 <div id="page-dashboard" class="page active">
   <div class="topbar"><div><h1>Dashboard</h1><div class="sub" id="db-sub"></div></div>
-    <div class="tbr"><button class="btn btn-o btn-s" onclick="exportJSON()">⬇ Backup Data</button></div>
+    <div class="tbr"><span id="db-be"></span><button class="btn btn-o btn-s" onclick="exportJSON()">⬇ Backup Data</button></div>
   </div>
   <div class="content">
     <div id="db-weather"></div>
@@ -2037,8 +2040,12 @@ function dbYearNumbers(){
   return{y,ac,net,ins:{corn,soy},claimIn,claimEst,gov,after:net+claimIn+claimEst+gov,
     corn:cropSnapshot(['corn']),soy:cropSnapshot(SOY_CROPS),done:S.fields.filter(f=>fYieldSource(f)==='actual').length,n:S.fields.length};
 }
-// Market against break-even: green covers full cost, amber covers cash only, red covers neither
-function dbMktColor(s){return s.market>=s.fullBE?'var(--gm)':s.market>=s.cashBE?'#b45309':'#b91c1c';}
+// Full / Cash switch for the Dashboard's break-evens (remembered on this device).
+// Full = every cost including depreciation. Cash = no depreciation, plus loan principal.
+let dbBeMode='full'; try{ if(localStorage.getItem('fpm_db_be')==='cash')dbBeMode='cash'; }catch(e){}
+function setDbBe(m){ dbBeMode=m; try{localStorage.setItem('fpm_db_be',m);}catch(e){} renderDashboard(); }
+function dbBE(s){return dbBeMode==='cash'?s.cashBE:s.fullBE;}
+function dbMktColor(s){return s.market>=dbBE(s)?'var(--gm)':'#b91c1c';}
 function dbMoney(n){return(n<0?'−':'')+fmtD(Math.abs(n),0);}
 function dbStage(N){
   const today=bsToday();
@@ -2053,6 +2060,7 @@ function renderDashboard(){
   $('db-sub').textContent=sp.farmName;
   $('sb-name').textContent=sp.farmName;
   setYearBadge();
+  $('db-be').innerHTML=`<span class="db-be-l">Break-even</span><span class="db-be">${[['full','Full','Every cost, including equipment depreciation'],['cash','Cash','Leaves out depreciation, adds loan principal']].map(([k,l,t])=>`<button class="${dbBeMode===k?'on':''}" aria-pressed="${dbBeMode===k}" title="${t}" onclick="setDbBe('${k}')">${l}</button>`).join('')}</span>`;
   try{ renderWxStrip(); }catch(e){ console.warn('Weather strip:',e); }
   const all=dbYears().map(y=>atYear(y,dbYearNumbers));
   const N=all.find(x=>x.y===String(S.activeYear));
@@ -2062,7 +2070,7 @@ function renderDashboard(){
     const p=Math.round(s.pctSold);
     return`<div class="db-crop"><div class="db-crop-h"><strong>${l}</strong><span><strong>${p}%</strong> sold · ${fmt(s.unsold,0)} bu open</span></div>
       <div class="pb" style="height:8px"><div class="pf ${s.pctSold>100?'r':'g'}" style="width:${Math.min(100,s.pctSold)}%"></div></div>
-      <div class="db-crop-f"><span title="Full includes equipment depreciation. Cash leaves it out and adds loan principal.">Break-even: full <strong>${s.fullBE>0?fmtD(s.fullBE,2):'—'}</strong> · cash <strong>${s.cashBE>0?fmtD(s.cashBE,2):'—'}</strong></span><span>Market <strong style="color:${dbMktColor(s)}">${s.market>0?fmtD(s.market,2):'—'}</strong></span></div></div>`; };
+      <div class="db-crop-f"><span>${dbBeMode==='cash'?'Cash break-even':'Break-even'} <strong>${dbBE(s)>0?fmtD(dbBE(s),2):'—'}</strong></span><span>Market <strong style="color:${dbMktColor(s)}">${s.market>0?fmtD(s.market,2):'—'}</strong></span></div></div>`; };
   $('db-years').className='db-years'+(all.length>1?'':' one');
   $('db-years').innerHTML=all.map(x=>{ const on=x===N, up=x.net>=0;
     return`<div class="card db-yr${on?' on':''}"${on?'':` role="button" tabindex="0" onclick="selectYear('${x.y}')" onkeydown="if(event.key==='Enter')selectYear('${x.y}')"`}>
@@ -2074,6 +2082,7 @@ function renderDashboard(){
       :`<div class="db-big-s" style="margin:12px 0">No fields set up for this crop year yet.</div>`}</div>`; }).join('');
 
   // ── By crop (open year) ──
+  const cash=dbBeMode==='cash', left=s=>s.marginPA+(cash?s.fullCPA-s.cashCPA:0);
   const row=(s,label,attrs)=>`<tr ${attrs||''}>
       <td>${label}</td>
       <td class="tr db-hide-m">${fmt(s.ac,0)}</td>
@@ -2081,9 +2090,8 @@ function renderDashboard(){
       <td class="tr db-hide-m">${Math.round(s.pctSold)}%</td>
       <td class="tr" style="font-weight:600;color:${dbMktColor(s)}">${s.market>0?fmtD(s.market,2):'—'}</td>
       <td class="tr">${s.blended>0?fmtD(s.blended,2):'—'}</td>
-      <td class="tr" style="font-weight:600">${fmtD(s.fullBE,2)}</td>
-      <td class="tr db-hide-m" style="font-weight:600">${fmtD(s.cashBE,2)}</td>
-      <td class="tr" style="font-weight:700;color:${s.marginPA>=0?'var(--gm)':'#b91c1c'}">${s.blended>0?(s.marginPA>=0?'+':'−')+fmtD(Math.abs(s.marginPA),0):'—'}</td>
+      <td class="tr" style="font-weight:600">${fmtD(dbBE(s),2)}</td>
+      <td class="tr" style="font-weight:700;color:${left(s)>=0?'var(--gm)':'#b91c1c'}">${s.blended>0?(left(s)>=0?'+':'−')+fmtD(Math.abs(left(s)),0):'—'}</td>
     </tr>`;
   let rows=N.corn?row(N.corn,'<strong>🌽 Corn</strong>'):'';
   const types=SOY_CROPS.map(c=>[c,cropSnapshot([c])]).filter(x=>x[1]);
@@ -2105,13 +2113,14 @@ function renderDashboard(){
         <th class="tr db-hide-m">Sold</th>
         <th class="tr" title="Today's price at the elevator: futures + basis + any premium">Market</th>
         <th class="tr" title="Sold bushels at your contract prices + unsold bushels at today's market. Profit is figured on this price.">Your avg price</th>
-        <th class="tr" title="Full cost per acre (inputs, rent, overhead, machinery with depreciation) ÷ expected yield">Full break-even</th>
-        <th class="tr db-hide-m" title="Same costs without equipment depreciation, plus loan principal, ÷ expected yield">Cash break-even</th>
-        <th class="tr" title="Your avg price × yield − full cost per acre">Profit/ac</th>
+        ${cash?`<th class="tr" title="Costs per acre without equipment depreciation, plus loan principal, ÷ expected yield">Cash break-even</th>
+        <th class="tr" title="Your avg price × yield − cash cost per acre">Cash left/ac</th>`
+        :`<th class="tr" title="Full cost per acre (inputs, rent, overhead, machinery with depreciation) ÷ expected yield">Break-even</th>
+        <th class="tr" title="Your avg price × yield − full cost per acre">Profit/ac</th>`}
       </tr></thead>
-      <tbody>${rows||'<tr><td colspan="9" style="text-align:center;color:var(--g400)">No fields for this crop year yet</td></tr>'}</tbody>
+      <tbody>${rows||'<tr><td colspan="8" style="text-align:center;color:var(--g400)">No fields for this crop year yet</td></tr>'}</tbody>
     </table></div>
-    ${rows?'<div class="db-note">Full break-even includes equipment depreciation. Cash leaves it out and adds the principal you pay on loans. Market is <span style="color:var(--gm);font-weight:600">green</span> above full, <span style="color:#b45309;font-weight:600">amber</span> above cash only, and <span style="color:#b91c1c;font-weight:600">red</span> below both.</div>':''}`;
+    ${rows&&cash?'<div class="db-note">Cash view: leaves out equipment depreciation and adds the principal you pay on loans. Projected profit at the top still uses full cost.</div>':''}`;
 
   renderAttention();
   const sens=dbSensitivity(); $('db-moves').innerHTML=sens; $('db-moves').style.display=sens?'':'none';
