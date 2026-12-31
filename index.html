@@ -336,6 +336,9 @@ body.cpdrag,body.cpdrag *{cursor:grabbing!important;user-select:none!important;-
 .mk-bar{display:inline-block;width:90px;height:8px;background:#d6e0da;border-radius:4px;overflow:hidden;vertical-align:middle}
 .mk-bar i{display:block;height:100%}
 .page.bandpg .zt tbody tr.grp.gap td{background:#fff!important;border:0!important;height:18px;padding:0!important}
+/* Loans, Machinery, Overhead */
+:is(#page-loans,#page-equipment,#page-overhead) .zt tfoot tr.tot td{background:#d3e4da!important}
+@media(max-width:640px){#page-equipment .in-sub button{padding:6px 2px}:is(#page-loans,#page-equipment,#page-overhead) .ch{flex-wrap:wrap}}
 /* Registry heads-up notes */
 #page-inputs .hub{border:1px solid #d9c48a;border-radius:10px;background:#fffaeb;margin-bottom:8px;overflow:hidden}
 #page-inputs .hub-h{display:flex;gap:12px;align-items:center;padding:5px 12px;font-size:12.5px;color:#5c4510;cursor:pointer}
@@ -933,29 +936,29 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 </div>
 
 <!-- MACHINERY -->
-<div id="page-equipment" class="page">
+<div id="page-equipment" class="page bandpg">
   <div id="equip-main"></div>
 </div>
 
 <!-- OVERHEAD -->
-<div id="page-overhead" class="page">
+<div id="page-overhead" class="page bandpg">
   <div class="topbar"><div><h1>Overhead Expenses</h1><div class="sub">Farm-level expenses not tied to a specific crop</div></div>
     <div class="tbr"><button class="btn btn-p btn-s" onclick="openAddOverheadModal()">+ Add Expense</button></div>
   </div>
   <div class="content">
     <div class="mg" id="oh-metrics"></div>
-    <div class="card"><div id="oh-table"></div></div>
+    <div class="card" id="oh-table"></div>
   </div>
 </div>
 
 <!-- LOANS -->
-<div id="page-loans" class="page">
+<div id="page-loans" class="page bandpg">
   <div class="topbar"><div><h1>Loans & Debt</h1><div class="sub">Track balances, payments, and debt service</div></div>
     <div class="tbr"><button class="btn btn-p btn-s" onclick="openAddLoanModal()">+ Add Loan</button></div>
   </div>
   <div class="content">
-    <div class="mg" id="loan-metrics"></div>
-    <div class="card"><div id="loan-table"></div></div>
+    <div class="mg" id="loan-metrics" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))"></div>
+    <div class="card" id="loan-table"></div>
   </div>
 </div>
 
@@ -3906,10 +3909,11 @@ function renderEquipment(){
   const tabs=[['summary','Summary'],['passes','Passes'],['fleet','Fleet'],['values','Values'],['setup','Setup']];
   el.innerHTML=`<div class="topbar"><div><h1>🚜 Machinery Cost Center</h1><div class="sub">${S.activeYear} crop · every machinery dollar, charged to the crops that use it</div></div>
     <div class="tbr">${machTab==='fleet'?'<button class="btn btn-p btn-s" onclick="machAddMachine()">+ Add Machine</button>':''}${machTab==='passes'?'<button class="btn btn-p btn-s" onclick="machOpenPass()">+ Add Pass</button>':''}${machTab==='values'?'<button class="btn btn-p btn-s" onclick="machOpenBuy()">+ Purchase / Trade</button>':''}</div></div>
-    <div class="content"><div class="tabs">${tabs.map(([k,l])=>`<div class="tab ${machTab===k?'active':''}" onclick="machTab='${k}';renderEquipment()">${l}</div>`).join('')}</div>
-    <div id="mach-body"></div></div>`;
+    <div class="in-nav"><div class="in-main">${tabs.map(([k,l])=>`<button class="${machTab===k?'on':''}" aria-pressed="${machTab===k}" onclick="machTab='${k}';renderEquipment()">${l}</button>`).join('')}</div></div>
+    <div class="content"><div id="mach-body"></div></div>`;
   const b=document.getElementById('mach-body');
   b.innerHTML=machTab==='summary'?machRenderSummary(R):machTab==='passes'?machRenderPasses(R):machTab==='fleet'?machRenderFleet(R):machTab==='values'?machRenderValues(R):machRenderSetup(R);
+  inBand(b);
 }
 function machWarnings(R){
   const w=[];
@@ -3922,7 +3926,7 @@ function machWarnings(R){
 function machRenderSummary(R){
   const labels={corn:'🌽 Corn','soy-commercial':'🌱 SB Commercial','soy-nongmo':'🟢 SB Non-GMO','soy-renwick':'🔵 SB Renwick'};
   const rows=MACH_ALL_CROPS.filter(c=>R.cropAcres[c]>0).map(c=>{const x=R.crop[c],a=R.cropAcres[c];const pa=v=>fmtD(v/a,2);
-    return`<tr><td style="font-weight:600">${labels[c]}</td><td class="tr">${fmt(a,1)}</td><td class="tr">${pa(x.own)}</td><td class="tr">${pa(x.fuel)}</td><td class="tr">${pa(x.repair)}</td><td class="tr">${pa(x.truck)}</td><td class="tr">${pa(x.yard+x.idle)}</td><td class="tr" style="font-weight:700;background:#fef9e7">${fmtD(x.perAcre,2)}</td><td class="tr">${fmtD(x.total,0)}</td></tr>`;}).join('');
+    return`<tr><td style="font-weight:600">${labels[c]}</td><td class="tr">${fmt(a,1)}</td><td class="tr">${pa(x.own)}</td><td class="tr">${pa(x.fuel)}</td><td class="tr">${pa(x.repair)}</td><td class="tr">${pa(x.truck)}</td><td class="tr">${pa(x.yard+x.idle)}</td><td class="tr" style="font-weight:700">${fmtD(x.perAcre,2)}</td><td class="tr">${fmtD(x.total,0)}</td></tr>`;}).join('');
   const recon=[
     ...R.lines.map(x=>[`${gEsc(x.o.name)} <span style="color:var(--g400);font-size:11px">(overhead → ${x.role})</span>`,+x.o.amount||0]),
     ...(R.binRent>0?[['Less bin-space rent (stays in overhead)',-R.binRent]]:[]),
@@ -3942,14 +3946,14 @@ function machRenderSummary(R){
     <table><thead><tr><th></th><th class="tr">Farm total</th><th class="tr">Per acre</th></tr></thead><tbody>
       ${r('Cash spent',L.cash,'Rent'+(R.binRent>0?' (after bin space)':'')+', repairs, fuel, truck expenses')}
       ${r('+ Depreciation',L.depr,'Owned machines — Values tab')}
-      ${r('<strong>= Full machinery cost</strong>',L.full,'What Cash B/E and Full B/E use (Full B/E includes depreciation)','font-weight:700;background:#fef9e7')}
+      ${r('<strong>= Full machinery cost</strong>',L.full,'What Cash B/E and Full B/E use (Full B/E includes depreciation)','font-weight:700')}
       ${r('+ Cost of money',L.com,((+R.M.settings.costOfMoney||0)*100).toFixed(1)+'% on the equity in owned machines')}
       ${r('+ Replacement inflation',L.inf,((+R.M.settings.replInflation||0)*100).toFixed(1)+'% on owned machine value')}
       ${R.M.settings.rentedFromFamily?r('+ Rent shortfall',L.short,'What the rented equipment costs its family owners beyond the rent'):''}
     </tbody><tfoot><tr class="tot"><td>= True machinery cost</td><td class="tr">${fmtD(L.tru,0)}</td><td class="tr">${fmtD(L.pa(L.tru),2)}</td></tr></tfoot></table>
     <div class="cs" style="margin-top:6px">Details and rates on the <span class="ie" onclick="machTab='values';renderEquipment()">Values tab</span>.</div></div>`;})()}
   <div class="card"><div class="ch"><div><div class="ct">Machinery cost by crop — per acre</div><div class="cs">This replaces the flat machinery share that used to sit in overhead · flows into full cost on every page</div></div></div>
-    <div class="table-scroll"><table><thead><tr><th>Crop</th><th class="tr">Acres</th><th class="tr">Own/Lease</th><th class="tr">Fuel</th><th class="tr">Repairs</th><th class="tr">Trucks</th><th class="tr">Yard/Idle</th><th class="tr" style="background:#fef9e7">Total/Ac</th><th class="tr">Total $</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    <div class="table-scroll"><table><thead><tr><th>Crop</th><th class="tr">Acres</th><th class="tr">Own/Lease</th><th class="tr">Fuel</th><th class="tr">Repairs</th><th class="tr">Trucks</th><th class="tr">Yard/Idle</th><th class="tr">Total/Ac</th><th class="tr">Total $</th></tr></thead><tbody>${rows}</tbody></table></div></div>
   <div class="card"><div class="ch"><div><div class="ct">Where the dollars come from</div><div class="cs">Reconciles to the total above — nothing is counted twice</div></div></div>
     <table><tbody>${recon.map(r=>`<tr><td>${r[0]}</td><td class="tr">${fmtD(r[1],0)}</td></tr>`).join('')}</tbody>
     <tfoot><tr class="tot"><td>Total machinery pool</td><td class="tr">${fmtD(reconTot,0)}</td></tr></tfoot></table></div>`;
@@ -3967,13 +3971,13 @@ function machRenderPasses(R){
       <td class="tr">${ps.hours?fmt(ps.hours,0):'—'}</td>
       <td class="tr">${p.basis==='bushels'?'—':`<span class="ie" onclick="machEditPass(${p.id},'gph',this)">${+p.gph||0}</span>`}</td>
       <td class="tr">${fmtD(ps.own,0)}</td><td class="tr">${fmtD(ps.fuel,0)}</td><td class="tr">${fmtD(ps.repair,0)}</td><td class="tr">${ps.truck?fmtD(ps.truck,0):'—'}</td>
-      <td class="tr" style="font-weight:700;background:#fef9e7">${fmtD(ps.total,0)}</td>
+      <td class="tr" style="font-weight:700">${fmtD(ps.total,0)}</td>
       <td class="tr" style="font-weight:700">${p.basis==='bushels'?fmtD(ps.units>0?ps.total/ps.units:0,3)+'/bu':fmtD(ps.perAcre,2)}</td>
       <td class="tr">${p.basis==='bushels'?'—':`<span class="ie" onclick="machEditPass(${p.id},'customRate',this)">${cr>0?fmtD(cr,2):'<span style="color:var(--g400)">add</span>'}</span>`}</td>
       <td class="tr" style="font-weight:600;color:${diff==null?'var(--g400)':diff>0?'#dc2626':'var(--gm)'}">${diff==null?'—':(diff>0?'+':'')+fmtD(diff,2)}</td>
       <td class="tc"><button class="btn btn-r btn-s" onclick="machDeletePass(${p.id})">✕</button></td></tr>`;}).join('');
   return`${machWarnings(R)}<div class="card"><div class="ch"><div><div class="ct">Field passes</div><div class="cs">Acres come from your field plans and crop assignments · click a pass name to change its machines · <span style="color:#dc2626">red</span> = owning costs more than hiring it done</div></div></div>
-    <div class="table-scroll"><table><thead><tr><th>Pass</th><th>Machines</th><th class="tr">Acres</th><th class="tr">Ac/hr</th><th class="tr">Hours</th><th class="tr">Gal/hr</th><th class="tr">Own/Lease</th><th class="tr">Fuel</th><th class="tr">Repairs</th><th class="tr">Trucks</th><th class="tr" style="background:#fef9e7">Total</th><th class="tr">$/Ac</th><th class="tr">Custom rate</th><th class="tr">vs Custom</th><th></th></tr></thead>
+    <div class="table-scroll"><table><thead><tr><th>Pass</th><th>Machines</th><th class="tr">Acres</th><th class="tr">Ac/hr</th><th class="tr">Hours</th><th class="tr">Gal/hr</th><th class="tr">Own/Lease</th><th class="tr">Fuel</th><th class="tr">Repairs</th><th class="tr">Trucks</th><th class="tr">Total</th><th class="tr">$/Ac</th><th class="tr">Custom rate</th><th class="tr">vs Custom</th><th></th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <div class="cs" style="margin-top:6px">Fuel is spread by gallons (hours × gal/hr) and repairs by hours × machine value, so both add back up to your actual totals. Hauling is charged by bushels.</div></div>`;
 }
@@ -4038,7 +4042,7 @@ function machRenderValues(R){
       <td class="tr">${cell(sold?(+m.soldFor||0):null,m.id,'sold','<span style="color:var(--g400);font-weight:400">—</span>')}</td>
       <td class="tr">${sold?'<span style="color:var(--g400)">sold</span>':cell(e,m.id,'end','enter')}</td>
       <td class="tr" style="font-weight:600;color:${chg==null?'var(--g400)':chg>=0?'var(--gm)':'#dc2626'}">${chg==null?'—':(chg>=0?'+':'−')+fmtD(Math.abs(chg),0)}</td>
-      <td class="tr" style="font-weight:700;background:#fef9e7">${fmtD(x.depr,0)}</td>
+      <td class="tr" style="font-weight:700">${fmtD(x.depr,0)}</td>
       <td class="tr" style="border-left:2px solid var(--g200)"><span class="ie" onclick="machEditBuy(${m.id})">${+m.cost>0&&m.boughtYear?fmtD(m.cost,0)+' <span style="color:var(--g400);font-size:11px">'+m.boughtYear+'</span>':'<span style="color:var(--g400)">add</span>'}</span></td>
       <td class="tr" style="font-weight:600">${av?fmtD(av.avg,0)+'<div style="font-size:10px;color:var(--g400);font-weight:400">'+fmtD(av.lost,0)+' over '+av.seasons+' season'+(av.seasons>1?'s':'')+'</div>':'—'}</td>
       <td style="font-size:11px">${x.src==='market'?'<span style="color:var(--gm)">✓ market values</span>':`<span class="ie" style="color:#d97706" onclick="machEditM(${m.id},'deprRate',this)">est. ${(rate*100).toFixed(0)}% of value</span>`}</td></tr>`;}).join('');
@@ -4055,20 +4059,20 @@ function machRenderValues(R){
     :(R.deprTotal<own.reduce((a,m)=>a+Math.max(0,R.mach[m.id].deprRaw),0)-0.5?`<div class="cs" style="margin-bottom:8px">Machines that gained value offset the ones that lost value, so the crops are charged the fleet's net drop.</div>`:'');
   return`${machWarnings(R)}${floorNote}
   <div class="card"><div class="ch"><div><div class="ct">Owned machine values — ${yr}</div><div class="cs">Depreciation = value Dec 31 ${prev} + bought − sold/traded − value now · update "value now" anytime; what's there on Dec 31 becomes next year's starting value · click any number to change it</div></div></div>
-    <div class="table-scroll"><table><thead><tr><th>Machine</th><th class="tr">Dec 31, ${prev}</th><th class="tr">Bought ${yr}</th><th class="tr">Sold / traded ${yr}</th><th class="tr">Value now${yr<new Date().getFullYear()?' (Dec 31)':''}</th><th class="tr">Change</th><th class="tr" style="background:#fef9e7">Charged to crops</th><th class="tr" style="border-left:2px solid var(--g200)">Purchased</th><th class="tr" title="(purchase price − value now) ÷ seasons owned, counting ${yr}">Avg / yr since purchase</th><th>Basis</th></tr></thead>
+    <div class="table-scroll"><table><thead><tr><th>Machine</th><th class="tr">Dec 31, ${prev}</th><th class="tr">Bought ${yr}</th><th class="tr">Sold / traded ${yr}</th><th class="tr">Value now${yr<new Date().getFullYear()?' (Dec 31)':''}</th><th class="tr">Change</th><th class="tr">Charged to crops</th><th class="tr" style="border-left:2px solid var(--g200)">Purchased</th><th class="tr" title="(purchase price − value now) ÷ seasons owned, counting ${yr}">Avg / yr since purchase</th><th>Basis</th></tr></thead>
     <tbody>${rows||'<tr><td colspan="10" style="color:var(--g400);text-align:center;padding:12px">No owned machines this year</td></tr>'}</tbody>
-    <tfoot><tr class="tot"><td>Owned fleet</td><td class="tr">${fmtD(tB,0)}</td><td class="tr">${tBuy?fmtD(tBuy,0):'—'}</td><td class="tr">${tSold?fmtD(tSold,0):'—'}</td><td class="tr">${fmtD(tE,0)}</td><td class="tr">${own.some(m=>R.mach[m.id].src==='market')?(tChg>=0?'+':'−')+fmtD(Math.abs(tChg),0):'—'}</td><td class="tr" style="background:#fef9e7">${fmtD(R.deprTotal,0)}</td><td class="tr" style="border-left:2px solid var(--g200)">${tCost?fmtD(tCost,0):'—'}</td><td class="tr">${tAvg?fmtD(tAvg,0):'—'}</td><td></td></tr></tfoot></table></div>
+    <tfoot><tr class="tot"><td>Owned fleet</td><td class="tr">${fmtD(tB,0)}</td><td class="tr">${tBuy?fmtD(tBuy,0):'—'}</td><td class="tr">${tSold?fmtD(tSold,0):'—'}</td><td class="tr">${fmtD(tE,0)}</td><td class="tr">${own.some(m=>R.mach[m.id].src==='market')?(tChg>=0?'+':'−')+fmtD(Math.abs(tChg),0):'—'}</td><td class="tr">${fmtD(R.deprTotal,0)}</td><td class="tr" style="border-left:2px solid var(--g200)">${tCost?fmtD(tCost,0):'—'}</td><td class="tr">${tAvg?fmtD(tAvg,0):'—'}</td><td></td></tr></tfoot></table></div>
     ${tAvg?`<div class="alert alert-info" style="margin-top:8px">This year the machines you've entered purchase info for lost <strong>${fmtD(own.filter(m=>machAvgDepr(m,yr)).reduce((a,m)=>a+Math.max(0,R.mach[m.id].deprRaw),0),0)}</strong>; since purchase they've averaged <strong>${fmtD(tAvg,0)}/yr</strong> (${fmtD(tLost,0)} total). The one-year number is what this crop is charged; the average is the ownership-life cost to weigh when deciding when to trade and what to buy. Every extra season you run a machine pulls its average down.</div>`:''}
     <div class="cs" style="margin-top:6px">Trading? Use <strong>+ Purchase / Trade</strong>: the new machine goes in at the price before trade, the old one leaves at its trade allowance. Where to find values: your year-end balance sheet for the bank, a dealer appraisal, or comparable auction sales.</div></div>
 
   <div class="card"><div class="ch"><div><div class="ct">Fleet scorecard — True cost of the whole fleet</div><div class="cs">Not a price target. Market against Full B/E; use this for trade/lease/custom-hire decisions and the year-end net worth check.</div></div></div>
     <table><tbody>
-      <tr><td colspan="3" style="font-weight:700;background:var(--g100,#f3f4f6)">Owned by the corporation — ${fmtD(fleetVal,0)}</td></tr>
+      <tr class="grp"><td colspan="3">Owned by the corporation — ${fmtD(fleetVal,0)}</td></tr>
       ${row('Depreciation <span style="color:var(--g400);font-size:11px">(in Full cost)</span>',R.deprTotal)}
       ${row(`Cost of money — ${(com*100).toFixed(2)}% on ${fmtD(R.comBase,0)}${R.equipDebt>0?` <span style="color:var(--g400);font-size:11px">(value less ${fmtD(R.equipDebt,0)} equipment loan — its interest is already in overhead)</span>`:''}`,R.comBase*com)}
       ${row(`Replacement inflation — ${(inf*100).toFixed(2)}% of value`,fleetVal*inf)}
       ${row('<strong>True cost of owned machines</strong>',ownTrue,'font-weight:700')}
-      <tr><td colspan="3" style="font-weight:700;background:var(--g100,#f3f4f6)">Rented ${fam?'from family':''} — ${fmtD(lVal,0)} <label style="font-weight:400;font-size:11px;margin-left:10px;cursor:pointer"><input type="checkbox" ${fam?'checked':''} onchange="machSetFam(this.checked)"> related party (count the rent shortfall)</label></td></tr>
+      <tr class="grp"><td colspan="3">Rented ${fam?'from family':''} — ${fmtD(lVal,0)} <label style="font-weight:400;font-size:11px;margin-left:10px;cursor:pointer"><input type="checkbox" ${fam?'checked':''} onchange="machSetFam(this.checked)"> related party (count the rent shortfall)</label></td></tr>
       ${row('Equipment rent paid <span style="color:var(--g400);font-size:11px">(in Full cost'+(R.binRent>0?', after bin space':'')+')</span>',R.leaseTotal)}
       ${fam?row(`What owning it costs the owner — ${(dr*100).toFixed(0)}% depreciation + ${(com*100).toFixed(1)}% money + ${(inf*100).toFixed(1)}% inflation`,lImplied)+row(`<strong style="color:${lShort>0?'#b45309':'var(--gm)'}">Rent ${lShort>0?'shortfall':'surplus'}</strong>`,lShort,'font-weight:700'):''}
     </tbody><tfoot><tr class="tot"><td>True cost above Full cost (what the True B/E adds)</td><td class="tr">${fmtD(extra,0)}</td><td class="tr">${pa(extra)}/ac</td></tr></tfoot></table>
@@ -4278,7 +4282,7 @@ function renderOverhead(){
     const items=S.overhead.filter(e=>e.category===cat);
     if(!items.length)return;
     const cTot=catTots[cat]||0;
-    rows+=`<tr style="background:var(--g50)"><td colspan="5" style="font-weight:600;font-size:11px;color:var(--g400);padding:7px 9px">${cat} — ${fmtD(cTot,0)}${(cat==='Machinery & Equipment'||cat==='Fuel & Oil')?' <span class="b bb" style="margin-left:6px">→ charged through 🚜 Machinery</span>':''}</td></tr>`;
+    rows+=`<tr class="grp"><td colspan="6">${cat} — <span data-ohcat="${gEsc(cat)}">${fmtD(cTot,0)}</span>${(cat==='Machinery & Equipment'||cat==='Fuel & Oil')?' <span class="b bb" style="margin-left:6px">→ charged through 🚜 Machinery</span>':''}</td></tr>`;
     items.forEach(e=>{
       rows+=`<tr>
         <td style="padding-left:12px">
@@ -4293,9 +4297,10 @@ function renderOverhead(){
   });
   document.getElementById('oh-table').innerHTML=`
     <div class="ch"><div class="ct">Overhead Expenses</div><div class="cs">Edit any field directly · change category with dropdown · Tab or Enter to confirm</div></div>
-    <table><thead><tr><th>Category</th><th>Name</th><th>Vendor</th><th>Date</th><th class="tr">Amount</th><th></th></tr></thead>
+    <div class="table-scroll"><table><thead><tr><th>Category</th><th>Name</th><th>Vendor</th><th>Date</th><th class="tr">Amount</th><th></th></tr></thead>
     <tbody>${rows||'<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--g400)">No overhead expenses yet. Click "+ Add Expense".</td></tr>'}</tbody>
-    <tfoot><tr class="tot"><td colspan="4">Total Overhead</td><td class="tr">${fmtD(tot,0)}</td><td></td></tr></tfoot></table>`;
+    <tfoot><tr class="tot"><td colspan="4">Total Overhead</td><td class="tr" id="oh-tot">${fmtD(tot,0)}</td><td></td></tr></tfoot></table></div>`;
+  inBand(document.getElementById('oh-table'));
 }
 function getLargestOHCat(){
   const catTots={};S.overhead.forEach(e=>{catTots[e.category]=(catTots[e.category]||0)+(+e.amount);});
@@ -4314,6 +4319,8 @@ function editOHDirect(id,f,val){
     <div class="mc"><div class="ml">Charged to Crops / Acre</div><div class="mv">${fmtD(getOverheadPerAcre(),2)}</div><div class="ms">machinery lines go to 🚜 Machinery</div></div>
     <div class="mc blue"><div class="ml">Expense Items</div><div class="mv">${S.overhead.length}</div></div>
     <div class="mc"><div class="ml">Largest Category</div><div class="mv" style="font-size:13px">${getLargestOHCat()}</div></div>`;
+  document.querySelectorAll('[data-ohcat]').forEach(t=>t.textContent=fmtD(S.overhead.filter(x=>x.category===t.dataset.ohcat).reduce((a,x)=>a+(+x.amount),0),0));
+  const tt=document.getElementById('oh-tot'); if(tt)tt.textContent=fmtD(tot,0);
 }
 function editOHF(id,f,val){
   const e=S.overhead.find(x=>x.id===id);if(!e)return;
@@ -4345,7 +4352,7 @@ function renderLoans(){
   const totPmt=S.loans.reduce((a,l)=>a+(+l.payment),0);
   const posBal=S.loans.reduce((a,l)=>a+Math.max(0,+l.balance||0),0);
   const avgRate=posBal>0?S.loans.reduce((a,l)=>a+Math.max(0,+l.balance||0)*(+l.rate||0),0)/posBal:0;
-  const lim=S.loans.filter(l=>+l.limit>0),avail=lim.reduce((a,l)=>a+Math.max(0,(+l.limit)-(+l.balance||0)),0);
+  const lim=S.loans.filter(l=>+l.limit>0),avail=lim.reduce((a,l)=>a+Math.max(0,(+l.limit)-Math.max(0,+l.balance||0)),0);
   document.getElementById('loan-metrics').innerHTML=`
     <div class="mc red"><div class="ml">Total Debt</div><div class="mv">${fmtD(totBal,0)}</div><div class="ms">${S.loans.length} loans</div></div>
     <div class="mc amber"><div class="ml">Annual Payments</div><div class="mv">${fmtD(totPmt,0)}</div><div class="ms">total debt service</div></div>
@@ -4373,6 +4380,7 @@ function renderLoans(){
     <div class="table-scroll"><table><thead><tr><th>Lender</th><th>Type</th><th class="tr">Balance</th><th class="tr" title="Credit limit — for lines of credit only">Line limit</th><th class="tr">Rate</th><th class="tr">Payment</th><th>Frequency</th><th>Maturity</th><th title="Month the payment is due — used for accrued interest">Pmt month</th><th title="Where it sits on the balance sheet">Class</th><th title="PCMARS account code — monthly uploads move this loan's balance">PCMARS</th><th>Notes</th><th></th></tr></thead>
     <tbody>${rows||'<tr><td colspan="13" style="text-align:center;padding:20px;color:var(--g400)">No loans. Click "+ Add Loan".</td></tr>'}</tbody>
     <tfoot><tr class="tot"><td colspan="2">Totals</td><td class="tr">${fmtD(totBal,0)}</td><td></td><td></td><td class="tr">${fmtD(totPmt,0)}/yr</td><td colspan="7"></td></tr></tfoot></table></div>`;
+  inBand(document.getElementById('loan-table'));
 }
 function editL(id,f,cv,triggerEl){iePop(triggerEl||event.target,`Edit ${f}`,cv,(nv)=>{const l=S.loans.find(x=>x.id===id);l[f]=['balance','rate','payment','limit'].includes(f)?parseFloat(nv)||0:nv;save();renderLoans();renderDashboard();},['balance','rate','payment','limit'].includes(f)?'number':'text');}
 function editLF(id,f,val){const l=S.loans.find(x=>x.id===id);l[f]=val;save();renderLoans();renderDashboard();}
