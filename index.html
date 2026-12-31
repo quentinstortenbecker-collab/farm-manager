@@ -304,6 +304,10 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 /* ── DASHBOARD ── */
 .db-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
 .db-grid{align-items:start}.db-grid>.card{margin-bottom:0}
+/* Big monitors: keep the page a readable width, with the two small tables beside the details instead of below */
+@media(min-width:1440px){#page-dashboard .content,#page-dashboard .topbar{padding-left:max(24px,calc((100% - 1360px)/2));padding-right:max(24px,calc((100% - 1360px)/2))}}
+.db-left{min-width:0}
+@media(min-width:1440px){.db-body{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}.db-body>.db-grid{grid-template-columns:minmax(0,1fr)}}
 .db-years{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
 .db-years.one{grid-template-columns:minmax(0,1fr)}
 .db-yr{margin-bottom:0;border-width:2px}
@@ -764,11 +768,15 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
   <div class="content">
     <div id="db-weather"></div>
     <div id="db-years"></div>
-    <div class="card" id="db-crop-split"></div>
-    <div id="db-attention"></div>
+    <div class="db-body">
+    <div class="db-left">
+      <div class="card" id="db-crop-split"></div>
+      <div id="db-attention"></div>
+    </div>
     <div class="db-grid">
       <div class="card" id="db-moves"></div>
       <div class="card" id="db-ins"></div>
+    </div>
     </div>
   </div>
 </div>
