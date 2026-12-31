@@ -309,9 +309,11 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 .db-left{min-width:0}
 @media(max-width:640px){#db-ins td,#db-ins th{padding-left:5px;padding-right:5px}}
 @media(min-width:1440px){.db-body{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:14px;align-items:start}.db-body>.db-grid{grid-template-columns:minmax(0,1fr)}}
-.db-be{display:inline-flex;border:1px solid var(--g200);border-radius:6px;overflow:hidden;margin-left:8px;vertical-align:middle}
+.db-be{display:inline-flex;border:1px solid var(--g200);border-radius:6px;overflow:hidden;margin-bottom:4px}
+@media(min-width:641px){.db-ent-table th:last-child{width:125px}}
+.db-ent-table .db-be-c{text-align:center}.db-ent-table th{vertical-align:bottom}
 .db-be button{border:0;background:#fff;color:var(--g700);font:600 11px var(--font);padding:3px 9px;cursor:pointer;text-transform:none;letter-spacing:0}.db-be button.on{background:var(--gm);color:#fff}
-@media(max-width:640px){.db-be{margin:4px 0 0}.db-be button{padding:5px 8px}}
+@media(max-width:640px){.db-be button{padding:5px 8px}}
 .db-years{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
 .db-years.one{grid-template-columns:minmax(0,1fr)}
 .db-yr{margin-bottom:0;border-width:2px}
@@ -2090,7 +2092,7 @@ function renderDashboard(){
       <td class="tr db-hide-m">${Math.round(s.pctSold)}%</td>
       <td class="tr" style="font-weight:600;color:${dbMktColor(s)}">${s.market>0?fmtD(s.market,2):'—'}</td>
       <td class="tr">${s.blended>0?fmtD(s.blended,2):'—'}</td>
-      <td class="tr" style="font-weight:600">${fmtD(dbBE(s),2)}</td>
+      <td class="db-be-c" style="font-weight:600">${fmtD(dbBE(s),2)}</td>
       <td class="tr" style="font-weight:700;color:${left(s)>=0?'var(--gm)':'#b91c1c'}">${s.blended>0?(left(s)>=0?'+':'−')+fmtD(Math.abs(left(s)),0):'—'}</td>
     </tr>`;
   let rows=N.corn?row(N.corn,'<strong>🌽 Corn</strong>'):'';
@@ -2113,9 +2115,9 @@ function renderDashboard(){
         <th class="tr db-hide-m">Sold</th>
         <th class="tr" title="Today's price at the elevator: futures + basis + any premium">Market</th>
         <th class="tr" title="Sold bushels at your contract prices + unsold bushels at today's market. Profit is figured on this price.">Your avg price</th>
-        ${cash?`<th class="tr" title="Costs per acre without equipment depreciation, plus loan principal, ÷ expected yield">Break-even${sw}</th>
+        ${cash?`<th class="db-be-c" title="Costs per acre without equipment depreciation, plus loan principal, ÷ expected yield">${sw}<div>Break-even</div></th>
         <th class="tr" title="Your avg price × yield − cash cost per acre">Cash left/ac</th>`
-        :`<th class="tr" title="Full cost per acre (inputs, rent, overhead, machinery with depreciation) ÷ expected yield">Break-even${sw}</th>
+        :`<th class="db-be-c" title="Full cost per acre (inputs, rent, overhead, machinery with depreciation) ÷ expected yield">${sw}<div>Break-even</div></th>
         <th class="tr" title="Your avg price × yield − full cost per acre">Profit/ac</th>`}
       </tr></thead>
       <tbody>${rows||'<tr><td colspan="8" style="text-align:center;color:var(--g400)">No fields for this crop year yet</td></tr>'}</tbody>
