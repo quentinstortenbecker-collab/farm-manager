@@ -218,11 +218,40 @@ body.cpdrag,body.cpdrag *{cursor:grabbing!important;user-select:none!important;-
 @media(min-width:641px){
   #page-inputs.cpt .table-scroll{max-height:calc(100vh - 62px);overflow:auto}
   #page-inputs.cpt .table-scroll thead th{position:sticky;top:0;z-index:3}
-  #page-inputs.cpt[data-tab=registry] .table-scroll{max-height:max(320px,calc(100vh - 186px))}
+  #page-inputs.cpt[data-tab=registry] .table-scroll{max-height:max(320px,calc(100vh - 220px))}
   #page-inputs.cpt .rt tbody tr{background:#fff}
   #page-inputs.cpt .rt tbody td:nth-child(2){position:sticky;left:0;z-index:2;background:inherit}
   #page-inputs.cpt .rt thead th:nth-child(2){left:0;z-index:4}
 }
+/* Four main tabs, with the views inside the open one beside them */
+.in-nav{display:flex;align-items:center;gap:0 22px;flex-wrap:wrap;padding:0 24px;background:#fff;border-bottom:1px solid var(--g200)}
+.in-nav button{font:inherit;cursor:pointer;border:none;background:none;white-space:nowrap}
+.in-main{display:flex;gap:2px}
+.in-main button{padding:9px 14px;font-size:14px;color:var(--g700);border-bottom:3px solid transparent}
+.in-main button:hover{color:var(--gm)}
+.in-main button.on{color:var(--gd);font-weight:700;border-bottom-color:var(--gm)}
+.in-sub{display:flex;gap:2px;padding:2px;margin:4px 0;background:var(--g100);border-radius:8px}
+.in-sub button{padding:3px 12px;font-size:12px;color:var(--g700);border-radius:6px}
+.in-sub button.on{background:#fff;color:var(--gd);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+.in-nav button:focus-visible{outline:2px solid var(--gl);outline-offset:-2px}
+#page-inputs.cpt .in-nav{padding:0 14px}
+#page-inputs.cpt .in-main button{padding:5px 12px;font-size:13px}
+@media(max-width:640px){
+  .in-nav,#page-inputs.cpt .in-nav{padding:0 10px}
+  .in-main,.in-sub{width:100%}
+  .in-main button,#page-inputs.cpt .in-main button{flex:1;padding:10px 4px;font-size:13px}
+  .in-sub{margin:7px 0}
+  .in-sub button{flex:1;padding:6px 4px}
+}
+@media print{.in-nav{display:none}}
+.mnu{position:relative}
+.mnu summary{list-style:none}
+.mnu summary::-webkit-details-marker{display:none}
+.mnu>div{position:absolute;right:0;top:calc(100% + 4px);z-index:20;background:#fff;border:1px solid var(--g200);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.15);padding:4px;width:270px}
+.mnu>div button{display:block;width:100%;text-align:left;font:inherit;font-size:12.5px;border:none;background:none;padding:7px 10px;border-radius:6px;cursor:pointer;color:var(--g900)}
+.mnu>div button:hover{background:var(--g100)}
+.mnu>div span{display:block;font-size:11px;color:var(--g400)}
+@media(max-width:640px){#page-inputs .ch{flex-wrap:wrap;position:relative}#page-inputs .ch>div{flex-wrap:wrap}.mnu{position:static}.mnu>div{top:auto;left:0;right:0;width:auto;margin-top:4px}}
 /* Registry & Compare: tinted page, every other line shaded, no gridlines, plain text until you point at it */
 #page-inputs[data-tab=registry],#page-inputs[data-tab=compare]{background:#e6ece8}
 #page-inputs[data-tab] .zt{font-size:12.5px;line-height:1.3}
@@ -934,7 +963,8 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 
 <!-- CROP TRACKER -->
 <div id="page-inputs" class="page">
-<div class="topbar"><div><h1>Inputs &amp; Inventory</h1><div class="sub" id="inputs-sub">Product registry, plan builder &amp; purchase summary</div></div><div class="tbr" id="inputs-tbr"></div></div>
+<div class="topbar"><div><h1>Inputs &amp; Inventory</h1><div class="sub" id="inputs-sub">What you use, what it costs, what to buy and what's on hand</div></div><div class="tbr" id="inputs-tbr"></div></div>
+<div class="in-nav" id="inputs-nav"></div>
 <div class="page-content" id="inputs-content"></div>
 </div>
 
@@ -6251,6 +6281,18 @@ function ctDeleteWeatherRow(date){
    INPUTS & INVENTORY MODULE
    ═══════════════════════════════════════════════════ */
 
+// The four tabs and the views inside each. A tab reopens on the view you last had open in it.
+const IN_TABS=[
+  ['Products',[['registry','Registry'],['compare','Compare products']]],
+  ['Programs',[['programs','Programs'],['scenarios','Compare scenarios']]],
+  ['Buying',[['buy','Buy list'],['purchases','Purchases'],['summary','Planned costs']]],
+  ['Inventory',[['inventory','Inventory']]]];
+function inGo(name){
+  const g=IN_TABS.find(x=>x[0]===name), on=g[1].some(v=>v[0]===window._inputsTab);
+  if(on&&window._inputsTab==='programs')window._cpCur='';        // Programs again = back to the list of programs
+  if(!on)window._inputsTab=(window._inLast||{})[name]||g[1][0][0];
+  renderInputsPage();
+}
 function renderInputsPage(){
   const tbr=document.getElementById('inputs-tbr');
   const cont=document.getElementById('inputs-content');
@@ -6261,9 +6303,11 @@ function renderInputsPage(){
   // tables scroll on their own when compact: an edit redraws the page, so put them back where they were
   const pos=page.dataset.view===view?[...cont.querySelectorAll('.table-scroll')].map(t=>[t.scrollTop,t.scrollLeft]):[];
   page.dataset.view=view;
-  const tabs=[['registry','Registry'],['compare','Compare products'],['programs','Programs'],['scenarios','Compare scenarios'],['buy','Buy list'],['purchases','Purchases'],['summary','Purchase Summary'],['inventory','Inventory']];
-  tbr.innerHTML=tabs.map(([k,l])=>`<button class="btn ${cur===k?'btn-p':'btn-o'}" onclick="window._inputsTab='${k}';renderInputsPage()">${l}</button>`).join('')
-    +`<button class="btn btn-o" title="${cpt?'Bigger text and more room between rows':'Small text and tight rows, like a spreadsheet'}" onclick="inSetCompact(${!cpt})">${cpt?'🔍 Larger rows':'☰ Compact rows'}</button>`;
+  const grp=IN_TABS.find(g=>g[1].some(v=>v[0]===cur))||IN_TABS[0];
+  (window._inLast=window._inLast||{})[grp[0]]=cur;
+  document.getElementById('inputs-nav').innerHTML=`<div class="in-main">${IN_TABS.map(g=>`<button class="${g===grp?'on':''}" ${g===grp?'aria-current="page"':''} onclick="inGo('${g[0]}')">${g[0]}</button>`).join('')}</div>`
+    +(grp[1].length>1?`<div class="in-sub">${grp[1].map(([k,l])=>`<button class="${k===cur?'on':''}" ${k===cur?'aria-current="true"':''} onclick="window._inputsTab='${k}';renderInputsPage()">${l}</button>`).join('')}</div>`:'');
+  tbr.innerHTML=`<button class="btn btn-o" title="${cpt?'Bigger text and more room between rows':'Small text and tight rows, like a spreadsheet'}" onclick="inSetCompact(${!cpt})">${cpt?'🔍 Larger rows':'☰ Compact rows'}</button>`;
   if(cur==='registry') renderInputsRegistry(cont);
   else if(cur==='compare') renderInputsCompare(cont);
   else if(cur==='programs') renderInputsPrograms(cont);
@@ -6281,6 +6325,7 @@ function inCompact(){
   return v==null?window.innerWidth>640:v==='1';
 }
 function inSetCompact(on){window._inCpt=on;try{localStorage.setItem('fpm_inputs_compact',on?'1':'0');}catch(e){} renderInputsPage();}
+document.addEventListener("click",e=>document.querySelectorAll("details.mnu[open]").forEach(d=>{if(!d.contains(e.target))d.open=false;}));
 document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest('#page-inputs.cpt .hlp');if(h&&!e.target.closest('.ie,button'))h.classList.toggle('open');});
 
 /* ────────────────────────────────────────────────────
@@ -6780,8 +6825,9 @@ function renderInputsRegistry(cont){
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn btn-o" title="Every supplier's price for the products showing here" onclick="regPrint()">🖨 Print price list</button>
-          <button class="btn btn-o" onclick="regImportFromAppPlans()">📥 Import from app plans</button>
-          <button class="btn btn-o" onclick="lblFillModal()" title="Fill in actives and strength from the product labels">🏷 Fill from labels</button>
+          <details class="mnu"><summary class="btn btn-o">More ▾</summary><div>
+            <button onclick="this.closest('details').open=false;regImportFromAppPlans()">📥 Import from app plans<span>Add products your field plans use that aren't here yet</span></button>
+            <button onclick="this.closest('details').open=false;lblFillModal()">🏷 Fill from labels<span>Fill in actives and strength from the product labels</span></button></div></details>
           <button class="btn btn-o" onclick="regAddNew()">+ Add product</button>
           <button class="btn btn-o" onclick="impModal('quote')" title="Paste the block Claude made from a dealer's quote">🤖 Import from Claude</button>
           <button class="btn btn-p" onclick="chemQuoteModal()">📝 Enter a quote</button>
@@ -7660,7 +7706,7 @@ function renderInputsPrograms(cont){
     const ac=cpEntAcres(e.k), nf=cpEntFields(e.k).length;
     return `<div class="card">
       <div class="ch"><div><div class="ct">${e.name}</div><div class="cs">${cpAc(ac)} ac · ${nf} field${nf===1?'':'s'}${e.sub?' · '+e.sub:''}</div></div>
-        <button class="btn btn-p btn-s" onclick="cpNewModal('${e.k}')">+ New ${e.name.toLowerCase().replace(' soybeans','')} program</button></div>
+        <button class="btn btn-p btn-s" onclick="cpNewModal('${e.k}')">+ New program</button></div>
       ${progs.length?`<div class="table-scroll"><table>
         <thead><tr><th>Program</th><th class="tr">$/ac</th><th class="tc">Passes</th><th>Sites of action</th><th class="tr">Total on its fields</th><th></th><th></th></tr></thead>
         <tbody>${rows}</tbody></table></div>`
@@ -8792,10 +8838,8 @@ function renderInputsSummary(cont){
     let catTotal=0; let rows='';
     grouped[cat].forEach(t=>{
       catTotal+=t.totalCost; grandTotal+=t.totalCost;
-      const containers=Math.ceil(t.totalUnits);
       rows+=`<tr><td>${t.product}</td><td>${t.vendor}</td>
         <td class="tr">${t.totalUnits.toFixed(1)} ${t.unit}</td>
-        <td class="tr">${containers} units</td>
         <td class="tr">$${t.costPerUnit.toFixed(2)}</td>
         <td class="tr" style="font-weight:600">$${t.totalCost.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td>
         <td style="font-size:11px;color:var(--g400)">${[...new Set(t.fields)].join(', ')}</td>
@@ -8805,8 +8849,8 @@ function renderInputsSummary(cont){
       <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--g400);margin-bottom:5px;display:flex;justify-content:space-between">
         <span>${cat}</span><span style="color:var(--gm)">$${catTotal.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</span>
       </div>
-      <table><thead><tr><th>Product</th><th>Vendor</th><th style="text-align:right">Total needed</th><th style="text-align:right">Containers</th><th style="text-align:right">$/unit</th><th style="text-align:right">Total cost</th><th>Fields</th></tr></thead>
-      <tbody>${rows}</tbody></table>
+      <div style="overflow-x:auto"><table><thead><tr><th>Product</th><th>Vendor</th><th style="text-align:right">Total needed</th><th style="text-align:right">$/unit</th><th style="text-align:right">Total cost</th><th>Fields</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
     </div>`;
   });
   const totalAcres=S.settings?.totalAcres||farmAcres();
@@ -8817,7 +8861,7 @@ function renderInputsSummary(cont){
       <div class="mc"><div class="ml">Product/vendor combos</div><div class="mv">${Object.keys(totals).length}</div></div>
     </div>
     <div class="card">
-      <div class="ch"><div class="ct">Purchase summary by category</div><div class="cs">Aggregated from all field application plans</div></div>
+      <div class="ch"><div><div class="ct">Planned input cost by category</div><div class="cs">What every field's application plan calls for this year, whether or not it's been bought yet</div></div></div>
       ${html}
       <div style="display:flex;justify-content:flex-end;border-top:2px solid var(--g200);padding-top:12px;margin-top:8px">
         <strong style="font-size:14px">Grand total: $${grandTotal.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong>
@@ -8906,63 +8950,35 @@ function invSet(id,k,v){if(purGuard())return;
     if(!i.product||!+i.qty){const q=cpQuotes(v)[0];if(q&&q.unit)i.unit=String(q.unit).toUpperCase();else if(cpForm(v)==='dry')i.unit='LB';}}
   i[k]=v;purReprice();save();renderInputsPage();
 }
-// Plan coverage for every input (seed and fertilizer too), by product name in the plan's unit.
+// Plan coverage for every input (seed and fertilizer too). Look only: carry-in is changed in the table above it.
 function invCoverageRender(cont){
   if(!cont)return;
-  const needs={};
-  (S.fields||[]).forEach(field=>{               // this crop year only
-    getFieldPlan(field.id).forEach(li=>{
-      const k=li.product;
-      if(!needs[k]) needs[k]={product:li.product,unit:li.uom||'OZ',purchUnit:li.purchUnit||128,totalUnits:0};
-      needs[k].totalUnits+=calcRowUnits(li,field.acres);
-    });
-  });
-  const totalProds=Object.keys(needs).length;
-  const covered=Object.values(needs).filter(n=>{const i=S.inventory.find(x=>x.product===n.product);return(i?.qty||0)>=n.totalUnits;}).length;
-  let rows='';
-  Object.values(needs).sort((a,b)=>a.product.localeCompare(b.product)).forEach(need=>{
-    const onHand=S.inventory.find(i=>i.product===need.product);
-    const qty=onHand?.qty||0;
-    const pct=need.totalUnits>0?Math.min(100,qty/need.totalUnits*100):100;
-    const status=pct>=100?'<span class="b bg">✓ Covered</span>':pct>0?`<span class="b ba">⚠ ${pct.toFixed(0)}%</span>`:'<span class="b br">Not ordered</span>';
-    rows+=`<tr>
-      <td>${need.product}</td>
-      <td class="tr">${need.totalUnits.toFixed(1)} ${need.unit}</td>
-      <td class="tr"><input type="number" min="0" step="0.1" value="${qty}"
-        style="width:80px;padding:3px 6px;border:1px solid var(--g200);border-radius:4px;text-align:right;font-size:12px"
-        onchange="invUpdate('${need.product}',this.value,'${need.unit}')"> ${need.unit}</td>
+  // What this year's field plans call for against carry-in + bought − returned, matched the same way as applied product is
+  const C=purCalc(), needs=new Map(), skip=['CUSTOM WORK','CROP INSURANCE','DRYING','LT PLAN'];
+  (S.fields||[]).forEach(field=>getFieldPlan(field.id).forEach(li=>{
+    const u=calcRowUnits(li,field.acres); if(!String(li.product||'').trim()||!(u>0)||skip.includes(li.category)||/\b(tax|hauling|spread|spraying)\b/i.test(li.product))return;   // services aren't stock
+    const m=purRowStat(C.stats,li), name=csStrip2nd(li.product), k=m?m.e.k:chemNorm(name)+'|'+(li.uom||'');
+    let n=needs.get(k); if(!n){n={name:m?m.e.name:name,unit:String(li.uom||'').toLowerCase(),e:m&&m.e,need:0};needs.set(k,n);}
+    n.need+=u*(m?m.per:1);
+  }));
+  const q=n=>n.toLocaleString('en-US',{maximumFractionDigits:n<100?1:0});
+  const list=[...needs.values()].map(n=>{const have=n.e?Math.max(0,n.e.have):0;return {...n,have,pct:Math.min(100,have/n.need*100)};})
+    .sort((a,b)=>a.name.localeCompare(b.name));
+  const covered=list.filter(n=>n.pct>=99.5).length, open=!!window._invCov;
+  const amt=(n,v)=>n.e&&n.e.u==='lb'&&n.need>=4000?q(v/2000)+' ton':q(v)+' '+(n.e?n.e.u:n.unit);
+  const rows=list.map(n=>`<tr><td>${chemEsc(n.name)}</td><td class="tr">${amt(n,n.need)}</td><td class="tr">${n.have?amt(n,n.have):'—'}</td>
       <td><div style="width:100px;height:6px;background:var(--g200);border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle">
-        <div style="height:100%;width:${Math.min(100,pct).toFixed(0)}%;background:${pct>=100?'var(--gm)':pct>50?'var(--am)':'#ef4444'};border-radius:3px"></div>
-      </div></td>
-      <td>${status}</td>
-      <td><input type="text" placeholder="Location/notes" value="${onHand?.notes||''}"
-        style="width:160px;padding:3px 6px;border:1px solid var(--g200);border-radius:4px;font-size:12px"
-        onchange="invUpdateNotes('${need.product}',this.value)"></td>
-    </tr>`;
-  });
-  if(!rows) rows=`<tr><td colspan="6" style="text-align:center;color:var(--g400);padding:24px">No products found in your application plans.</td></tr>`;
-  const open=!!window._invCov;
+        <div style="height:100%;width:${n.pct.toFixed(0)}%;background:${n.pct>=99.5?'var(--gm)':'var(--am)'};border-radius:3px"></div></div></td>
+      <td>${n.pct>=99.5?'<span class="b bg">✓ Covered</span>':n.pct>0?`<span class="b ba">${Math.max(1,Math.floor(n.pct))}%</span>`:'<span class="b bx">None yet</span>'}</td></tr>`).join('');
   cont.innerHTML=`
     <div class="card">
-      <div class="ch"><div><div class="ct">Plan coverage — all inputs</div><div class="cs">Every product in this year's field plans (seed and fertilizer too) vs. what's on hand, by product name · ${covered} of ${totalProds} covered</div></div>
+      <div class="ch"><div><div class="ct">Plan coverage — all inputs</div><div class="cs">What this year's field plans call for (seed and fertilizer too) against your carry-in and purchases · ${covered} of ${list.length} covered</div></div>
         <button class="btn btn-o btn-s" onclick="window._invCov=${open?'false':'true'};renderInputsPage()">${open?'Hide':'Show'}</button></div>
       ${open?`<div class="table-scroll"><table>
-        <thead><tr><th>Product</th><th style="text-align:right">Plan need</th><th style="text-align:right">On hand</th><th>Coverage</th><th>Status</th><th>Location / notes</th></tr></thead>
-        <tbody>${rows}</tbody>
+        <thead><tr><th>Product</th><th class="tr">Plans call for</th><th class="tr">You have</th><th>Coverage</th><th>Status</th></tr></thead>
+        <tbody>${rows||'<tr><td colspan="5" style="text-align:center;color:var(--g400);padding:24px">No products in your application plans.</td></tr>'}</tbody>
       </table></div>`:''}
     </div>`;
-}
-function invUpdate(product,qty,unit){
-  if(!S.inventory) S.inventory=[];
-  const e=S.inventory.find(i=>i.product===product);
-  if(e){e.qty=parseFloat(qty)||0;}else{S.inventory.push({id:cpNewId('inv'),product,qty:parseFloat(qty)||0,unit,cost:'',notes:''});}
-  save();renderInputsPage();
-}
-function invUpdateNotes(product,notes){
-  if(!S.inventory) S.inventory=[];
-  const e=S.inventory.find(i=>i.product===product);
-  if(e){e.notes=notes;}else{S.inventory.push({id:cpNewId('inv'),product,qty:0,unit:'OZ',cost:'',notes});}
-  save();renderInputsPage();
 }
 
 /* ════════════════════════════════════════════════════
