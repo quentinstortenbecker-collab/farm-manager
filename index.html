@@ -3882,6 +3882,14 @@ function machDeprPAFields(fields){
   const ac=fields.reduce((a,f)=>a+(+f.acres||0),0);
   return ac>0?fields.reduce((a,f)=>a+(+f.acres||0)*machDeprPA(f.crop),0)/ac:0;
 }
+const loanCodes=l=>/deere/i.test(l.lender||'')?['256','257']:[String(l.pcCode||'')]; // PCMARS posts the planter note to 256
+// Principal PCMARS shows paid that year on term loans (codes 250–299) no longer on the Loans page, such as one paid off
+function paidOffPrincipal(y){
+  const ly=S.cfLastYear||{};if(String(ly.fy||'')!==String(y)||!ly.codes)return 0;
+  const listed=new Set((S.loans||[]).flatMap(loanCodes));
+  return Object.entries(ly.codes).filter(([c,m])=>+c>=250&&+c<300&&!listed.has(c)&&Array.isArray(m))
+    .reduce((a,[,m])=>a+Math.max(0,-m.reduce((x,v)=>x+(+v||0),0)),0);
+}
 // Principal paid on one loan during a crop year's books (Sep–Aug, same as the overhead).
 // Uses what PCMARS shows was paid when that year's totals are loaded. Otherwise it works from the balance
 // on file and the payment schedule, rolling the balance forward or back to that year.
@@ -3889,8 +3897,7 @@ function loanPrincipal(l,y){
   const pay=+l.payment||0;if(!(pay>0))return 0;
   const ly=S.cfLastYear||{};
   if(String(ly.fy||'')===String(y)&&ly.codes){
-    const codes=/deere/i.test(l.lender||'')?['256','257']:[String(l.pcCode||'')]; // PCMARS posts the planter note to 256
-    const rows=codes.map(c=>ly.codes[c]).filter(Array.isArray);
+    const rows=loanCodes(l).map(c=>ly.codes[c]).filter(Array.isArray);
     if(rows.length)return Math.max(0,-rows.reduce((a,m)=>a+m.reduce((x,v)=>x+(+v||0),0),0));
   }
   const n=BS_PER_YR[l.frequency]||1,r=(+l.rate||0)/100/n,step=12/n;
@@ -3906,7 +3913,7 @@ function loanPrincipal(l,y){
 // Loan principal $/acre (what was or will be paid in the open year) — for the cash break-even only
 function getPrincipalPerAcre(){
   const tAc=S.fields.reduce((a,f)=>a+(+f.acres),0)||1;
-  return (S.loans||[]).reduce((a,l)=>a+loanPrincipal(l,S.activeYear),0)/tAc;
+  return ((S.loans||[]).reduce((a,l)=>a+loanPrincipal(l,S.activeYear),0)+paidOffPrincipal(S.activeYear))/tAc;
 }
 // Cash cost/acre = economic full cost − depreciation + loan principal
 function cashCostPA(fullCPA,fields){return fullCPA-machDeprPAFields(fields)+getPrincipalPerAcre();}
