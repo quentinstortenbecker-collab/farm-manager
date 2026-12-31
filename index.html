@@ -333,6 +333,9 @@ body.cpdrag,body.cpdrag *{cursor:grabbing!important;user-select:none!important;-
 #page-marketing .content{padding:14px 24px}
 #page-marketing .card>.cs{color:#92400e!important;margin:0 2px 8px!important;font-size:12px}
 @media(max-width:640px){#page-marketing .content{padding:10px}#page-marketing .ch{flex-wrap:wrap}}
+.mk-bar{display:inline-block;width:90px;height:8px;background:#d6e0da;border-radius:4px;overflow:hidden;vertical-align:middle}
+.mk-bar i{display:block;height:100%}
+.page.bandpg .zt tbody tr.grp.gap td{background:#fff!important;border:0!important;height:18px;padding:0!important}
 /* Registry heads-up notes */
 #page-inputs .hub{border:1px solid #d9c48a;border-radius:10px;background:#fffaeb;margin-bottom:8px;overflow:hidden}
 #page-inputs .hub-h{display:flex;gap:12px;align-items:center;padding:5px 12px;font-size:12.5px;color:#5c4510;cursor:pointer}
@@ -3533,16 +3536,19 @@ const mktUp=ok=>ok?'var(--gm)':'#b91c1c';
 function mktStandingHtml(){
   const L=mktCrops().filter(x=>x.s);
   if(!L.length)return'<div class="mk-n">No fields set up for this crop year yet.</div>';
-  const value=x=>x.st.rev+x.s.unsold*x.s.market;
-  const row=(label,s,val,cls)=>{const be=dbBE(s), d=s.blended-be, sold=s.sold;
-    return `<tr class="${cls||''}"><td><b>${label}</b></td><td class="tr">${fmt(s.bu,0)}</td><td class="tr">${fmt(sold,0)}</td>
+  const open=x=>x.s.unsold*x.s.market, value=x=>x.st.rev+open(x);
+  const row=(label,s,openVal,val,cls)=>{const be=dbBE(s), d=s.blended-be, sold=s.sold;
+    return `<tr class="${cls||''}"><td${cls==='kid'?' style="padding-left:22px"':''}><b>${label}</b></td><td class="tr">${fmt(s.bu,0)}</td><td class="tr">${fmt(sold,0)}</td>
       <td class="tr" style="${s.pctSold>100?'color:#b91c1c;font-weight:700':''}">${Math.round(s.pctSold)}%</td><td class="tr">${sold?fmtD(s.soldAvg,2):'—'}</td>
-      <td class="tr">${fmt(s.unsold,0)}</td><td class="tr">${s.market>0?fmtD(s.market,2):'—'}</td>
+      <td class="tr">${fmt(s.unsold,0)}</td><td class="tr">${s.market>0?fmtD(s.market,2):'—'}</td><td class="tr">${s.unsold>=1&&s.market>0?fmtD(openVal,0):'—'}</td>
       <td class="tr"><b>${s.blended>0?fmtD(s.blended,2):'—'}</b></td><td class="tr">${fmtD(be,2)}</td>
       <td class="tr" style="font-weight:700;color:${mktUp(d>=0)}">${s.blended>0?(d>=0?'+':'−')+fmtD(Math.abs(d),2):'—'}</td><td class="tr">${fmtD(val,0)}</td></tr>`;};
   const soy=L.filter(x=>x.key!=='corn');
-  const rows=L.map(x=>row(x.label,x.s,value(x))).join('')+(soy.length>1?row('All soybeans',cropSnapshot(soy.map(x=>x.key)),soy.reduce((a,x)=>a+value(x),0),'tot'):'');
-  return `<div class="table-scroll"><table><thead><tr><th>Crop</th><th class="tr">Bushels<br>${L.every(x=>x.s.yldSrc==='actual')?'grown':'expected'}</th><th class="tr">Sold</th><th class="tr">% sold</th><th class="tr">Avg price<br>sold</th><th class="tr">Still<br>open</th><th class="tr">Market<br>today</th>
+  const bar=t=>`<tr class="grp"><td colspan="12">${t}</td></tr>`, corn=L.find(x=>x.key==='corn');
+  const rows=(corn?bar('🌽 Corn')+row('All corn',corn.s,open(corn),value(corn)):'')+(corn&&soy.length?'<tr class="grp gap"><td colspan="12"></td></tr>':'')
+    +(soy.length?bar('🌱 Soybeans')+soy.map(x=>row(x.label,x.s,open(x),value(x),'kid')).join(''):'')
+    +(soy.length>1?row('All soybeans',cropSnapshot(soy.map(x=>x.key)),soy.reduce((a,x)=>a+open(x),0),soy.reduce((a,x)=>a+value(x),0),'tot'):'');
+  return `<div class="table-scroll"><table><thead><tr><th>Crop</th><th class="tr">Bushels<br>${L.every(x=>x.s.yldSrc==='actual')?'grown':'expected'}</th><th class="tr">Sold</th><th class="tr">% sold</th><th class="tr">Avg price<br>sold</th><th class="tr">Still<br>open</th><th class="tr">Market<br>today</th><th class="tr" title="Still-open bushels × today's cash price">Value of<br>open bu</th>
       <th class="tr" title="What you've sold at your contract prices, and the rest at today's market">Avg price,<br>all bushels</th><th class="tr">${dbBeMode==='cash'?'Cash<br>break-even':'Break-even'}</th><th class="tr">Ahead or<br>behind /bu</th><th class="tr">Crop<br>value</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <div class="mk-n">"Avg price, all bushels" counts what you've sold at your contract prices and the rest at today's market.</div>`;
@@ -3555,15 +3561,25 @@ function mktTargetsHtml(){
       return `<tr><td><b>${label}</b></td><td class="tr">${fmtD(s.fullBE,2)}</td><td class="tr">$<input class="fi" type="number" step="0.05" value="${goal.toFixed(2)}" style="width:76px;text-align:right" aria-label="Profit wanted per bushel, ${label}" onchange="setPwTarget('${key}',parseFloat(this.value)||0)"></td>
         <td class="tr"><b>${fmtD(need,2)}</b></td><td class="tr">${fut>0?fmtD(fut,2):'—'}</td><td>${st}</td></tr>`;}).join('')}</tbody></table></div>`;
 }
-// How many bushels the crop insurance stands behind. Only for crops not all harvested: after that you know what you have.
+// How many bushels the crop insurance stands behind, against what's sold. Once a crop is all harvested the
+// insured bushels no longer limit you, so its line shows what's left to sell instead.
 function mktInsuredHtml(){
-  const L=mktCrops().filter(x=>x.s&&!x.s.fields.every(f=>fYieldSource(f)==='actual'));
-  if(!L.length)return'';
-  return `<div class="card"><div class="ch"><div><div class="ct">🛡 Safe to sell before harvest</div><div class="cs">Bushels your crop insurance stands behind if the crop comes up short. Coverage is set in Settings.</div></div></div>
-    <div class="table-scroll"><table><thead><tr><th>Crop</th><th class="tr">Acres</th><th class="tr">APH</th><th class="tr">Coverage</th><th class="tr">Insured bushels</th><th class="tr">Sold</th><th class="tr">Safe to sell yet</th></tr></thead><tbody>
-    ${L.map(({key,label,s,st})=>{const i=insFor(key==='corn'?'corn':'soy'), safe=i.aph*i.cov*s.ac, left=safe-st.bu;
-      return `<tr><td><b>${label}</b></td><td class="tr">${fmt(s.ac,0)}</td><td class="tr">${i.aph.toFixed(0)}</td><td class="tr">${Math.round(i.cov*100)}%</td><td class="tr">${fmt(safe,0)}</td><td class="tr">${fmt(st.bu,0)}</td>
-        <td class="tr" style="font-weight:700;color:${mktUp(left>=0)}">${left>=0?fmt(left,0):`${fmt(-left,0)} over`}</td></tr>`;}).join('')}</tbody></table></div></div>`;
+  const L=mktCrops().filter(x=>x.s); if(!L.length)return'';
+  const guess=[];
+  const rows=L.map(({key,label,s,st})=>{
+    const i=insFor(key==='corn'?'corn':'soy'), safe=i.aph*i.cov*s.ac, left=safe-st.bu, pct=safe>0?st.bu/safe*100:0;
+    if(s.fields.every(f=>fYieldSource(f)==='actual'))
+      return `<tr><td><b>${label}</b></td><td class="tr">${fmt(s.bu,0)}</td><td class="tr">${Math.round(i.cov*100)}%</td><td class="tr">${fmt(safe,0)}</td><td class="tr">—</td><td class="tr">${fmt(st.bu,0)}</td><td><span class="b bg">✓ Harvested</span></td>
+        <td class="tr"><b>${fmt(s.unsold,0)}</b> <span class="mk-s">on hand</span></td></tr>`;
+    if(!i.springSet)guess.push(key==='corn'?'corn':'soybeans');
+    return `<tr><td><b>${label}</b></td><td class="tr">${fmt(s.bu,0)}</td><td class="tr">${Math.round(i.cov*100)}%</td><td class="tr">${fmt(safe,0)}</td><td class="tr">${fmtD(i.aph*i.cov*Math.max(i.spring,i.harvest),0)}</td><td class="tr">${fmt(st.bu,0)}</td>
+      <td><span class="mk-bar"><i style="width:${Math.min(100,pct).toFixed(0)}%;background:${pct>100?'#dc2626':pct>85?'var(--am)':'var(--gm)'}"></i></span> <span class="mk-s">${Math.round(pct)}%</span></td>
+      <td class="tr" style="font-weight:700;font-size:14px;color:${mktUp(left>=0)}">${left>=0?fmt(left,0):`${fmt(-left,0)} over`}</td></tr>`;}).join('');
+  const kinds=[...new Set(guess)];
+  return `<div class="card" id="mkt-s-card"><div class="ch"><div><div class="ct">🛡 Safe to sell</div><div class="cs">How much you can price before harvest and still have crop insurance behind every bushel</div></div><button class="btn btn-o btn-s" onclick="nav('settings',document.querySelector('.ni[onclick*=settings]'))">Change coverage</button></div>
+    <div class="table-scroll"><table><thead><tr><th>Crop</th><th class="tr">Bushels<br>${L.every(x=>x.s.yldSrc==='actual')?'grown':'expected'}</th><th class="tr">Coverage</th><th class="tr" title="APH × coverage level × acres">Insured<br>bushels</th><th class="tr" title="APH × coverage level × the higher of the spring and harvest price">Guaranteed<br>$/acre</th><th class="tr">Already<br>sold</th><th>Share of insured<br>bushels sold</th><th class="tr">Safe to<br>sell yet</th></tr></thead>
+    <tbody>${rows}</tbody></table></div>
+    <div class="mk-n">Insured bushels are your APH × coverage level × acres. If the crop comes in short of what you've sold, insurance helps cover the bushels up to that amount. Past it, the risk is yours.${L.every(x=>x.s.yldSrc==='actual')?' This crop is harvested, so what you have on hand is what you can sell.':''}${kinds.length?` <span style="color:#92400e">No spring price is entered for ${kinds.join(' or ')}, so the guaranteed $/acre uses today's futures.</span>`:''}</div></div>`;
 }
 function mktBeMode(m){setDbBe(m);renderMarketing();}
 function renderMktPosition(){
@@ -3572,12 +3588,12 @@ function renderMktPosition(){
   const inp=(k,v,l)=>`<input class="fi" id="mtm-${k}" type="number" step="0.01" value="${+v||0}" style="width:92px;text-align:right" aria-label="${l}" oninput="saveMtmPrices()">`;
   document.getElementById('mkt-position-view').innerHTML=`
     <div class="card"><div class="ch"><div><div class="ct">Where each crop stands</div><div class="cs">Same numbers as the Dashboard</div></div><div class="mk-sw">Break-even ${sw}</div></div><div id="mkt-standing">${mktStandingHtml()}</div></div>
+    <div id="mkt-insured">${mktInsuredHtml()}</div>
     <div class="card"><div class="ch"><div><div class="ct">Today's prices</div><div class="cs">Futures: ${sym.cornContract.month} ${sym.cornContract.year} corn and ${sym.soyContract.month} ${sym.soyContract.year} soybeans. Refresh Prices updates futures only; set the basis yourself.</div></div></div>
       <div class="table-scroll"><table><thead><tr><th>Crop</th><th class="tr">Futures</th><th class="tr">Your basis</th><th class="tr" title="Set in Settings">Premium</th><th class="tr">Cash price</th></tr></thead><tbody>
       ${L.map(({key,label})=>{const [p,b]=MTM_KEYS[key], pr=mktPremium(key);
         return `<tr><td><b>${label}</b></td><td class="tr">${inp(p,m[p],'Futures, '+label)}</td><td class="tr">${inp(b,m[b],'Basis, '+label)}</td><td class="tr">${pr?'+'+fmtD(pr,2):'—'}</td><td class="tr"><b id="mkt-cash-${key}">${fmtD(getMtmEffectivePrice(key),2)}</b></td></tr>`;}).join('')}</tbody></table></div></div>
-    <div class="card" id="mkt-t-card"><div class="ch"><div><div class="ct">🎯 Price targets</div><div class="cs">Pick the profit you want per bushel. The Dashboard tells you when the market gets there.</div></div></div><div id="mkt-targets">${mktTargetsHtml()}</div></div>
-    ${mktInsuredHtml()}`;
+    <div class="card" id="mkt-t-card"><div class="ch"><div><div class="ct">🎯 Price targets</div><div class="cs">Pick the profit you want per bushel. The Dashboard tells you when the market gets there.</div></div></div><div id="mkt-targets">${mktTargetsHtml()}</div></div>`;
 }
 function saveMtmPrices(){
   // Only called from oninput — user explicitly changed a price or basis field. Crops not on screen keep theirs.
@@ -3586,6 +3602,7 @@ function saveMtmPrices(){
   S.mtm={...S.mtm,...u};
   save();
   document.getElementById('mkt-standing').innerHTML=mktStandingHtml();
+  document.getElementById('mkt-insured').innerHTML=mktInsuredHtml();
   document.getElementById('mkt-targets').innerHTML=mktTargetsHtml();
   Object.keys(MTM_KEYS).forEach(c=>{const el=document.getElementById('mkt-cash-'+c); if(el)el.textContent=fmtD(getMtmEffectivePrice(c),2);});
   inBand(document.getElementById('mkt-position-view'));
