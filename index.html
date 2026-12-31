@@ -299,6 +299,33 @@ body.cpdrag,body.cpdrag *{cursor:grabbing!important;user-select:none!important;-
 .pd-t{width:100%;margin:10px 0 4px;font-size:13px}
 .pd-t td{padding:4px 2px;border-bottom:1px solid var(--g200)}
 .pd-t tr:last-child td{font-weight:700;font-size:15px;color:var(--gm);border-bottom:none}
+/* The other Inputs tabs: same look as the Registry. .nc = tinted page, dark green heading on each card, banded lines */
+#page-inputs.nc{background:#e6ece8}
+#page-inputs.nc .card,#page-inputs.cpt.nc .card{padding:0 12px 12px;border:1px solid #b9d0c3;overflow:hidden;margin-bottom:16px}
+#page-inputs.nc .card>.ch,#page-inputs.nc #cp-check-card>.ch{margin:0 -12px 10px;padding:7px 12px;background:var(--gd);color:#fff;align-items:center}
+#page-inputs.nc .card>.ct:first-child{padding-top:12px}
+#page-inputs.nc .ch .ct{color:#fff;font-size:13.5px;font-weight:700}
+#page-inputs.nc .ch .cs{color:#d3e4da;font-size:11.5px}
+#page-inputs.nc .ch label{color:#fff}
+#page-inputs.nc .ch .btn-p{background:#fff;border-color:#fff;color:var(--gd);font-weight:700}
+#page-inputs.nc .mc{border:1px solid #b9d0c3}
+#page-inputs.nc .card [style*="--g400"],#page-inputs.nc .mc .ml,#page-inputs.nc .mc .ms{color:#5c6962!important}
+#page-inputs.nc .zt tbody tr.grp td{background:#b9d6c5;color:var(--gd);font-weight:700;font-size:12px;padding:5px 8px;border-bottom:1px solid #9dc0ac}
+#page-inputs.nc .zt tbody tr.grp:hover{background:none}
+#page-inputs.nc .zt tr.tot td,#page-inputs.nc .zt tfoot td{background:#d3e4da;color:var(--gd);font-weight:700;font-size:13px;padding:6px 8px;border-top:2px solid #8fb3a0;border-right:none}
+#page-inputs.nc .zt tbody tr.det,#page-inputs.nc .zt tbody tr.det:hover{background:#fff6dc}
+#page-inputs.nc .zt tbody tr.on{background:#c9ebd4}
+#page-inputs.nc .zt td input.fi:not([type=checkbox]),#page-inputs.nc .zt td select.fi{border-color:#b7c8be;background:#fff}
+#page-inputs.nc[data-tab=scenarios] .zt thead th{border-left:1px solid #b9d0c3}
+#page-inputs.nc[data-tab=scenarios] .zt thead th.best{background:#a9dabb}
+#page-inputs.nc[data-tab=scenarios] .zt thead th [style*="--g400"]{color:#3f5a4b!important}
+#page-inputs.nc[data-tab=scenarios] .zt tbody td+td{border-left:1px solid #d6e0da}
+#page-inputs.nc,#page-inputs[data-tab=registry],#page-inputs[data-tab=compare]{min-height:100vh}
+#page-inputs.cpt.nc .zt tbody tr.det>td>div{display:block!important;margin:0!important}
+#page-inputs.nc .zt tbody tr.tot td{background:#d3e4da!important}
+#page-inputs.cpt.nc table:has(input[list=inv-prods]) :is(thead th,tbody td):nth-child(4){text-align:left}
+#page-inputs.nc .zt tfoot td{text-align:inherit}
+#page-inputs.nc .zt tfoot td.tr{text-align:right}
 /* Registry heads-up notes */
 #page-inputs .hub{border:1px solid #d9c48a;border-radius:10px;background:#fffaeb;margin-bottom:8px;overflow:hidden}
 #page-inputs .hub-h{display:flex;gap:12px;align-items:center;padding:5px 12px;font-size:12.5px;color:#5c4510;cursor:pointer}
@@ -6281,6 +6308,15 @@ function ctDeleteWeatherRow(date){
    INPUTS & INVENTORY MODULE
    ═══════════════════════════════════════════════════ */
 
+// Shade every other line in the plain tables; group headings, totals and opened details keep their own look
+function inBand(cont){
+  cont.querySelectorAll('table:not(.zt):not(.ppt)').forEach(t=>{
+    t.classList.add('zt'); let n=0;
+    [...t.tBodies].forEach(b=>[...b.rows].forEach(r=>{
+      if(r.classList.contains('grp')){n=0;return;}
+      if(!/\b(sup|det|tot)\b/.test(r.className)&&n++%2)r.classList.add('odd');}));
+  });
+}
 // The four tabs and the views inside each. A tab reopens on the view you last had open in it.
 const IN_TABS=[
   ['Products',[['registry','Registry'],['compare','Compare products']]],
@@ -6300,6 +6336,7 @@ function renderInputsPage(){
   if(!window._inputsTab) window._inputsTab='registry';
   const cur=window._inputsTab, page=document.getElementById('page-inputs'), view=cur+'|'+(window._cpCur||'');
   const cpt=inCompact(); page.classList.toggle('cpt',cpt); page.dataset.tab=cur;
+  const nc=!['registry','compare'].includes(cur)&&!(cur==='programs'&&cpProg()); page.classList.toggle('nc',nc);   // open program, Registry and Compare have their own look
   // tables scroll on their own when compact: an edit redraws the page, so put them back where they were
   const pos=page.dataset.view===view?[...cont.querySelectorAll('.table-scroll')].map(t=>[t.scrollTop,t.scrollLeft]):[];
   page.dataset.view=view;
@@ -6316,6 +6353,7 @@ function renderInputsPage(){
   else if(cur==='purchases') renderInputsPurchases(cont);
   else if(cur==='summary') renderInputsSummary(cont);
   else if(cur==='inventory') renderInputsInventory(cont);
+  if(nc)inBand(cont);
   const ts=cont.querySelectorAll('.table-scroll'); pos.forEach(([y,x],i)=>{if(ts[i]){ts[i].scrollTop=y;ts[i].scrollLeft=x;}});
 }
 // Row size on this device: compact unless switched off (phones start with the larger rows)
@@ -8179,7 +8217,7 @@ function cpCheckFromLine(pi,li){
 function cpCheckRender(){
   const c=cpChk();
   if(c.ctx){openModal(cpCheckHtml(true),'Premix vs tank mix',true);return;}
-  const el=document.getElementById('cp-check-card'); if(el)el.innerHTML=cpCheckHtml(false);
+  const el=document.getElementById('cp-check-card'); if(el){el.innerHTML=cpCheckHtml(false);inBand(el);}
 }
 function cpCheckSet(k,v){const c=cpChk();c[k]=v;if(k==='product'){c.ru='';}cpCheckRender();}
 // For each active: the cheapest way to get the same lb from a single-active product, at a pourable rate.
@@ -8263,7 +8301,7 @@ function cpCheckHtml(inModal){
     body=`<div style="font-size:12px;margin-bottom:8px"><b>${chemEsc(c.product)}</b> at ${cpNum(c.rate)} ${ru}/ac delivers
         ${r.need.map(a=>`${a.lb.toFixed(3)} lb ${chemEsc(a.name)}`).join(' + ')} for ${baseTxt}</div>
       <div class="table-scroll"><table><thead><tr><th>Active</th><th>Cheapest single product</th><th class="tr">Pour rate</th><th class="tr">$/ac</th><th>Other choices</th></tr></thead>
-        <tbody>${rows}<tr style="font-weight:600;background:var(--g50)"><td colspan="3">Tank mix total</td><td class="tr">${mixOk?cpMoney(mixTotal):'—'}</td><td></td></tr></tbody></table></div>
+        <tbody>${rows}<tr class="tot" style="font-weight:600"><td colspan="3">Tank mix total</td><td class="tr">${mixOk?cpMoney(mixTotal):'—'}</td><td></td></tr></tbody></table></div>
       ${verdict}${same}
       <div style="font-size:10px;color:var(--g400);margin-top:8px">Pour rates are rounded to the nearest ${'¼'} oz (or 0.05 pt/qt/lb) and priced at the rounded rate. Check each label for crop, timing and rate limits before switching.</div>
       ${canApply?`<button class="btn btn-p" style="margin-top:10px" onclick="cpCheckApply()">Use the tank mix in this program</button>`:''}`;
@@ -8420,7 +8458,7 @@ function renderInputsScenarios(cont){
       return `<div style="margin-top:4px"><div style="font-size:10px;color:var(--g400)">${e.name}</div>
         ${ps.map(p=>`<label style="display:block;font-size:11px;font-weight:400;text-transform:none;letter-spacing:0;white-space:nowrap;cursor:pointer">
           <input type="checkbox" ${(sc.programIds||[]).includes(p.id)?'checked':''} onchange="csToggle('${sc.id}','${p.id}',this.checked)"> ${chemEsc(p.name)}</label>`).join('')}</div>`;}).join('');
-    return `<th style="min-width:190px;vertical-align:top;${calc[i].chem-calc[i].rebT===best&&scs.length>1?'background:#f0fdf4':''}">
+    return `<th class="${calc[i].chem-calc[i].rebT===best&&scs.length>1?'best':''}" style="min-width:190px;vertical-align:top">
       <input class="fi" value="${chemEsc(sc.name)}" style="width:150px;font-weight:600" onchange="csSet('${sc.id}','name',this.value)">
       <div style="margin-top:2px;display:flex;gap:4px;flex-wrap:wrap"><button class="btn btn-p btn-s" title="Put this scenario's programs into the field application plans" onclick="csSendModal('${sc.id}')">Send to fields</button>
         <button class="btn btn-o btn-s" title="Print its programs and buy list" onclick="csPrint('${sc.id}')">🖨</button>
@@ -8430,7 +8468,7 @@ function renderInputsScenarios(cont){
   const diff=(v,b,good)=>{const d=v-b;if(Math.abs(d)<.5)return'';const ok=good==='low'?d<0:d>0;
     return `<div style="font-size:10px;color:${ok?'var(--gm)':'#b45309'}">${d>0?'+':'−'}${cpMoney(Math.abs(d),0)} vs current</div>`;};
   const row=(label,fn,cls='')=>`<tr class="${cls}"><td style="white-space:nowrap">${label}</td>${calc.map((c,i)=>`<td class="tr">${fn(c,i)}</td>`).join('')}</tr>`;
-  const sec=t=>`<tr><td colspan="${cols.length+1}" style="background:var(--g50);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--g400)">${t}</td></tr>`;
+  const sec=t=>`<tr class="grp"><td colspan="${cols.length+1}">${t}</td></tr>`;
   const ents=CHEM_ENTS.filter(e=>base.ents[e.k].ac>0);
   let body=sec('Chemical cost — whole operation')
     +row('Chem $ (before per-acre / flat rebates)',c=>cpMoney(c.chem,0))
@@ -8455,7 +8493,7 @@ function renderInputsScenarios(cont){
     const nDiff=keys.filter(k=>calc.slice(1).some(c=>{const P=c.prods[e.k][k],B=base.prods[e.k][k];
       return !csSameUse(P,B);})).length;
     const open=show[e.k]!==false;
-    body+=`<tr><td colspan="${cols.length+1}" style="background:var(--g50);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--g400)">
+    body+=`<tr class="grp"><td colspan="${cols.length+1}">
       Products — ${e.name} <span style="text-transform:none;font-weight:400">(${keys.length} products${scs.length?`, ${nDiff} different from current`:''})</span>
       <span class="ie" style="text-transform:none;margin-left:8px" onclick="window._csShowProd['${e.k}']=${open?'false':'true'};renderInputsPage()">${open?'hide':'show'}</span></td></tr>`;
     if(open)keys.forEach(k=>{
@@ -8717,7 +8755,7 @@ function renderInputsBuy(cont){
   let total=0;
   const blocks=Object.entries(byV).map(([v,rs])=>{
     const sub=rs.reduce((s,r)=>s+r.cost,0); total+=sub;
-    return `<tr><td colspan="9" style="background:var(--g50);font-weight:600">${chemEsc(v)}</td><td class="tr" style="background:var(--g50);font-weight:600">${cpMoney(sub,0)}</td></tr>`+
+    return `<tr class="grp"><td colspan="9">${chemEsc(v)}</td><td class="tr">${cpMoney(sub,0)}</td></tr>`+
       rs.map(r=>{const others=cpQuotes(r.name).filter(q=>q!==r.q).length, supK=`buy|${chemNorm(r.name)}|${chemNorm(r.vendor)}|${r.unit}`, open=others>0&&supOpen(supK);
         return `<tr style="${r.toBuy<=0?'color:var(--g400)':''}">
         <td>${supArrow(supK,others?others+1:0,open)}${chemEsc(r.name)}</td>
@@ -8744,7 +8782,7 @@ function renderInputsBuy(cont){
       <div class="table-scroll"><table>
         <thead><tr><th>Product</th><th class="tr">Need</th><th class="tr" title="Carry-in still on hand">Carry-in</th><th class="tr" title="Bought on the Purchases tab, less returns, still on hand">Bought</th><th class="tr">To buy</th><th>Container</th><th class="tr">Containers</th><th class="tr">Buy qty</th><th class="tr">Net price</th><th class="tr">Est. $</th></tr></thead>
         <tbody>${blocks||'<tr><td colspan="10" style="text-align:center;color:var(--g400);padding:20px">Nothing planned.</td></tr>'}
-          ${blocks?`<tr style="font-weight:700"><td colspan="9">Total</td><td class="tr">${cpMoney(total,0)}</td></tr>`:''}</tbody></table></div>
+          ${blocks?`<tr class="tot"><td colspan="9">Total</td><td class="tr">${cpMoney(total,0)}</td></tr>`:''}</tbody></table></div>
       <div style="font-size:11px;color:var(--g400);margin-top:8px">Carry-in is entered on the Inventory tab and bought product on the Purchases tab (less returns and anything already applied). Container sizes come from each product's quote in the Registry.</div>
     </div>`;
 }
@@ -8845,13 +8883,7 @@ function renderInputsSummary(cont){
         <td style="font-size:11px;color:var(--g400)">${[...new Set(t.fields)].join(', ')}</td>
       </tr>`;
     });
-    html+=`<div style="margin-bottom:16px">
-      <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--g400);margin-bottom:5px;display:flex;justify-content:space-between">
-        <span>${cat}</span><span style="color:var(--gm)">$${catTotal.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</span>
-      </div>
-      <div style="overflow-x:auto"><table><thead><tr><th>Product</th><th>Vendor</th><th style="text-align:right">Total needed</th><th style="text-align:right">$/unit</th><th style="text-align:right">Total cost</th><th>Fields</th></tr></thead>
-      <tbody>${rows}</tbody></table></div>
-    </div>`;
+    html+=`<tr class="grp"><td colspan="4">${cat}</td><td class="tr">$${catTotal.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td></td></tr>${rows}`;
   });
   const totalAcres=S.settings?.totalAcres||farmAcres();
   cont.innerHTML=`
@@ -8862,10 +8894,10 @@ function renderInputsSummary(cont){
     </div>
     <div class="card">
       <div class="ch"><div><div class="ct">Planned input cost by category</div><div class="cs">What every field's application plan calls for this year, whether or not it's been bought yet</div></div></div>
-      ${html}
-      <div style="display:flex;justify-content:flex-end;border-top:2px solid var(--g200);padding-top:12px;margin-top:8px">
-        <strong style="font-size:14px">Grand total: $${grandTotal.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</strong>
-      </div>
+      <div class="table-scroll"><table>
+        <thead><tr><th>Product</th><th>Vendor</th><th class="tr">Total needed</th><th class="tr">$/unit</th><th class="tr">Total cost</th><th>Fields</th></tr></thead>
+        <tbody>${html}</tbody>
+        <tfoot><tr><td colspan="4">Grand total</td><td class="tr">$${grandTotal.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}</td><td></td></tr></tfoot></table></div>
     </div>`;
 }
 
@@ -9157,7 +9189,7 @@ function renderInputsPurchases(cont){
         <td>${l.type==='OTHER'?'':`<select class="fi" style="width:104px;font-size:11px" onchange="purLineSet('${inv.id}','${l.id}','loc',this.value)">
           <option value="dealer" ${l.loc!=='shed'?'selected':''}>${ret?'From dealer':'At dealer'}</option><option value="shed" ${l.loc==='shed'?'selected':''}>${ret?'From my shed':'In my shed'}</option></select>`}</td>
         <td><button class="btn btn-r btn-s" onclick="purLineDel('${inv.id}','${l.id}')">✕</button></td></tr>`;}).join('');
-    return `<div style="padding:10px;background:var(--g50);border-radius:6px">
+    return `<div style="padding:10px;background:#fff;border:1px solid #d9c48a;border-radius:6px">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:8px">
         <label style="font-size:11px">Date<br><input class="fi" type="date" value="${chemEsc(inv.date||'')}" onchange="purSet('${inv.id}','date',this.value)"></label>
         <label style="font-size:11px">Vendor<br><input class="fi" list="pur-vendors" value="${chemEsc(inv.vendor||'')}" style="width:200px" onchange="purSet('${inv.id}','vendor',this.value)"></label>
@@ -9179,7 +9211,7 @@ function renderInputsPurchases(cont){
   };
   const rows=list.map(inv=>{
     const ret=inv.kind==='ret', t=C.invTot(inv), r=C.invReb(inv), on=open===inv.id;
-    return `<tr style="cursor:pointer;${on?'background:#f0fdf4':''}" onclick="window._purOpen=${on?"''":`'${inv.id}'`};renderInputsPage()">
+    return `<tr class="${on?'on':''}" style="cursor:pointer" onclick="window._purOpen=${on?"''":`'${inv.id}'`};renderInputsPage()">
       <td>${bsFd(inv.date)}</td>
       <td>${ret?'<span class="b ba">Return</span> ':''}${chemEsc(inv.vendor||'(no vendor)')}</td>
       <td>${chemEsc(inv.num||'')}</td>
@@ -9188,7 +9220,7 @@ function renderInputsPurchases(cont){
       <td class="tr" style="color:${ret?'#b45309':'var(--gm)'}">${r?(ret?'+'+cpMoney(-r)+' lost':'−'+cpMoney(r)):''}</td>
       <td onclick="event.stopPropagation()">${purPcxCell(inv,M)}</td>
       <td class="tc">${on?'▲':'▼'}</td></tr>
-      ${on?`<tr><td colspan="8" style="padding:4px 0 10px" onclick="event.stopPropagation()">${editor(inv)}</td></tr>`:''}`;}).join('');
+      ${on?`<tr class="det"><td colspan="8" style="padding:6px 8px 12px" onclick="event.stopPropagation()">${editor(inv)}</td></tr>`:''}`;}).join('');
   const msg=window._regMsg; window._regMsg='';
   cont.innerHTML=`${msg?`<div class="alert alert-info" style="margin-bottom:10px">${msg}</div>`:''}
     ${purIsClosed()?`<div class="alert alert-info" style="margin-bottom:10px">${chemEsc(yr)} is closed: purchases are locked. Reopen it at the bottom of the Inventory tab to change them.</div>`:""}
