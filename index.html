@@ -1753,7 +1753,7 @@ function saveFirstLaunch(){
 
 /* ══════════ HELPERS ══════════ */
 function nid(arr){return arr.length?Math.max(...arr.map(x=>x.id||0))+1:1;}
-function fmt(n,d=0){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});}
+function fmt(n,d=0){return Number(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}).replace(/^-(?=[0.]+$)/,'');} // a hair under zero shows as 0, not -0
 function fmtD(n,d=0){return'$'+fmt(n,d);}
 function pct(n,tot){return tot?Math.round(n/tot*100):0;}
 
@@ -9980,7 +9980,7 @@ let gShowFilled=false;
 function gBar(p,cls,h){ // slim progress bar with % on the right
   return`<div class="g-bar" style="display:flex;align-items:center;gap:8px;min-width:120px">
     <div class="pb" style="flex:1;height:${h||8}px"><div class="pf ${cls||'g'}" style="width:${Math.min(100,Math.max(0,p))}%"></div></div>
-    <span style="font-size:12px;font-weight:600;min-width:34px;text-align:right">${p.toFixed(0)}%</span></div>`;
+    <span style="font-size:12px;font-weight:600;min-width:34px;text-align:right">${Math.round(p)||0}%</span></div>`;
 }
 function gRenderPosition(yr){
   const crops=GRAIN_CROPS.filter(c=>(S.fields||[]).some(f=>f.crop===c.key));
