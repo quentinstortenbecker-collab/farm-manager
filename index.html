@@ -302,7 +302,7 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 .field-chip.active{background:var(--gm);color:#fff;border-color:var(--gm)}
 .field-chip .chip-crop{font-size:10px;opacity:.75;margin-left:4px}
 /* ── DASHBOARD ── */
-.db-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;margin-bottom:14px}
+.db-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
 .db-grid{align-items:start}.db-grid>.card{margin-bottom:0}
 .db-years{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
 .db-years.one{grid-template-columns:minmax(0,1fr)}
@@ -319,17 +319,11 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
 .db-crop{margin-top:14px;font-size:13px}
 .db-crop-h,.db-crop-f{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .db-crop-h{margin-bottom:5px}.db-crop-f{margin-top:5px;color:var(--g700)}
-.db-sum{font-size:14px}.db-sum .db-tot td{font-weight:700;border-top:2px solid var(--g200);background:var(--g50)}
 .db-note{font-size:13px;color:var(--g700);margin-top:12px;line-height:1.5}
 .db-harv{display:flex;gap:14px;flex-wrap:wrap;padding:8px 10px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;margin-bottom:10px;font-size:13px}
-.db-stale{font-size:13px;line-height:1.45;color:#92400e;background:#fffbeb;border:1px solid #fcd34d;border-radius:var(--r);padding:8px 12px;margin-bottom:12px}
-.db-st{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
-.db-st-l{font-size:13px;color:var(--g700)}.db-st-v{font-size:22px;font-weight:700;margin-top:2px}.db-st-s{font-size:12px;color:var(--g400);margin-top:2px;line-height:1.35}
-.db-tip{position:relative;cursor:help;color:var(--g400);font-size:13px;outline:none;padding:0 3px}
-.db-tip:hover::after,.db-tip:focus::after{content:attr(data-t);position:absolute;left:0;top:130%;width:210px;background:var(--g900);color:#fff;font-size:12px;font-weight:400;line-height:1.4;padding:8px 10px;border-radius:6px;z-index:20;white-space:normal}
 .db-ent-table{font-size:13px}
 .db-ent-table td{padding:9px}
-@media(max-width:900px){.db-grid{grid-template-columns:minmax(0,1fr)}.db-st{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){.db-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:640px){.db-years{grid-template-columns:minmax(0,1fr)}.db-big{font-size:30px}}
 .attn{background:#fff;border:1px solid var(--g200);border-radius:var(--rl);padding:12px 14px;margin-bottom:14px}
 .attn-title{font-size:13px;font-weight:700;margin-bottom:8px;color:var(--g700)}
@@ -683,7 +677,6 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
     <div class="nlbl">Overview</div>
     <div class="ni active" onclick="nav('dashboard',this)"><span class="ic">📊</span><span>Dashboard</span></div>
     <div class="ni" onclick="nav('weather',this)"><span class="ic">🌦️</span><span>Weather</span></div>
-    <div class="ni" onclick="nav('plantforecast',this)"><span class="ic">🌱</span><span>Planting Forecast</span></div>
   </div>
   <div class="nsec">
     <div class="nlbl">Fields &amp; Operations</div>
@@ -698,8 +691,6 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
     <div class="ni" onclick="nav('loans',this)"><span class="ic">🏦</span><span>Loans</span></div>
     <div class="ni" onclick="nav('equipment',this)"><span class="ic">🚜</span><span>Machinery</span></div>
     <div class="ni" onclick="nav('overhead',this)"><span class="ic">🏠</span><span>Overhead</span></div>
-    <div class="ni" onclick="nav('cashflow',this)"><span class="ic">💵</span><span>Cash Flow</span></div>
-    <div class="ni" onclick="nav('balance',this)"><span class="ic">📒</span><span>Balance Sheet</span></div>
   </div>
   <div class="nsec">
     <div class="ni" onclick="nav('reports',this)"><span class="ic">📈</span><span>Reports</span></div>
@@ -710,6 +701,8 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
     <div class="nlbl more-tools-lbl" onclick="toggleMoreTools()" title="Pages still being worked on">Projects <span id="more-tools-arrow">▸</span></div>
     <div id="more-tools" style="display:none">
       <div class="ni" onclick="nav('croptracker',this)"><span class="ic">🌡️</span><span>Crop Tracker</span></div>
+      <div class="ni" onclick="nav('cashflow',this)"><span class="ic">💵</span><span>Cash Flow</span></div>
+      <div class="ni" onclick="nav('balance',this)"><span class="ic">📒</span><span>Balance Sheet</span></div>
     </div>
   </div>
   <div id="user-bar">
@@ -743,19 +736,18 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
   <div class="mm-item" style="cursor:default"><span class="mm-ic">📅</span>Crop year
     <select id="mm-year" class="fi" onchange="mmSelectYear(this.value)" style="width:auto;margin-left:auto;font-size:14px;padding:4px 8px"></select></div>
   <div class="mm-item" onclick="bnNav('weather',null);closeMoreMenu()"><span class="mm-ic">🌦️</span>Weather</div>
-  <div class="mm-item" onclick="bnNav('plantforecast',null);closeMoreMenu()"><span class="mm-ic">🌱</span>Planting Forecast</div>
   <div class="mm-item" onclick="bnNav('fields',null);closeMoreMenu()"><span class="mm-ic">🌾</span>Fields</div>
   <div class="mm-item" onclick="bnNav('inputs',null);closeMoreMenu()"><span class="mm-ic">🛒</span>Inputs &amp; Inventory</div>
   <div class="mm-item" onclick="bnNav('loans',null);closeMoreMenu()"><span class="mm-ic">🏦</span>Loans</div>
   <div class="mm-item" onclick="bnNav('equipment',null);closeMoreMenu()"><span class="mm-ic">🚜</span>Machinery</div>
   <div class="mm-item" onclick="bnNav('overhead',null);closeMoreMenu()"><span class="mm-ic">🏠</span>Overhead</div>
-  <div class="mm-item" onclick="bnNav('cashflow',null);closeMoreMenu()"><span class="mm-ic">💵</span>Cash Flow</div>
-  <div class="mm-item" onclick="bnNav('balance',null);closeMoreMenu()"><span class="mm-ic">📒</span>Balance Sheet</div>
   <div class="mm-item" onclick="bnNav('reports',null);closeMoreMenu()"><span class="mm-ic">📈</span>Reports</div>
   <div class="mm-item" onclick="bnNav('settings',null);closeMoreMenu()"><span class="mm-ic">⚙️</span>Settings</div>
   <div class="mm-item" onclick="toggleMmMoreTools()" style="color:rgba(255,255,255,.45);font-size:12px"><span class="mm-ic">⋯</span>Projects <span id="mm-more-arrow" style="margin-left:4px">▸</span></div>
   <div id="mm-more-tools" style="display:none">
     <div class="mm-item" onclick="bnNav('croptracker',null);closeMoreMenu()"><span class="mm-ic">🌡️</span>Crop Tracker</div>
+    <div class="mm-item" onclick="bnNav('cashflow',null);closeMoreMenu()"><span class="mm-ic">💵</span>Cash Flow</div>
+    <div class="mm-item" onclick="bnNav('balance',null);closeMoreMenu()"><span class="mm-ic">📒</span>Balance Sheet</div>
   </div>
   <div class="mm-item" onclick="closeMoreMenu();authSignOut()" style="border-top:1px solid rgba(255,255,255,.12)"><span class="mm-ic">↩</span>Sign out</div>
 </div>
@@ -770,13 +762,12 @@ input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--gm
   <div class="content">
     <div id="db-weather"></div>
     <div id="db-years"></div>
-    <div id="db-attention"></div>
     <div class="card" id="db-crop-split"></div>
+    <div id="db-attention"></div>
     <div class="db-grid">
-      <div class="card" id="db-profit"></div>
       <div class="card" id="db-moves"></div>
+      <div class="card" id="db-ins"></div>
     </div>
-    <div class="card" id="db-stand"></div>
   </div>
 </div>
 
@@ -1881,6 +1872,7 @@ function nav(page,el){
   document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));
   document.getElementById('page-'+page).classList.add('active');
   if(el)el.classList.add('active');
+  if(page==='plantforecast'){const w=document.querySelector(`.ni[onclick*="'weather'"]`);if(w)w.classList.add('active');} // lives under Weather
   if(page==='reports') activeRepTab='fieldcost'; // menu always opens the Field Cost report
   curPage=page;renderPage(page);
   // If the page lives under "More tools", open that section so its menu item shows as active
@@ -2028,15 +2020,13 @@ function deletePayment(id){
 // Everything the Dashboard says about one crop year. Call inside atYear() for a year that isn't open.
 function dbYearNumbers(){
   const y=String(S.activeYear), sum=g=>S.fields.reduce((a,f)=>a+(+f.acres||0)*g(f),0);
-  const ac=sum(()=>1), rev=sum(getFieldRevPA), inputs=sum(getFieldCostPerAcre), rent=sum(f=>+f.landCost||0),
-    overhead=sum(()=>getOverheadPerAcre()), mach=sum(f=>machPA(f.crop)), cost=sum(getFullCostPerAcre), net=rev-cost;
+  const ac=sum(()=>1), net=sum(getFieldRevPA)-sum(getFullCostPerAcre);
   const corn=insFor('corn'), soy=insFor('soy');
   const claimIn=paySum(y,'ins'), claimEst=claimIn?0:corn.claim+soy.claim, gov=paySum(y,'gov');
-  return{y,ac,rev,inputs,rent,overhead,mach,cost,net,ins:{corn,soy},claimIn,claimEst,gov,after:net+claimIn+claimEst+gov,
+  return{y,ac,net,ins:{corn,soy},claimIn,claimEst,gov,after:net+claimIn+claimEst+gov,
     corn:cropSnapshot(['corn']),soy:cropSnapshot(SOY_CROPS),done:S.fields.filter(f=>fYieldSource(f)==='actual').length,n:S.fields.length};
 }
 function dbMoney(n){return(n<0?'−':'')+fmtD(Math.abs(n),0);}
-function dbTip(t){return`<span class="db-tip" tabindex="0" role="note" aria-label="${t}" data-t="${t}" onclick="event.stopPropagation()">ⓘ</span>`;}
 function dbStage(N){
   const today=bsToday();
   if(N.n&&N.done===N.n)return'Harvested, selling';
@@ -2070,25 +2060,6 @@ function renderDashboard(){
       ${crop(x.corn,'🌽 Corn')}${crop(x.soy,'🌱 Soybeans')}`
       :`<div class="db-big-s" style="margin:12px 0">No fields set up for this crop year yet.</div>`}</div>`; }).join('');
 
-  renderAttention();
-
-  // ── Where the profit comes from (open year) ──
-  const pa=v=>N.ac?dbMoney(v/N.ac):'—';
-  const line=(l,v,o={})=>`<tr class="${o.cls||''}"><td>${l}</td><td class="tr">${o.minus?'−'+fmtD(v,0):dbMoney(v)}</td><td class="tr">${o.minus?(N.ac?'−'+fmtD(v/N.ac,0):'—'):pa(v)}</td></tr>`;
-  const extra=N.claimIn||N.claimEst||N.gov;
-  $('db-profit').innerHTML=`<div class="ch"><div><div class="ct">How ${N.y} profit adds up</div></div><button class="btn btn-o btn-s" onclick="openPayments()">+ Payment received</button></div>
-    <table class="db-sum"><thead><tr><th></th><th class="tr">Total</th><th class="tr">Per acre</th></tr></thead><tbody>
-      ${line('Grain sales '+dbTip('Sold bushels at your contract prices, plus unsold bushels at today\'s market price.'.replace(/'/g,'&#39;')),N.rev)}
-      ${line('Inputs '+dbTip('Seed, fertilizer, chemical and other costs from your application plans.'),N.inputs,{minus:1})}
-      ${line('Land rent',N.rent,{minus:1})}
-      ${line('Overhead '+dbTip('Everything on the Overhead page except machinery, including family living and life insurance.'),N.overhead,{minus:1})}
-      ${line('Machinery '+dbTip('Depreciation, leases, fuel and repairs from the Machinery page.'),N.mach,{minus:1})}
-      ${line('Profit from the crop',N.net,{cls:'db-tot'})}
-      ${N.claimIn?line('+ Crop insurance claim received',N.claimIn):N.claimEst?line('+ Crop insurance claim, estimate '+dbTip('Your yields and price are below your guarantee. This is a rough whole-farm figure. Your policy units may pay differently.'),N.claimEst):''}
-      ${line('+ Government payments received '+dbTip('Only payments you have entered for this crop year. They never change your break-even.'),N.gov)}
-      ${extra?line('Profit with payments',N.after,{cls:'db-tot'}):''}
-    </tbody></table>${dbInsNote(N)}`;
-
   // ── By crop (open year) ──
   const row=(s,label,attrs)=>`<tr ${attrs||''}>
       <td>${label}</td>
@@ -2111,7 +2082,7 @@ function renderDashboard(){
   const mtm=S.mtm||{};
   const asOf=mtm.lastFetched?'as of '+fmtQuoteTime(mtm.quoteTime||mtm.lastFetched):'not refreshed yet';
   $('db-crop-split').innerHTML=`
-    <div class="ch"><div><div class="ct">${N.y} by crop</div><div class="cs">Market prices ${asOf}</div></div><button class="btn btn-o btn-s" onclick="goMarketing()">Open Marketing →</button></div>
+    <div class="ch"><div><div class="ct">${N.y} by crop</div><div class="cs">Market prices ${asOf}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-o btn-s" onclick="openPayments()" title="Government payments and insurance claims">+ Payment received</button><button class="btn btn-o btn-s" onclick="goMarketing()">Open Marketing →</button></div></div>
     ${dbHarvestStrip()}
     <div class="table-scroll db-ent-scroll"><table class="db-ent-table">
       <thead><tr>
@@ -2126,15 +2097,21 @@ function renderDashboard(){
       <tbody>${rows||'<tr><td colspan="8" style="text-align:center;color:var(--g400)">No fields for this crop year yet</td></tr>'}</tbody>
     </table></div>`;
 
-  try{ $('db-stand').innerHTML=dbStand(); }catch(e){ console.warn('Balance sheet summary:',e); $('db-stand').innerHTML=''; }
+  renderAttention();
   const sens=dbSensitivity(); $('db-moves').innerHTML=sens; $('db-moves').style.display=sens?'':'none';
+  const ins=dbInsCard(N); $('db-ins').innerHTML=ins; $('db-ins').style.display=ins?'':'none';
 }
-function dbInsNote(N){
-  const one=(s,i,l)=>s?`${l} <strong>${fmtD(i.floorPA,0)}/ac</strong> against ${fmtD(s.fullCPA,0)}/ac full cost`:'';
-  const parts=[one(N.corn,N.ins.corn,'corn'),one(N.soy,N.ins.soy,'soybeans')].filter(Boolean);
-  if(!parts.length)return'';
-  const est=(N.corn&&!N.ins.corn.springSet)||(N.soy&&!N.ins.soy.springSet);
-  return`<div class="db-note">🛡 <strong>Insurance floor:</strong> ${parts.join(' · ')}.${est?` Uses today's futures until you enter the ${N.y} spring price in Settings.`:''}</div>`;
+// Crop insurance guarantee per acre next to the full cost per acre: how much of the cost is covered
+function dbInsCard(N){
+  const list=[['🌽 Corn',N.corn,N.ins.corn],['🌱 Soybeans',N.soy,N.ins.soy]].filter(x=>x[1]);
+  if(!list.length)return'';
+  const est=list.some(x=>!x[2].springSet);
+  return`<div class="ct">🛡 Insurance floor</div>
+    <div class="cs" style="margin-bottom:6px">${N.y} guarantee per acre against your full cost per acre</div>
+    <div class="table-scroll"><table>
+      <thead><tr><th>Crop</th><th class="tr">Floor</th><th class="tr">Full cost</th><th class="tr" title="Floor minus full cost">Difference</th></tr></thead>
+      <tbody>${list.map(([l,s,i])=>{const d=i.floorPA-s.fullCPA;return`<tr><td style="white-space:nowrap"><strong>${l}</strong><div class="cs">spring price ${fmtD(i.spring,2)}${i.springSet?'':' (est.)'}</div></td><td class="tr" style="font-weight:700">${fmtD(i.floorPA,0)}</td><td class="tr">${fmtD(s.fullCPA,0)}</td><td class="tr" style="font-weight:600;color:${d>=0?'var(--gm)':'#b91c1c'}">${d>=0?'+':'−'}${fmtD(Math.abs(d),0)}</td></tr>`;}).join('')}</tbody>
+    </table></div>${est?`<div class="db-note">Uses today's futures until you enter the ${N.y} spring price in Settings, once it's set around March 1.</div>`:''}`;
 }
 // Harvest progress — only once something is harvested or an estimate is set
 function dbHarvestStrip(){
@@ -2152,24 +2129,6 @@ function dbHarvestStrip(){
     return`<span>${txt}</span>`;
   }).filter(Boolean);
   return parts.length?`<div class="db-harv">${parts.join('')}</div>`:'';
-}
-// Cash, working capital and net worth, straight from the Balance Sheet page.
-function dbStand(){
-  const open=`<button class="btn btn-o btn-s" onclick="bnNav('balance',null)">Open Balance Sheet →</button>`;
-  if(!S.balanceSheet)return`<div class="ch"><div class="ct">Where the farm stands</div>${open}</div><div class="cs">Enter your starting cash on the Balance Sheet page to see cash, working capital and net worth here.</div>`;
-  const R=bsCompute(), B=R.B, thru=B.months.length?B.months[B.months.length-1].to:B.start.date;
-  const old=(Date.now()-new Date(thru+'T12:00:00').getTime())/86400000>45;
-  // Contracts marked complete with no delivery logged: that grain is sold but still counted in the bins
-  const ghost=R.grain.map(g=>{const cs=(S.contracts||[]).filter(c=>c.completed&&c.crop===g.crop&&String(c.year)===String(g.year)&&gContractDelivered(c.id)<1);
-    return{g,n:cs.length,bu:Math.min(g.unpriced,cs.reduce((a,c)=>a+(+c.bu||0),0))};}).filter(x=>x.bu>=1);
-  const cell=(l,v,s)=>`<div><div class="db-st-l">${l}</div><div class="db-st-v">${v}</div><div class="db-st-s">${s}</div></div>`;
-  return`<div class="ch"><div class="ct">Where the farm stands</div>${open}</div>
-    ${old?`<div class="db-stale">⚠ Cash and loans stop at <strong>${bsFd(thru)}</strong>, but grain and inputs are counted as of today. Working capital and net worth will be off until you upload the PCMARS months since then.</div>`:''}
-    ${ghost.map(x=>`<div class="db-stale">⚠ <strong>${x.g.year} ${CROP_NAMES[x.g.crop]||x.g.crop}:</strong> ${x.n} contract${x.n>1?'s are':' is'} marked complete with no delivery logged. If that grain has been hauled, <strong>${fmt(x.bu,0)} bu</strong> is still being counted in your bins. <a href="#" onclick="event.preventDefault();bnNav('grain',null)">Log the delivery in Grain &amp; Bins</a></div>`).join('')}
-    <div class="db-st">${cell('Cash',dbMoney(R.ca.cash),'as of '+bsFd(thru))}
-      ${cell('Working capital',dbMoney(R.ratios.wc),'what you could turn to cash, less bills due within a year')}
-      ${cell('Net worth',dbMoney(R.nw.market),'at market value')}
-      ${cell('Debt',dbMoney(R.liab),(R.ratios.debtAsset.market*100).toFixed(0)+'% of assets')}</div>`;
 }
 
 // What a futures move does to Net Profit. Only bushels not under contract move with the market.
@@ -2225,6 +2184,14 @@ function renderAttention(){
   if(!items.length) items.push({lvl:'good',txt:'✓ Nothing needs attention right now.'});
   el.innerHTML=`<div class="attn"><div class="attn-title">Needs attention</div>${items.map(i=>`<div class="attn-item ${i.lvl}"><span class="attn-txt">${i.txt}</span>${i.btn?`<button class="btn btn-o btn-s" onclick="${i.btn[1]}">${i.btn[0]}</button>`:''}</div>`).join('')}</div>`;
 }
+// Contracts marked complete whose bushels were never logged as delivered, for crops that still show grain in a bin
+function ghostContracts(y){
+  const g=S.grain||{}, left={};
+  (g.loads||[]).forEach(l=>{if(l.toType==='bin'&&String(l.year)===String(y))left[l.crop]=(left[l.crop]||0)+(+l.bu||0);});
+  (g.deliveries||[]).forEach(d=>{if(String(d.year)===String(y))left[d.crop]=(left[d.crop]||0)-(+d.bu||0);});
+  const cs=(S.contracts||[]).filter(c=>c.completed&&String(c.year)===String(y)&&left[c.crop]>0.5&&contractDeliveredBu(c)<1);
+  return{n:cs.length,bu:cs.reduce((a,c)=>a+(+c.bu||0),0)};
+}
 // Checks for one crop year → [{lvl:'bad'|'warn'|'good'|'info', txt, btn?:[label,onclick]}]
 function attnFor(y){
   const items=[], go=(l,js)=>[l,`dbIn('${y}',()=>{${js}})`];
@@ -2232,6 +2199,9 @@ function attnFor(y){
   // Fields with no application plan have no real input cost behind them
   const noPlan=S.fields.filter(f=>!getFieldPlan(f.id).length);
   if(noPlan.length) items.push({lvl:'warn',txt:`<strong>${y}:</strong> ${noPlan.length} field${noPlan.length>1?'s have':' has'} no application plan, so the profit above isn't using real input costs for ${noPlan.length>1?'them':'it'}.`,btn:go('Open App Plan',"bnNav('appplan',null)")});
+  // Contracts checked off as delivered with no bushels taken out: the bins still count that grain
+  const ghost=ghostContracts(y);
+  if(ghost.bu>=1) items.push({lvl:'warn',txt:`<strong>${y}:</strong> ${ghost.n} contract${ghost.n>1?'s are':' is'} checked off as delivered (${fmt(ghost.bu,0)} bu), but the bushels were never taken out of your bins.`,btn:go('Open Grain & Bins',"bnNav('grain',null)")});
   const lf=S.mtm&&S.mtm.lastFetched;
   const ageH=lf?(Date.now()-new Date(lf).getTime())/3600000:Infinity;
   if(ageH>24) items.push({lvl:'warn',txt:lf?`<strong>${y}:</strong> market prices are ${ageH>=48?Math.floor(ageH/24)+' days':'over a day'} old.`:`<strong>${y}:</strong> market prices have never been refreshed.`,
@@ -10468,6 +10438,7 @@ function renderPlantForecast() {
         <div class="sub">${PF.locationLabel} · Open-Meteo + IEM ISUSM · Last updated: ${fetchedStr}</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center">
+        <button class="btn btn-o btn-s" onclick="bnNav('weather',null)">← Weather</button>
         ${iemHtml}
         <button id="pf-refresh-btn" class="btn btn-p btn-s" onclick="pfFetchData()">⟳ Refresh Forecast</button>
       </div>
@@ -12930,7 +12901,7 @@ function renderWeather(){
   else body=`<div style="padding:30px;text-align:center;color:var(--g400)">Loading forecast…</div>`;
   el.innerHTML=`
     <div class="topbar"><div><h1>🌦️ Weather</h1><div class="sub">15-day forecast · ${WX.place}${status?' · '+status:''}</div></div>
-      <div class="tbr"><button class="btn btn-o btn-s" onclick="WX.trend=null;WX.trendErr=null;wxLoad(true)">⟳ Refresh</button>
+      <div class="tbr"><button class="btn btn-o btn-s" onclick="bnNav('plantforecast',null)">🌱 Planting Forecast →</button><button class="btn btn-o btn-s" onclick="WX.trend=null;WX.trendErr=null;wxLoad(true)">⟳ Refresh</button>
         <button class="btn btn-p btn-s" onclick="window.print()">🖨 Print</button></div></div>
     <div class="content">
       ${wxsTilesHtml()}
